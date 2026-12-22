@@ -102,7 +102,9 @@ def main() -> int:
         data=json.loads(demo.stdout)
         if data["event"]["correlation_id"]!=data["problem"]["correlation_id"] or "SYNTHETIC-DO-NOT-EMIT" in demo.stdout:
             raise RuntimeError("Packaged diagnostic reference failed.")
-        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security and diagnostics.")
+        data_smoke=run([sys.executable,str(ROOT / "tests" / "packaged_data_smoke.py"),str(left)],cwd=work,env=isolated)
+        print(data_smoke.stdout,end="")
+        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security, diagnostics and data migrations.")
     return 0
 
 
