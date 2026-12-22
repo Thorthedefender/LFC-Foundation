@@ -133,3 +133,5 @@ Use small, cohesive modules, explicit boundaries and mirrored tests, no testing 
 **Owner scope amendment (2026-12-22):** Android development now covers both attendee and staff. The dev.18 signed Foundation and dev.7 public-only Android artifact are unchanged; [ecosystem handoff](docs/ECOSYSTEM_HANDOFF.md) preserves the prior evidence and remaining gates.
 
 **Seventh repository scope amendment (2026-12-22):** the [Master Control Panel plan](https://github.com/Thorthedefender/LFC-Thor-Master-Control-Panel/blob/main/docs/BUILD_SCOPE_PLAN.md) governs independent owner control-plane development. The signed Foundation dev.18 and five historical consumer pins remain unchanged pending reviewed additive owner contracts. No production privilege inferred.
+
+**Release sequence amendment (2026-12-22):** finish all seven current repository builds, then [Pi 2 test bench and MSC-style automatic updater](docs/PI2_BENCH_AND_AUTO_UPDATE.md), then separately owner-approved server deployment. No real deployment or updater enabled yet.
