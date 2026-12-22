@@ -123,10 +123,13 @@ README.md
 | [Reg-System](https://github.com/Thorthedefender/LFC-Reg-System) | Attendee registration, orders, payments, badges and admission |
 | [Website](https://github.com/Thorthedefender/LFC-Website) | Single site, public/attendee and authorized staff sides |
 | [Windows](https://github.com/Thorthedefender/LFC-Windows) | Staff-only desktop application |
-| [Android](https://github.com/Thorthedefender/LFC-Android) | Native mobile application; role model deferred |
+| [Android](https://github.com/Thorthedefender/LFC-Android) | Native mobile application; attendee and staff development modes approved |
+| [Thor Master Control Panel](https://github.com/Thorthedefender/LFC-Thor-Master-Control-Panel) | Separate owner-only server/application/database administration; Windows EXE and Android app |
 
 ## Development governance
 
 Use small, cohesive modules, explicit boundaries and mirrored tests, no testing credentials or real personal/payment data in this public repository. Rules 1 and 1.1 govern LFC ownership and replacement of outside dependencies. Toolchain/ownership evidence: [000.04](docs/transactions/000.04-LANGUAGES_TOOLCHAINS_AND_CODING_STANDARDS.md), [000.06](docs/transactions/000.06-TRANSITIONAL_DEPENDENCY_MANAGEMENT.md), [001](docs/transactions/001-REPOSITORY_SCAFFOLD.md). The scaffold needs only Python's standard library; build and checkout tooling are runtime/platform tools, not external app frameworks. Actual provider APIs, security, native SDK/device tests, deployment and payments remain later gates. Final product acceptance remains with Thor.
 
 **Owner scope amendment (2026-12-22):** Android development now covers both attendee and staff. The dev.18 signed Foundation and dev.7 public-only Android artifact are unchanged; [ecosystem handoff](docs/ECOSYSTEM_HANDOFF.md) preserves the prior evidence and remaining gates.
+
+**Seventh repository scope amendment (2026-12-22):** the [Master Control Panel plan](https://github.com/Thorthedefender/LFC-Thor-Master-Control-Panel/blob/main/docs/BUILD_SCOPE_PLAN.md) governs independent owner control-plane development. The signed Foundation dev.18 and five historical consumer pins remain unchanged pending reviewed additive owner contracts. No production privilege inferred.
