@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "provider": "LFC-Foundation",
+  "provider_version": "0.1.0-dev.18",
+  "release_status": "development-candidate",
+  "product_acceptance": "pending-owner",
+  "edges": [
+    {
+      "consumer": "LFC-Staff-System",
+      "plan_commit": "a44699df1ddfc48b5f5f9932f4721d1902fb9434",
+      "required_capabilities": [
+        "python-core",
+        "provider-policy",
+        "local-data"
+      ],
+      "status": "pending-consumer-runtime",
+      "compatible_range": "exact-development-pin-only",
+      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
+    },
+    {
+      "consumer": "LFC-Reg-System",
+      "plan_commit": "5b94f42fa83e86c2f6b567a216d8ce7f4fcc2601",
+      "required_capabilities": [
+        "python-core",
+        "provider-policy",
+        "local-data",
+        "synthetic-payments",
+        "offline-queue"
+      ],
+      "status": "pending-consumer-runtime",
+      "compatible_range": "exact-development-pin-only",
+      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
+    },
+    {
+      "consumer": "LFC-Website",
+      "plan_commit": "8a7e33980a89b78bdff953a47372fdcc053311d4",
+      "required_capabilities": [
+        "python-core",
+        "web-presentation",
+        "api-contracts"
+      ],
+      "status": "pending-consumer-runtime",
+      "compatible_range": "exact-development-pin-only",
+      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
+    },
+    {
+      "consumer": "LFC-Windows",
+      "plan_commit": "a22ba32b700c69d789412cd9fc630158e727d40b",
+      "required_capabilities": [
+        "desktop-portable",
+        "api-contracts",
+        "offline-queue"
+      ],
+      "status": "pending-consumer-runtime",
+      "compatible_range": "exact-development-pin-only",
+      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
+    },
+    {
+      "consumer": "LFC-Android",
+      "plan_commit": "b7fb0cb145334ea4994acdd201297720e03e297b",
+      "required_capabilities": [
+        "mobile-portable",
+        "api-contracts"
+      ],
+      "status": "pending-consumer-runtime",
+      "compatible_range": "exact-development-pin-only",
+      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
+    }
+  ]
+}
