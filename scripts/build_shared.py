@@ -6,8 +6,8 @@ from zipfile import ZipFile
 from hashlib import sha256
 from build import write_entry, RUNNER
 
-_PREFIXES = ("js/", "native/", "contracts/", "fixtures/", "registry/")
-_FILES = ("README.md", "requirements-offline-linux-x64.lock", "requirements-offline-armv7-cp313.lock", "docs/BUILD_SCOPE_PLAN.md")
+_PREFIXES = ("js/", "native/", "contracts/", "fixtures/", "registry/", "scripts/native_bench/")
+_FILES = ("README.md", "requirements-offline-linux-x64.lock", "requirements-offline-armv7-cp313.lock", "docs/BUILD_SCOPE_PLAN.md", "scripts/native_bench_fixture.py", "scripts/native_bench_provider.py", "scripts/bench_preflight.py")
 _MAX_BYTES = 64 * 1024 * 1024
 
 
