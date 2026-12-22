@@ -16,6 +16,7 @@ from .contracts.cli import register as register_contracts, handle as handle_cont
 from .framework import FrameworkError
 from .framework.reference import run_reference
 from .permissions import describe_vocabulary
+from .diagnostic.demo import demo as diagnostic_demo
 
 
 def parser() -> argparse.ArgumentParser:
@@ -32,6 +33,7 @@ def parser() -> argparse.ArgumentParser:
     demo.add_argument('--label',default='Synthetic fixture')
     register_contracts(commands)
     commands.add_parser('permissions',help='Print permission vocabulary and non-authorizing role templates.')
+    commands.add_parser('diagnostic-demo',help='Run synthetic local logging, error and metric reference.')
     return root
 
 
@@ -39,6 +41,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     if args.command == "version":
         print(VERSION)
+        return 0
+    if args.command == 'diagnostic-demo':
+        print(json.dumps(diagnostic_demo(),sort_keys=True))
         return 0
     if args.command == 'permissions':
         print(json.dumps(describe_vocabulary(),sort_keys=True))

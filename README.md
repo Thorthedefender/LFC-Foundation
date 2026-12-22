@@ -4,7 +4,7 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 
 ## Status
 
-**Development 0.1.0-dev.9 | Foundation 009 — secure configuration and TLS integrations.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation, and a working LFC application lifecycle/operation framework with local reference app, fixed-origin communication client and owning-store idempotency helper, strict access-proof validation, TLS introspection and test-only session lifecycle, and explicit fail-closed provider-local permission evaluation, allowlisted secret references and verified TLS policy. Thor explicitly accepted Transactions 000–004; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
+**Development 0.1.0-dev.10 | Foundation 010 — structured errors, diagnostics and audit.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation, and a working LFC application lifecycle/operation framework with local reference app, fixed-origin communication client and owning-store idempotency helper, strict access-proof validation, TLS introspection and test-only session lifecycle, and explicit fail-closed provider-local permission evaluation, allowlisted secret references and verified TLS policy, plus safe error mapping, structured diagnostics, bounded metrics and owning-store transactional audit. Thor explicitly accepted Transactions 000–004; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
@@ -18,7 +18,8 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 - [007 Identity/session integration evidence](docs/transactions/007-IDENTITY_SESSION_INTEGRATIONS.md)
 - [008 Permission vocabulary and policy evidence](docs/transactions/008-PERMISSION_VOCABULARY_AND_POLICY_EVALUATION.md)
 - [009 Security integrations evidence](docs/transactions/009-SECURITY_SECRET_HANDLING_AND_TLS.md)
-- Next: 010 — Error model, structured logging, redaction and diagnostics.
+- [010 Errors and diagnostics evidence](docs/transactions/010-ERRORS_LOGGING_DIAGNOSTICS.md)
+- Next: 011 — Data access and migration conventions.
 
 ## Quick start
 
@@ -32,9 +33,10 @@ PYTHONPATH=src python3 -m lfc_foundation contract-check --contract contracts/exa
 PYTHONPATH=src python3 -m lfc_foundation contract-compare --old contracts/examples/demo-v1.json --new contracts/examples/demo-v1-compatible.json
 PYTHONPATH=src python3 -m lfc_foundation framework-demo --config config/example.json --label 'Synthetic example'
 PYTHONPATH=src python3 -m lfc_foundation permissions
+PYTHONPATH=src python3 -m lfc_foundation diagnostic-demo
 python3 scripts/check.py
 python3 scripts/build.py
-python3 dist/lfc-foundation-0.1.0-dev.9.pyz doctor
+python3 dist/lfc-foundation-0.1.0-dev.10.pyz doctor
 ```
 
 PowerShell source invocation: set `$env:PYTHONPATH = "src"` then use `python -m lfc_foundation doctor --config config/example.json` with compatible Python installed. Windows execution has not yet been verified; the artifact is a Python zip application, **not** the LFC-Windows EXE.
@@ -56,6 +58,8 @@ Use `lfc_foundation.identity` for strict trusted-issuer/audience active access p
 Use `lfc_foundation.permissions.ProviderPolicy` with freshly verified identity and **trusted provider-loaded** resource scope, grant and approval evidence; denies unknown/wrong realm/issuer/audience/event/org/action, expired evidence, explicit deny and missing grants. Role templates are not assignments. Explicit service delegation intersects scopes; self-owned records require owner match. Sensitive approval yields a conditional decision requiring atomic owner-service consumption, never a plain allow. Actual role administration/authorization integration in Staff/Reg/Website remains later work.
 
 Use `lfc_foundation.security` for redacted explicit secret wrappers and trusted allowlisted env: LFC_ or relative file: references. POSIX file provider requires owner-only regular no-symlink files under caller-controlled protected root; unsupported platforms fail closed. TLS client/server policies default TLS 1.3, TLS 1.2 requires explicit rationale, mandatory hostname/certificate verification; explicit trusted CA for tested local/private integration. Server key permission checks POSIX; no production TLS or real credentials loaded. Updated loopback introspection tests cover trusted and untrusted certificate, hostname mismatch and unsafe key permissions.
+
+Use `lfc_foundation.diagnostic` safe RFC 9457-style error mapping, allowlisted structured events, bounded in-memory or binary JSON-line sink, bounded low-cardinality metrics and separate provider-owned SQLite audit append inside an authoritative transaction. No arbitrary exception/request text or real credentials in logs; diagnostic sink failure reported, domain audit append failure requires caller rollback. This is a local helper, not a production collector or complete audit/retention service.
 
 Local check runs the mirrored Python unit/CLI suite and Node golden-vector tests and builds two byte-identical zip apps, verifies SHA-256, exercises the packaged CLI from outside checkout, tests valid configuration and invalid-production denial. `dist/` output is ignored; build command emits package and checksum sidecar. The GitHub workflow is manual dispatch only and has **not** been run; always ask Thor before Actions, use local checks. No package published.
 
