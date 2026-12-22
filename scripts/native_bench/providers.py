@@ -122,7 +122,12 @@ def build_providers(root:Path, candidate:Path, lifetime:int):
         service_proof=service_issuer.issue(service_subject,"staff.event.reference").access
         reference=serve(ReferenceServer(EventReferenceProvider(staffroot,service_trust,service_issuer,ServiceDirectory(service_trust.issuer,service_subject,service_actor),(Grant(service_actor,"service",org,event,"staff.event.reference","allow",epoch+1800),),profile="test",clock=clock),tls,profile="test"))
         staff_client=StaffEventClient(reference,lambda:SecretValue(service_proof.encode()),client_tls,profile="test")
-        signing=Ed25519PrivateKey.generate();rail=SyntheticRail(root/"rail",SecretValue(signing.private_bytes_raw()),profile="test")
+        signing=Ed25519PrivateKey.generate()
+        # The separate owning Reg summary test worker needs the same synthetic rail key, never sent to Master.
+        fd=os.open(root/"rail-test.key",os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+        with os.fdopen(fd,"wb") as f:f.write(signing.private_bytes_raw())
+        (root/"rail-test.pub").write_bytes(signing.public_key().public_bytes_raw())
+        rail=SyntheticRail(root/"rail",SecretValue(signing.private_bytes_raw()),profile="test")
         badge_key=Ed25519PrivateKey.generate();credential=BadgeCredential(SecretValue(badge_key.private_bytes_raw()),badge_key.public_key().public_bytes_raw(),profile="test")
         with LocalStore(StoreConfig(regroot,"LFC-Reg-System","test")) as store:
             migrate(store);RegRepository(store).refresh_event(scope,staff_client,"2027-01-01T00:00:00.000Z")
