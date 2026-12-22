@@ -10,6 +10,8 @@ from collections.abc import Sequence
 from .config import ConfigError, load_config
 from .diagnostics import report
 from .version import VERSION
+from .governance import validate_inventory
+from .governance.io import RegistryInputError, read_registry
 
 
 def parser() -> argparse.ArgumentParser:
@@ -18,6 +20,9 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("version", help="Print the development version.")
     doctor = commands.add_parser("doctor", help="Validate local configuration and runtime readiness.")
     doctor.add_argument("--config", type=Path, help="Path to a local-only JSON config.")
+    validator = commands.add_parser('validate-governance', help='Validate local governance and dependency records.')
+    validator.add_argument('--governance', type=Path, required=True)
+    validator.add_argument('--dependencies', type=Path, required=True)
     return root
 
 
@@ -26,6 +31,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "version":
         print(VERSION)
         return 0
+    if args.command == 'validate-governance':
+        try:
+            result = validate_inventory(read_registry(args.governance), read_registry(args.dependencies))
+        except RegistryInputError as exc:
+            print(json.dumps({'code': 'REGISTRY_INPUT_INVALID', 'message': str(exc)}, sort_keys=True), file=sys.stderr)
+            return 2
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result['ok'] else 3
     try:
         result = report(load_config(args.config))
     except ConfigError as exc:

@@ -58,7 +58,15 @@ def main() -> int:
         bad = subprocess.run([sys.executable, str(left), "doctor", "--config", str(bad_config)], cwd=work, env=isolated, capture_output=True, text=True)
         if bad.returncode != 2 or json.loads(bad.stderr)["code"] != "CONFIG_INVALID":
             raise RuntimeError("Packaged invalid-config denial failed.")
-        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config acceptance and denial.")
+        valid = run([sys.executable, str(left), "validate-governance", "--governance", str(ROOT / "registry" / "governance.json"), "--dependencies", str(ROOT / "registry" / "dependencies.json")], cwd=work, env=isolated)
+        if json.loads(valid.stdout) != {"ok": True, "issue_count": 0, "issues": []}:
+            raise RuntimeError("Packaged inventory validation failed.")
+        invalid_registry = work / "invalid-inventory.json"
+        invalid_registry.write_text('{"schema_version":1,"records":[{}],"compatibility":[]}', encoding="utf-8")
+        invalid = subprocess.run([sys.executable, str(left), "validate-governance", "--governance", str(ROOT / "registry" / "governance.json"), "--dependencies", str(invalid_registry)], cwd=work, env=isolated, capture_output=True, text=True)
+        if invalid.returncode != 3 or json.loads(invalid.stdout)["ok"] is not False:
+            raise RuntimeError("Packaged invalid inventory did not fail closed.")
+        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config acceptance/denial and inventory acceptance/denial.")
     return 0
 
 

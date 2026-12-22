@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "rules": {
+    "1": "If LFC can own it, we own it.",
+    "1.1": "If it has not been built, then we adapt an existing outside item UNTIL one can be built to serve its purpose by us."
+  },
+  "repositories": [
+    {
+      "name": "LFC-Foundation",
+      "authority": "Governance, shared libraries, contracts and tooling",
+      "scope": "upstream-only"
+    },
+    {
+      "name": "LFC-Staff-System",
+      "authority": "Organization, events, staff identity, permissions and operations",
+      "scope": "staff-domain"
+    },
+    {
+      "name": "LFC-Reg-System",
+      "authority": "Attendee identity, registration, orders, payments, badges and admission",
+      "scope": "registration-domain"
+    },
+    {
+      "name": "LFC-Website",
+      "authority": "One website: public/attendee and protected staff presentation",
+      "scope": "unified-website"
+    },
+    {
+      "name": "LFC-Windows",
+      "authority": "Authorized Windows staff presentation and peripherals",
+      "scope": "staff-only"
+    },
+    {
+      "name": "LFC-Android",
+      "authority": "Native mobile presentation and approved public/platform capabilities",
+      "scope": "role-specific-pending"
+    }
+  ],
+  "approval_required": [
+    "final_product",
+    "production_deployment",
+    "destructive_operation",
+    "financial_commitment",
+    "live_payment",
+    "github_actions",
+    "platform_required",
+    "governing_rule_change"
+  ],
+  "transaction_states": [
+    "proposed",
+    "authorized",
+    "in_progress",
+    "review",
+    "verified",
+    "complete",
+    "blocked",
+    "failed",
+    "deferred"
+  ],
+  "routine_transaction_approval": false,
+  "design_phase": {
+    "status": "owner_accepted",
+    "decision_ref": "Thor confirmed Transaction 000 green from his end on 2026-12-22 UTC; Foundation PR #20",
+    "approved_at": "2026-12-22T06:45:17Z"
+  },
+  "owner_reviews": [
+    {
+      "repository": "LFC-Foundation",
+      "transaction": "000",
+      "decision": "accepted",
+      "decision_ref": "Thor explicitly confirmed Transaction 000 green; design review PR #20",
+      "reviewed_at": "2026-12-22T06:45:17Z"
+    },
+    {
+      "repository": "LFC-Foundation",
+      "transaction": "001",
+      "decision": "accepted",
+      "decision_ref": "Thor explicitly confirmed Transaction 001 green; runnable scaffold PR #21",
+      "reviewed_at": "2026-12-22T06:47:21Z"
+    }
+  ]
+}

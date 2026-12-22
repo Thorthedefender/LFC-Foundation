@@ -16,3 +16,6 @@ Cloned exact Foundation main base into isolated Linux x86_64 scratch, Python 3.1
 ## Acceptance and rollback
 
 Working local independent tool entry point, package generation, configuration/readiness smoke, mirrored positive/negative tests, reproducible output and README verified. CI definition triggers workflow_dispatch only; execution requires Thor's separate consent and not tested remotely. No external install, public package release or deployed product. Rollback by reviewed revert of scaffold files; no data or environment migration. Confirm actual merge/PR and local test evidence before marking. Next **002 — Machine-readable governance and dependency inventory tooling**. Foundation's functional framework/contract/value features follow later transactions.
+
+
+**Owner review recorded:** Thor explicitly confirmed Transaction 001 green on 2026-12-22T06:47:21Z. Recorded in 002 governance registry; no production or final product approval implied.

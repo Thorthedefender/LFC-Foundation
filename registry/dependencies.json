@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "id": "cpython-development-runtime",
+      "name": "CPython development/runtime",
+      "capability": "Execute Foundation Python scaffold, stdlib CLI and reproducible zipapp tests",
+      "class": "essential-platform",
+      "status": "selected",
+      "scope": [
+        "runtime",
+        "build",
+        "test"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://www.python.org/downloads/source/",
+      "version": "3.12.16",
+      "origin": {
+        "method": "runtime-probe",
+        "value": "Local Python 3.12.16 on Linux x86_64 verified from fresh Foundation 001 main checkout; interpreter not bundled."
+      },
+      "license": {
+        "id": "PSF-2.0",
+        "evidence": "https://docs.python.org/3.12/license.html",
+        "obligations": "Interpreter not redistributed by LFC zipapp; CPython license and bundled notices require review before any future interpreter redistribution."
+      },
+      "bundled": false,
+      "selection_rationale": "Standard-library Python supports local Foundation tooling without an external application framework.",
+      "alternatives": [
+        "Other language runtimes evaluated in 000.04",
+        "Avoid third-party framework and packaging dependency for 001"
+      ],
+      "ownership_gap": "Operating interpreter/compiler and standard library are essential platform capabilities; LFC owns application modules.",
+      "integration_contract": "Python 3.12 compatible CLI and stdlib zipapp format; no runtime packaging of interpreter.",
+      "consumers": [
+        "LFC-Foundation"
+      ],
+      "compatibility": "Verified Python 3.12.16 on Linux x86_64 via local 001 checkout; other targets unverified.",
+      "security_maintenance": "LFC Foundation engineering tracks CPython security updates and compatible platform provisioning.",
+      "update_policy": "Review supported patch updates and run local suite before changing pinned development version.",
+      "review_trigger": "Security advisory, interpreter update, platform support or new consumer.",
+      "replacement": "Essential platform; reassess if security/support constraints or actual consumer needs change.",
+      "decision_ref": "Foundation 000.04 and PR #21, c7840796f5bd7705b74297743b388ebdf746a1b1",
+      "proof": "001 clean merged main local check: 12 tests; deterministic zipapp checksum verified, no live dependencies.",
+      "updated_at": "2026-12-22T06:45:17Z",
+      "unresolved": []
+    },
+    {
+      "id": "node-development-runtime",
+      "name": "Node.js runtime",
+      "capability": "Website local JS/server toolchain",
+      "class": "essential-platform",
+      "status": "observed",
+      "scope": [
+        "development",
+        "build",
+        "test"
+      ],
+      "owning_repo": "LFC-Website",
+      "responsible_party": "LFC engineering",
+      "source": "https://nodejs.org/",
+      "version": "24.24.0",
+      "origin": null,
+      "license": null,
+      "bundled": false,
+      "selection_rationale": "Observed or planned capability from Foundation 000.04/000.06; no functional integration is authorized by this record.",
+      "alternatives": [
+        "Standard runtime/platform capability or LFC-owned application adapter"
+      ],
+      "ownership_gap": "Platform runtime, LFC owns application and rendering.",
+      "integration_contract": null,
+      "consumers": [
+        "LFC-Website"
+      ],
+      "compatibility": null,
+      "security_maintenance": null,
+      "update_policy": null,
+      "review_trigger": "Before selection or applicable functional scaffold",
+      "replacement": null,
+      "decision_ref": "Foundation 000.04 and 000.06",
+      "proof": null,
+      "updated_at": "2026-12-22T06:45:17Z",
+      "unresolved": [
+        "Verify exact source and license obligations before selection",
+        "Confirm Website scaffold compatibility"
+      ]
+    },
+    {
+      "id": "git-development-tool",
+      "name": "Git",
+      "capability": "Version control and checkout",
+      "class": "essential-platform",
+      "status": "observed",
+      "scope": [
+        "development"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC engineering",
+      "source": "https://git-scm.com/",
+      "version": "2.56.1",
+      "origin": null,
+      "license": null,
+      "bundled": false,
+      "selection_rationale": "Observed or planned capability from Foundation 000.04/000.06; no functional integration is authorized by this record.",
+      "alternatives": [
+        "Standard runtime/platform capability or LFC-owned application adapter"
+      ],
+      "ownership_gap": "Existing development tool; not bundled.",
+      "integration_contract": null,
+      "consumers": [
+        "LFC-Foundation"
+      ],
+      "compatibility": null,
+      "security_maintenance": null,
+      "update_policy": null,
+      "review_trigger": "Before selection or applicable functional scaffold",
+      "replacement": null,
+      "decision_ref": "Foundation 000.04 and 000.06",
+      "proof": null,
+      "updated_at": "2026-12-22T06:45:17Z",
+      "unresolved": [
+        "Inventory license/provenance before any redistribution"
+      ]
+    },
+    {
+      "id": "windows-target-sdk",
+      "name": "Native Windows SDK/compiler",
+      "capability": "Staff EXE and hardware integration",
+      "class": "essential-platform",
+      "status": "deferred",
+      "scope": [
+        "platform",
+        "build",
+        "test"
+      ],
+      "owning_repo": "LFC-Windows",
+      "responsible_party": "LFC engineering",
+      "source": null,
+      "version": null,
+      "origin": null,
+      "license": null,
+      "bundled": false,
+      "selection_rationale": "Observed or planned capability from Foundation 000.04/000.06; no functional integration is authorized by this record.",
+      "alternatives": [
+        "Standard runtime/platform capability or LFC-owned application adapter"
+      ],
+      "ownership_gap": "Platform-specific SDK/compiler required; application framework LFC-owned.",
+      "integration_contract": null,
+      "consumers": [
+        "LFC-Windows"
+      ],
+      "compatibility": null,
+      "security_maintenance": null,
+      "update_policy": null,
+      "review_trigger": "Before selection or applicable functional scaffold",
+      "replacement": null,
+      "decision_ref": "Foundation 000.04 and 000.06",
+      "proof": null,
+      "updated_at": "2026-12-22T06:45:17Z",
+      "unresolved": [
+        "Provision compatible Windows SDK/compiler and target",
+        "Verify source/license/version and signed artifact tests"
+      ]
+    },
+    {
+      "id": "android-target-sdk",
+      "name": "Android SDK/JDK/build tooling",
+      "capability": "Native app and device builds",
+      "class": "essential-platform",
+      "status": "deferred",
+      "scope": [
+        "platform",
+        "build",
+        "test"
+      ],
+      "owning_repo": "LFC-Android",
+      "responsible_party": "LFC engineering",
+      "source": null,
+      "version": null,
+      "origin": null,
+      "license": null,
+      "bundled": false,
+      "selection_rationale": "Observed or planned capability from Foundation 000.04/000.06; no functional integration is authorized by this record.",
+      "alternatives": [
+        "Standard runtime/platform capability or LFC-owned application adapter"
+      ],
+      "ownership_gap": "Platform-specific SDK and safe OS APIs required.",
+      "integration_contract": null,
+      "consumers": [
+        "LFC-Android"
+      ],
+      "compatibility": null,
+      "security_maintenance": null,
+      "update_policy": null,
+      "review_trigger": "Before selection or applicable functional scaffold",
+      "replacement": null,
+      "decision_ref": "Foundation 000.04 and 000.06",
+      "proof": null,
+      "updated_at": "2026-12-22T06:45:17Z",
+      "unresolved": [
+        "Provision compiler and SDK/emulator",
+        "Check licenses and role scope before dependent functionality"
+      ]
+    },
+    {
+      "id": "payment-external-rail",
+      "name": "Future payment acquiring/network rail",
+      "capability": "Lawful regulated live payment boundary",
+      "class": "regulated-infrastructure",
+      "status": "deferred",
+      "scope": [
+        "runtime"
+      ],
+      "owning_repo": "LFC-Reg-System",
+      "responsible_party": "LFC engineering",
+      "source": null,
+      "version": null,
+      "origin": null,
+      "license": null,
+      "bundled": false,
+      "selection_rationale": "Observed or planned capability from Foundation 000.04/000.06; no functional integration is authorized by this record.",
+      "alternatives": [
+        "Standard runtime/platform capability or LFC-owned application adapter"
+      ],
+      "ownership_gap": "External acquiring/network requirements not LFC application code.",
+      "integration_contract": null,
+      "consumers": [
+        "LFC-Reg-System"
+      ],
+      "compatibility": null,
+      "security_maintenance": null,
+      "update_policy": null,
+      "review_trigger": "Before selection or applicable functional scaffold",
+      "replacement": null,
+      "decision_ref": "Foundation 000.04 and 000.06",
+      "proof": null,
+      "updated_at": "2026-12-22T06:45:17Z",
+      "unresolved": [
+        "Separate owner authorization, lawful arrangements and compliance",
+        "No live processing"
+      ]
+    }
+  ],
+  "compatibility": []
+}
