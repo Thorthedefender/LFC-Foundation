@@ -117,7 +117,9 @@ def main() -> int:
         print(payment.stdout,end="")
         offline=run([sys.executable,str(ROOT / "tests" / "packaged_offline_smoke.py"),str(left)],cwd=work,env=isolated)
         print(offline.stdout,end="")
-        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security, diagnostics, data migrations, synthetic payments and encrypted offline sync.")
+        release=run([sys.executable,str(ROOT / "tests" / "packaged_release_smoke.py"),str(left)],cwd=work,env=isolated)
+        print(release.stdout,end="")
+        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security, diagnostics, data migrations, synthetic payments, encrypted offline sync and signed test-candidate verification.")
     return 0
 
 
