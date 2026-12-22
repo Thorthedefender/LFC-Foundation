@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "evidence": "design-only",
+  "consumers": {
+    "LFC-Staff-System": {
+      "commit": "a44699df1ddfc48b5f5f9932f4721d1902fb9434",
+      "scope_sha256": "dcc71a47e274f546755b2027a8ad051963979951d4a09a0796cfe4bf7b87470e"
+    },
+    "LFC-Reg-System": {
+      "commit": "5b94f42fa83e86c2f6b567a216d8ce7f4fcc2601",
+      "scope_sha256": "05b5802b0c56ddf6db75550e4347bfe8fbac25f7bd69380c77c5522401f5e253"
+    },
+    "LFC-Website": {
+      "commit": "8a7e33980a89b78bdff953a47372fdcc053311d4",
+      "scope_sha256": "686e52a7178f3ff0d94ce5da225b57019289fa2ef7928c2f9c8d2f1028897abf"
+    },
+    "LFC-Windows": {
+      "commit": "a22ba32b700c69d789412cd9fc630158e727d40b",
+      "scope_sha256": "c47f34f638047d65cef89a9705042b12be296f739b11061303b187b81152afc9"
+    },
+    "LFC-Android": {
+      "commit": "b7fb0cb145334ea4994acdd201297720e03e297b",
+      "scope_sha256": "486a67ebaea6b350699803caeaa2ac6ae0359bd1048a1516c8dc3a6bfc5428d7"
+    }
+  }
+}
