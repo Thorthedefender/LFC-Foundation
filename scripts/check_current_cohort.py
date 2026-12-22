@@ -13,15 +13,29 @@ from build import ROOT
 from lfc_foundation.ecosystem.manifest import verify_release,verify_artifacts,verify_compatibility,MAX_MANIFEST
 from lfc_foundation.release.artifacts import read_artifact
 
-REVISIONS={"website":"f9769b3e53da88b7a6d15883b4e566a6f7336daf","windows":"eeffd25048c61e86cdb48b13ff72fe997af432c2",
-           "android":"b47fef07737cdc0ab21110d751d4fd438467be99","staff":"74b597d63590f774fb79ee3ed4f4291f64f6da33","reg":"5c5db32af3bca54e14401e4255a6f16e8a1774f8"}
+REVISIONS={"website":"f9769b3e53da88b7a6d15883b4e566a6f7336daf","windows":"d925b57d854d4ce53b9cf90fcfbfed4f8613da7c",
+           "android":"6dc9e6c64fd8d10250bf83244fe7e9487322962e","staff":"74b597d63590f774fb79ee3ed4f4291f64f6da33","reg":"5c5db32af3bca54e14401e4255a6f16e8a1774f8","master":"c6ead931e393f7ee9901da7a90266924e161a648"}
 
 def run(args):
     release=args.release.absolute();raw=read_artifact(release,"manifest.json",MAX_MANIFEST)
     data=verify_release(raw,read_artifact(release,"manifest.ed25519",64),args.trusted_test_public_key.read_bytes(),channel="development-test",host_platform="linux-x86_64-cpython312",clock=time)
     verify_compatibility(read_artifact(release,"compatibility.json",MAX_MANIFEST),data);verify_artifacts(release,data)
+    from lfc_foundation.ecosystem.native_receipt import verify_receipt,verify_receipt_binding,MAX_RECEIPT
+    from lfc_foundation.ecosystem.native_p256 import verify_p256_receipt
+    pkey=args.trusted_native_p256_public_key.read_bytes()
+    if pkey!=read_artifact(release,"native-p256-test-public-key.bin",65):raise ValueError("Companion public key trust mismatch")
+    for row in data["artifacts"]:
+        if row["native"] is None:continue
+        lane=row["id"];receipt=read_artifact(release,lane+".offer.json",MAX_RECEIPT)
+        context=dict(lane=lane,identity=row["native"]["identity"],platform=row["platform"],channel=data["channel"],host_platform=data["host_platform"],
+                     installed_version=row["version"],installed_sha256=row["sha256"],minimum_sequence=data["sequence"])
+        ed=verify_receipt(receipt,read_artifact(release,lane+".offer.ed25519",64),args.trusted_test_public_key.read_bytes(),**context)
+        companion=verify_p256_receipt(receipt,read_artifact(release,lane+".offer.p256",64),pkey,host_key_id=data["key_id"],**context)
+        verify_receipt_binding(ed["receipt"],raw,data)
+        if ed!=companion or ed["status"]!="current" or ed["install_allowed"]:raise ValueError("Native signed lane mismatch")
     rows={r["id"]:r for r in data["artifacts"]}
     if rows["staff-service"]["source_commit"]!=REVISIONS["staff"] or rows["registration-service"]["source_commit"]!=REVISIONS["reg"]:raise ValueError("This exact cohort check requires reviewed dev.20 providers")
+    if any(rows[lane]["source_commit"]!=REVISIONS[label] for lane,label in (("staff-windows","windows"),("attendee-staff-android","android"),("owner-windows","master"),("owner-android","master"))):raise ValueError("Current native source commits must match tested checkouts")
     hashes={"staff":rows["staff-service"]["sha256"],"reg":rows["registration-service"]["sha256"]}
     args.logs.mkdir(parents=True,exist_ok=False);logs=args.logs.absolute()
     with tempfile.TemporaryDirectory(prefix="lfc-cohort-verify-") as temp:
@@ -55,7 +69,8 @@ def run(args):
             "windows":[("console_api.py",legacy,staff,reg),("offline_api.py",legacy,staff,reg),("session_api.py",legacy,staff)],
             "android":[("staff_api.py",legacy,staff,reg),("attendee_api.py",legacy,staff,reg),("public_api.py",legacy,staff),("website_content.py",legacy,staff,web)],
             "staff":[("offline.py",current,reg,"--native"),("offline.py",current,reg)],
-            "reg":[("payments.py",current,staff)]}
+            "reg":[("payments.py",current,staff)],
+            "master":[("owner_summary.py",current,staff,reg,"--native")]}
         env=os.environ.copy();env["LFC_ZXING_CORE_JAR"]=str(args.decoder.absolute())
         def group(label):
             with (logs/(label+".log")).open("w") as stream:
@@ -69,5 +84,5 @@ def run(args):
 
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
-    for name in ("release","trusted-test-public-key","website","windows","android","staff","reg","chrome","decoder","logs"):p.add_argument("--"+name,type=Path,required=True)
+    for name in ("release","trusted-test-public-key","trusted-native-p256-public-key","website","windows","android","staff","reg","master","chrome","decoder","logs"):p.add_argument("--"+name,type=Path,required=True)
     run(p.parse_args())
