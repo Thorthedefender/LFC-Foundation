@@ -104,7 +104,9 @@ def main() -> int:
             raise RuntimeError("Packaged diagnostic reference failed.")
         data_smoke=run([sys.executable,str(ROOT / "tests" / "packaged_data_smoke.py"),str(left)],cwd=work,env=isolated)
         print(data_smoke.stdout,end="")
-        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security, diagnostics and data migrations.")
+        payment=run([sys.executable,str(ROOT / "tests" / "packaged_payment_smoke.py"),str(left)],cwd=work,env=isolated)
+        print(payment.stdout,end="")
+        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security, diagnostics, data migrations and synthetic payments.")
     return 0
 
 

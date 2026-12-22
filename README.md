@@ -4,7 +4,7 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 
 ## Status
 
-**Development 0.1.0-dev.11 | Foundation 011 — isolated data stores and migration runner.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation, and a working LFC application lifecycle/operation framework with local reference app, fixed-origin communication client and owning-store idempotency helper, strict access-proof validation, TLS introspection and test-only session lifecycle, and explicit fail-closed provider-local permission evaluation, allowlisted secret references and verified TLS policy, plus safe error mapping, structured diagnostics, bounded metrics and owning-store transactional audit, and separately owned local SQLite data/migration adapters. Thor explicitly accepted Transactions 000–004; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
+**Development 0.1.0-dev.12 | Foundation 012 — exact money and synthetic payment simulator.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation, and a working LFC application lifecycle/operation framework with local reference app, fixed-origin communication client and owning-store idempotency helper, strict access-proof validation, TLS introspection and test-only session lifecycle, and explicit fail-closed provider-local permission evaluation, allowlisted secret references and verified TLS policy, plus safe error mapping, structured diagnostics, bounded metrics and owning-store transactional audit, and separately owned local SQLite data/migration adapters and a strict test-profile-only payment simulator. Thor explicitly accepted Transactions 000–004; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
@@ -20,7 +20,8 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 - [009 Security integrations evidence](docs/transactions/009-SECURITY_SECRET_HANDLING_AND_TLS.md)
 - [010 Errors and diagnostics evidence](docs/transactions/010-ERRORS_LOGGING_DIAGNOSTICS.md)
 - [011 Data ownership/migration evidence](docs/transactions/011-DATA_ACCESS_AND_MIGRATIONS.md)
-- Next: 012 — Payment contracts, money helpers and synthetic payment simulator.
+- [012 Synthetic payment evidence](docs/transactions/012-SYNTHETIC_PAYMENT_CONTRACTS.md)
+- Next: 013 — Offline synchronization contracts and conflict handling.
 
 ## Quick start
 
@@ -37,7 +38,7 @@ PYTHONPATH=src python3 -m lfc_foundation permissions
 PYTHONPATH=src python3 -m lfc_foundation diagnostic-demo
 python3 scripts/check.py
 python3 scripts/build.py
-python3 dist/lfc-foundation-0.1.0-dev.11.pyz doctor
+python3 dist/lfc-foundation-0.1.0-dev.12.pyz doctor
 ```
 
 PowerShell source invocation: set `$env:PYTHONPATH = "src"` then use `python -m lfc_foundation doctor --config config/example.json` with compatible Python installed. Windows execution has not yet been verified; the artifact is a Python zip application, **not** the LFC-Windows EXE.
@@ -63,6 +64,8 @@ Use `lfc_foundation.security` for redacted explicit secret wrappers and trusted 
 Use `lfc_foundation.diagnostic` safe RFC 9457-style error mapping, allowlisted structured events, bounded in-memory or binary JSON-line sink, bounded low-cardinality metrics and separate provider-owned SQLite audit append inside an authoritative transaction. No arbitrary exception/request text or real credentials in logs; diagnostic sink failure reported, domain audit append failure requires caller rollback. This is a local helper, not a production collector or complete audit/retention service.
 
 Use `lfc_foundation.data.LocalStore(StoreConfig(...))` with an expressly trusted owner-only absolute local/test root and Staff, Reg or Website owner. Distinct SQLite stores, owner/profile markers, foreign keys, no ATTACH/DETACH, explicit owning transaction and additive contiguous checksummed migration runner. Provider code owns actual schema and business invariants; use bound SQL parameters and domain APIs, not direct cross-store queries. Non-POSIX target/production database engine and destructive migrations remain unapproved/untested; fail closed rather than weaken controls.
+
+Use `lfc_foundation.payments` for exact ratio rounding, largest-remainder allocation, bounded **test-profile-only** synthetic authorization/capture/void/refund/coherent journal fixtures and settlement reconciliation. No real payment adapter, card fields, merchant credentials or external network; actual payment subledger and authorized domain orchestration belong to Reg. Simulator never accepts production/local non-test profiles. Local checks only synthetic.
 
 Local check runs the mirrored Python unit/CLI suite and Node golden-vector tests and builds two byte-identical zip apps, verifies SHA-256, exercises the packaged CLI from outside checkout, tests valid configuration and invalid-production denial. `dist/` output is ignored; build command emits package and checksum sidecar. The GitHub workflow is manual dispatch only and has **not** been run; always ask Thor before Actions, use local checks. No package published.
 
