@@ -25,7 +25,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="lfc-receipt-cross-language-") as temp:
         root=Path(temp);cpp=root/"verify";classes=root/"classes";classes.mkdir()
         subprocess.run(["g++","-std=c++20","-Wall","-Wextra","-Werror","-pedantic","-I",str(ROOT/"native/windows"),
-            str(ROOT/"native/windows/update_receipt.cpp"),str(ROOT/"native/windows/update_source.cpp"),str(ROOT/"native/windows/update_curl.cpp"),str(ROOT/"tests/native/windows/update_receipt_test.cpp"),"-lcrypto","-lcurl","-o",str(cpp)],check=True,timeout=90)
+            str(ROOT/"native/windows/update_receipt.cpp"),str(ROOT/"native/windows/update_source.cpp"),str(ROOT/"native/windows/update_stage.cpp"),str(ROOT/"native/windows/update_curl.cpp"),str(ROOT/"tests/native/windows/update_receipt_test.cpp"),"-lcrypto","-lcurl","-o",str(cpp)],check=True,timeout=90)
         subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","8","-target","8","-Xlint:all,-options","-Werror","-d",str(classes),
             str(ROOT/"native/android/lfc/update/NativeOffer.java"),str(ROOT/"native/android/lfc/update/NativeOfferSource.java"),str(ROOT/"native/android/lfc/update/NativeStage.java"),str(ROOT/"tests/native/android/lfc/update/NativeOfferTest.java")],check=True,timeout=60)
         private=Ed25519PrivateKey.generate();public=private.public_key().public_bytes_raw();secret=SecretValue(private.private_bytes_raw())

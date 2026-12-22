@@ -4,6 +4,7 @@
 #include <array>
 #include <cstring>
 #include <vector>
+#include <stdexcept>
 namespace lfc::update {
 namespace {
 struct Algorithm {
@@ -18,6 +19,20 @@ struct Key {
     BCRYPT_KEY_HANDLE value=nullptr;
     ~Key(){if(value)BCryptDestroyKey(value);}
 };
+}
+std::string CngP256::sha256(std::span<const unsigned char> bytes)const{
+    if(bytes.empty()||bytes.size()>67108864)throw std::invalid_argument("Native test hash size");
+    Algorithm sha;
+    if(BCryptOpenAlgorithmProvider(&sha.value,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0)throw std::runtime_error("CNG SHA unavailable");
+    ULONG length=0,returned=0;
+    if(BCryptGetProperty(sha.value,BCRYPT_OBJECT_LENGTH,reinterpret_cast<PUCHAR>(&length),sizeof(length),&returned,0)<0||
+        returned!=sizeof(length)||length==0||length>1048576)throw std::runtime_error("CNG SHA unavailable");
+    std::vector<unsigned char> storage(length);Hash hash;std::array<unsigned char,32> digest{};
+    if(BCryptCreateHash(sha.value,&hash.value,storage.data(),length,nullptr,0,0)<0||
+        BCryptHashData(hash.value,const_cast<PUCHAR>(bytes.data()),static_cast<ULONG>(bytes.size()),0)<0||
+        BCryptFinishHash(hash.value,digest.data(),static_cast<ULONG>(digest.size()),0)<0)throw std::runtime_error("CNG SHA unavailable");
+    constexpr char hex[]="0123456789abcdef";std::string result;
+    for(auto value:digest){result.push_back(hex[value>>4]);result.push_back(hex[value&15]);}return result;
 }
 bool CngP256::ecdsa_sha256(std::span<const unsigned char> point,std::span<const unsigned char> message,std::span<const unsigned char> signature)const{
     if(point.size()!=65||point.front()!=4||signature.size()!=64||message.empty()||message.size()>8192)return false;

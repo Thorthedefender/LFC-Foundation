@@ -55,7 +55,7 @@ def cpp_source(path,lane):
     if lane not in ("staff-windows","owner-windows"):raise ValueError("Fixed Windows lane required.")
     config=load(path)
     if config is None:
-        return '#pragma once\n#include <string>\ninline std::string lfc_fixture_update_check(){return "No approved test update channel configured.";}\n'
+        return '#pragma once\n#include <string>\ninline std::string lfc_fixture_update_check(){return "No approved test update channel configured.";}\ninline std::string lfc_fixture_update_stage(){return "No approved test update channel configured.";}\n'
     q=lambda name:json.dumps(config[name])
     point=",".join("0x%02x"%v for v in bytes.fromhex(config["p256_public_point"]))
     port=int(config["origin"].rsplit(":",1)[1])
@@ -63,7 +63,7 @@ def cpp_source(path,lane):
     # CA to the OS store or bypass hostname/certificate validation. Test portable
     # readers use the independently supplied CA.
     return (
-        '#pragma once\n#include <array>\n#include <chrono>\n#include "update_winhttp.hpp"\n#include "update_cng.hpp"\n'
+        '#pragma once\n#include <array>\n#include <chrono>\n#include "update_winhttp.hpp"\n#include "update_cng.hpp"\n#include "update_win_store.hpp"\n'
         'inline std::string lfc_fixture_update_check(){\n'
         f'const std::array<unsigned char,65> key={{{point}}};\n'
         f'lfc::update::WinHttpOfferSource source({port},{q("channel")});\n'
@@ -71,5 +71,14 @@ def cpp_source(path,lane):
         f'auto result=lfc::update::check_p256_metadata(source,key,{q("host_key_id")},{json.dumps(lane)},{q("channel")},{q("host_platform")},'
         f'{q("baseline_version")},{q("baseline_sha256")},{config["minimum_sequence"]},now,lfc::update::CngP256{{}});\n'
         f'return std::string("Test fixture baseline: ")+{q("baseline_version")}+"\\nVerified offer: "+result.version+"\\n"+result.status+"\\nSequence: "+std::to_string(result.sequence)+"\\nNo installation; OS signing still required.";\n'
+        '}\n'
+        'inline std::string lfc_fixture_update_stage(){\n'
+        f'const std::array<unsigned char,65> key={{{point}}};\n'
+        f'lfc::update::WinHttpOfferSource source({port},{q("channel")});lfc::update::CngP256 crypto;\n'
+        f'auto storage=lfc::update::native_test_stage_store({json.dumps(lane)});\n'
+        f'auto result=lfc::update::stage_p256_offer(source,*storage,key,{q("host_key_id")},{json.dumps(lane)},{q("channel")},{q("host_platform")},'
+        f'{q("baseline_version")},{q("baseline_sha256")},{config["minimum_sequence"]},'
+        '[]{return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();},crypto,crypto);\n'
+        f'return std::string("Test fixture baseline: ")+{q("baseline_version")}+"\\nStaging: "+result.status+"\\nArtifact: "+result.name+"\\nVersion: "+result.version+"\\nNo installation; OS signing still required.";\n'
         '}\n'
     )
