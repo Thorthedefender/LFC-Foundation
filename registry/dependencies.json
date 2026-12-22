@@ -334,7 +334,7 @@
     {
       "id": "cryptography-offline-aead",
       "name": "pyca cryptography",
-      "capability": "Vetted AES-256-GCM authenticated encryption for local offline queue envelope and audited Ed25519 test-candidate signature adapter",
+      "capability": "Vetted AES-256-GCM authenticated encryption for local offline queue envelope and audited Ed25519 test-candidate signature adapter plus authenticated test-store snapshot encryption",
       "class": "audited-security",
       "status": "selected",
       "scope": [
@@ -360,7 +360,7 @@
         "Vetted platform-authenticated encryption adapter when target-specific implementation available"
       ],
       "ownership_gap": "LFC owns queue/envelope interface, not audited underlying cryptographic algorithms and their runtime dependencies.",
-      "integration_contract": "Hash-pinned requirements-offline-linux-x64.lock; cryptography AESGCM behind LFC EnvelopeCipher.; cryptography Ed25519 behind LFC test release signature/verification adapter",
+      "integration_contract": "Hash-pinned requirements-offline-linux-x64.lock; cryptography AESGCM behind LFC EnvelopeCipher.; cryptography Ed25519 behind LFC test release signature/verification adapter; AESGCM behind separate LFC snapshot context with independent key",
       "consumers": [
         "LFC-Foundation"
       ],
@@ -370,8 +370,8 @@
       "review_trigger": "Security advisory, wheel/runtime compatibility change, target-native adapter, or upstream update.",
       "replacement": "Audited security primitive/dependency; never replace with homemade crypto; vetted target adapter only after integrity/recovery/compatibility tests.",
       "decision_ref": "Foundation 013 encrypted queue and 000.12 secure primitives",
-      "proof": "Downloaded exact binary wheel, SHA-256 measured and isolated Linux venv install, metadata/license source verified; local offline tests.; 015 Ed25519 signed test-candidate manifest, tamper and wrong-key checks; official API https://cryptography.io/en/50.0.1/hazmat/primitives/asymmetric/ed25519/",
-      "updated_at": "2026-12-22T07:42:00Z",
+      "proof": "Downloaded exact binary wheel, SHA-256 measured and isolated Linux venv install, metadata/license source verified; local offline tests.; 015 Ed25519 signed test-candidate manifest, tamper and wrong-key checks; official API https://cryptography.io/en/50.0.1/hazmat/primitives/asymmetric/ed25519/; 017 test snapshot wrong key, tamper/scope and isolated restore validated.",
+      "updated_at": "2026-12-22T07:45:00Z",
       "unresolved": []
     },
     {
