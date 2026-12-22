@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "provider": "LFC-Foundation",
-  "provider_version": "0.1.0-dev.20",
+  "provider_version": "0.1.0-dev.21",
   "release_status": "development-candidate",
   "product_acceptance": "pending-owner",
   "edges": [
@@ -11,7 +11,8 @@
       "required_capabilities": [
         "python-core",
         "provider-policy",
-        "local-data"
+        "local-data",
+        "owner-summary-service"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
@@ -26,7 +27,8 @@
         "provider-policy",
         "local-data",
         "synthetic-payments",
-        "offline-queue"
+        "offline-queue",
+        "owner-summary-service"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
@@ -77,7 +79,8 @@
       "required_capabilities": [
         "python-core",
         "api-contracts",
-        "owner-proof"
+        "owner-proof",
+        "owner-summary-service"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
