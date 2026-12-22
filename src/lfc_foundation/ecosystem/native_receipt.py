@@ -86,8 +86,15 @@ def verify_receipt(raw,signature,public,*,lane,identity,platform,channel,host_pl
         data=_validate(decode_canonical(raw))
     except (InvalidSignature,ValueError,TypeError,KeyError) as exc:
         raise ReleaseError("Receipt signature or schema invalid.") from exc
+    return verify_context(data,host_key_id=sha256(public).hexdigest(),lane=lane,identity=identity,platform=platform,
+                          channel=channel,host_platform=host_platform,installed_version=installed_version,
+                          installed_sha256=installed_sha256,minimum_sequence=minimum_sequence,clock=clock)
+
+
+def verify_context(data,*,host_key_id,lane,identity,platform,channel,host_platform,
+                   installed_version,installed_sha256,minimum_sequence=0,clock=time):
     if ((data["lane"],data["identity"],data["platform"],data["channel"],data["host_platform"],data["key_id"])!=
-            (lane,identity,platform,channel,host_platform,sha256(public).hexdigest()) or
+            (lane,identity,platform,channel,host_platform,host_key_id) or
             not data["created_epoch"]<=clock()<data["expires_epoch"]):
         raise ReleaseError("Receipt trust, scope or expiry mismatch.")
     installed=_native_version(installed_version);candidate=_native_version(data["version"])

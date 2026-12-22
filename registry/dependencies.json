@@ -654,6 +654,52 @@
       "proof": "Exact prior source and license pins in consumers and independent decoded QR tests.",
       "updated_at": "2026-12-22T17:45:00Z",
       "unresolved": []
+    },
+    {
+      "id": "libcurl-native-receipt-test",
+      "name": "libcurl local native receipt test transport",
+      "capability": "Fixed certificate-verified loopback HTTPS receipt metadata tests with no proxy, redirect or artifact download",
+      "class": "audited-security",
+      "status": "selected",
+      "scope": [
+        "test",
+        "development"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://curl.se/libcurl/",
+      "version": "8.14.1",
+      "origin": {
+        "method": "runtime-probe",
+        "value": "Local Linux system libcurl 8.14.1 development link probe; not redistributed in native clients."
+      },
+      "license": {
+        "id": "curl",
+        "evidence": "https://curl.se/docs/copyright.html",
+        "obligations": "Retain copyright and permission notice if redistributed; local portable test link only."
+      },
+      "bundled": false,
+      "selection_rationale": "Reuse the vetted portable TLS adapter approach already used in Windows owner/staff development tests; production Windows uses OS WinHTTP instead.",
+      "alternatives": [
+        "Native WinHTTP on Windows",
+        "Android platform HTTPS"
+      ],
+      "ownership_gap": "TLS and certificate verification remain vetted platform capability; LFC owns fixed source protocol and verification policy.",
+      "integration_contract": "Portable local test source only; fixed HTTPS loopback, explicit CA, no redirects or proxy and exact bounded receipt paths.",
+      "consumers": [
+        "LFC-Foundation",
+        "LFC-Windows",
+        "LFC-Thor-Master-Control-Panel"
+      ],
+      "compatibility": "Observed local libcurl version only; native Windows uses separately tested WinHTTP adapter.",
+      "security_maintenance": "Review system libcurl updates and TLS trust issues.",
+      "update_policy": "Repeat exact receipt-only network and tamper checks when tool changes.",
+      "review_trigger": "Platform change, security advisory or proposed redistribution.",
+      "replacement": "Test-only platform capability; do not create custom TLS.",
+      "decision_ref": "Foundation 020.07; LFC Rule 1.1",
+      "proof": "Real loopback TLS receipt-only portable C++ and Java fixture; no native runtime bundling.",
+      "updated_at": "2026-12-22T18:43:00Z",
+      "unresolved": []
     }
   ],
   "compatibility": []

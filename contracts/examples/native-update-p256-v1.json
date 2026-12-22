@@ -1,0 +1,11 @@
+{
+  "provider":"LFC-Foundation",
+  "profile":"test",
+  "receipt":"Same exact canonical JSON native-update-receipt-v1 bytes; Ed25519 host key_id unchanged",
+  "signature_file":"{lane}.offer.p256",
+  "signature":"ECDSA P-256 SHA-256, fixed 64-byte r||s, nonzero in-range r and canonical nonzero low-S; message = ASCII LFC-Ecosystem/native-offer-p256/v1 + NUL + exact receipt bytes",
+  "public_key":"Independently provisioned uncompressed SEC1 P-256 point, 65 bytes",
+  "required_context":"Separately provisioned expected full Ed25519 host signer fingerprint, fixed native lane/channel/host platform, trusted installed version and prior artifact digest, minimum release sequence",
+  "install_allowed":false,
+  "algorithm_negotiation":false
+}
