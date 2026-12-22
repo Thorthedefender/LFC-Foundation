@@ -77,6 +77,20 @@
       "decision": "accepted",
       "decision_ref": "Thor explicitly confirmed Transaction 001 green; runnable scaffold PR #21",
       "reviewed_at": "2026-12-22T06:47:21Z"
+    },
+    {
+      "repository": "LFC-Foundation",
+      "transaction": "002",
+      "decision": "accepted",
+      "decision_ref": "Thor explicitly confirmed Transaction 002 green; PR #22",
+      "reviewed_at": "2026-12-22T06:54:53Z"
+    },
+    {
+      "repository": "LFC-Foundation",
+      "transaction": "003",
+      "decision": "accepted",
+      "decision_ref": "Thor explicitly confirmed Transaction 003 green; PR #23",
+      "reviewed_at": "2026-12-22T06:54:53Z"
     }
   ]
 }

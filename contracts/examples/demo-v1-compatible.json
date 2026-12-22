@@ -1,0 +1,154 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Synthetic registration example",
+    "version": "1.1.0"
+  },
+  "x-lfc-provider": "LFC-Reg-System",
+  "x-lfc-capabilities": [
+    "catalog.read",
+    "demo.create",
+    "demo.extended"
+  ],
+  "components": {
+    "schemas": {
+      "Event": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "lfc-uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "event_id",
+          "label"
+        ],
+        "additionalProperties": true
+      },
+      "Request": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "lfc-uuid"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "event_id",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "Result": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "lfc-uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "lfc-utc-millis"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id",
+          "created_at"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "securitySchemes": {
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/synthetic/v1/events/{event_id}": {
+      "get": {
+        "operationId": "getDemoEvent",
+        "security": [],
+        "x-lfc-permissions": [],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "lfc-uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synthetic event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/synthetic/v1/registrations": {
+      "post": {
+        "operationId": "createDemoRegistration",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "x-lfc-permissions": [
+          "reg.demo.create"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Synthetic registration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

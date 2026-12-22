@@ -12,6 +12,7 @@ from .diagnostics import report
 from .version import VERSION
 from .governance import validate_inventory
 from .governance.io import RegistryInputError, read_registry
+from .contracts.cli import register as register_contracts, handle as handle_contract
 
 
 def parser() -> argparse.ArgumentParser:
@@ -23,6 +24,7 @@ def parser() -> argparse.ArgumentParser:
     validator = commands.add_parser('validate-governance', help='Validate local governance and dependency records.')
     validator.add_argument('--governance', type=Path, required=True)
     validator.add_argument('--dependencies', type=Path, required=True)
+    register_contracts(commands)
     return root
 
 
@@ -31,6 +33,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "version":
         print(VERSION)
         return 0
+    if args.command.startswith('contract-'):
+        return handle_contract(args)
     if args.command == 'validate-governance':
         try:
             result = validate_inventory(read_registry(args.governance), read_registry(args.dependencies))
