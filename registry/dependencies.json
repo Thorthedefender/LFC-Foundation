@@ -459,6 +459,94 @@
       "proof": "Downloaded exact binary wheel, SHA-256 measured and isolated Linux venv install, metadata/license source verified; local offline tests.",
       "updated_at": "2026-12-22T07:30:00Z",
       "unresolved": []
+    },
+    {
+      "id": "gcc-portable-test-tool",
+      "name": "GNU C++ compiler",
+      "capability": "C++20 portable model checks, not MSVC SDK or Windows binary",
+      "class": "essential-platform",
+      "status": "selected",
+      "scope": [
+        "build",
+        "test"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://gcc.gnu.org/",
+      "version": "14.2.0",
+      "origin": {
+        "method": "runtime-probe",
+        "value": "g++ (Debian 14.2.0-19) 14.2.0"
+      },
+      "license": {
+        "id": "GPL-3.0-or-later",
+        "evidence": "https://gcc.gnu.org/onlinedocs/libstdc++/manual/license.html",
+        "obligations": "Compiler/runtime not redistributed; review compiler, standard library and applicable runtime exceptions and notices before redistribution."
+      },
+      "bundled": false,
+      "selection_rationale": "Portable compilation and execution of LFC-owned source without adopting an external application framework.",
+      "alternatives": [
+        "Target-specific approved SDK/compiler for consumer validation"
+      ],
+      "ownership_gap": "Compiler, runtime and platform APIs are essential platform facilities; LFC owns the application source.",
+      "integration_contract": "C++20 portable model checks, not MSVC SDK or Windows binary",
+      "consumers": [
+        "LFC-Foundation",
+        "LFC-Windows"
+      ],
+      "compatibility": "Observed Linux x86_64 development tool only; target SDK/platform compatibility requires independent evidence.",
+      "security_maintenance": "LFC Foundation engineering reviews platform tool security and support.",
+      "update_policy": "Review version changes and repeat local compilation/tests.",
+      "review_trigger": "Toolchain changes, SDK selection or security advisory.",
+      "replacement": "Essential platform tool; replace only after verified compatibility and support.",
+      "decision_ref": "Foundation 014 and 000.04",
+      "proof": "Compiled and ran portable source in local Linux environment; no native target build or compiler redistributed.",
+      "updated_at": "2026-12-22T07:39:00Z",
+      "unresolved": []
+    },
+    {
+      "id": "openjdk-portable-test-tool",
+      "name": "OpenJDK development tool",
+      "capability": "Java source compilation and JVM lifecycle test, not Android SDK or APK",
+      "class": "essential-platform",
+      "status": "selected",
+      "scope": [
+        "build",
+        "test"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://openjdk.org/",
+      "version": "21.0.13.1",
+      "origin": {
+        "method": "runtime-probe",
+        "value": "OpenJDK 21.0.13.1+2-1-deb13u1-Debian"
+      },
+      "license": {
+        "id": "GPL-2.0-only WITH Classpath-exception-2.0",
+        "evidence": "https://openjdk.org/legal/gplv2+ce.html",
+        "obligations": "Compiler/runtime not redistributed; review compiler, standard library and applicable runtime exceptions and notices before redistribution."
+      },
+      "bundled": false,
+      "selection_rationale": "Portable compilation and execution of LFC-owned source without adopting an external application framework.",
+      "alternatives": [
+        "Target-specific approved SDK/compiler for consumer validation"
+      ],
+      "ownership_gap": "Compiler, runtime and platform APIs are essential platform facilities; LFC owns the application source.",
+      "integration_contract": "Java source compilation and JVM lifecycle test, not Android SDK or APK",
+      "consumers": [
+        "LFC-Foundation",
+        "LFC-Android"
+      ],
+      "compatibility": "Observed Linux x86_64 development tool only; target SDK/platform compatibility requires independent evidence.",
+      "security_maintenance": "LFC Foundation engineering reviews platform tool security and support.",
+      "update_policy": "Review version changes and repeat local compilation/tests.",
+      "review_trigger": "Toolchain changes, SDK selection or security advisory.",
+      "replacement": "Essential platform tool; replace only after verified compatibility and support.",
+      "decision_ref": "Foundation 014 and 000.04",
+      "proof": "Compiled and ran portable source in local Linux environment; no native target build or compiler redistributed.",
+      "updated_at": "2026-12-22T07:39:00Z",
+      "unresolved": []
     }
   ],
   "compatibility": []

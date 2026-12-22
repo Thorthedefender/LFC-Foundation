@@ -37,8 +37,10 @@ def main() -> int:
     if not node:
         print("Node.js required for cross-language value tests.", file=sys.stderr)
         return 1
-    browser_values = run([node, "--test", "tests/js/values.test.mjs"], cwd=ROOT, env=env)
+    browser_values = run([node, "--test", "tests/js/values.test.mjs", "tests/js/presentation.test.mjs"], cwd=ROOT, env=env)
     print(browser_values.stdout + browser_values.stderr, end="")
+    presentation = run([sys.executable, str(ROOT / "scripts" / "check_presentation.py")], cwd=ROOT, env=env)
+    print(presentation.stdout + presentation.stderr, end="")
     with tempfile.TemporaryDirectory(prefix="lfc-check-") as temp:
         work = Path(temp)
         artifacts = []
