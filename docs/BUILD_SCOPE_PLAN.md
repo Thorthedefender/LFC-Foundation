@@ -16,7 +16,7 @@ Programming languages shall include but not be limited to Java, HTML, Python, C,
 - LFC-Reg-System: attendees, tickets, orders, payments, badges and admission.
 - LFC-Website: one website, two sides (attendee and staff).
 - LFC-Windows: staff-only native desktop application.
-- LFC-Android: native mobile application; attendee/staff access model pending approval.
+- LFC-Android: native mobile application; both attendee and staff development modes approved by Thor on 2026-12-22; separate realms, client proofs and event-scoped permissions.
 - Future: iOS/iPadOS, LFC OS/distro and other repositories TBD.
 No cross-service direct database access. Domain authorities enforce permissions. Foundation supplies contracts and reusable integrations, not domain ownership. Payment orchestration and ledger remain Registration responsibilities; Foundation defines shared interfaces and test tooling. Real payment settlement requires appropriate acquiring/network arrangements and compliance. No real card data in fixtures or repositories.
 
