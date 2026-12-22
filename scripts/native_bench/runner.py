@@ -54,7 +54,7 @@ def stage_cohort(cohort,trust_files,work,expected_manifest,expected_key):
     paths=[]
     for lane in ("staff-service","registration-service","website-service","owner-service"):
         row=by[lane]
-        if lane=="owner-service" and row["version"]!="0.1.0-dev.13":raise ValueError("Local owner proof renewal and ARM313 owner status service dev13 with exact Staff21 summary required.")
+        if lane=="owner-service" and row["version"]!="0.1.0-dev.14":raise ValueError("Local owner proof renewal and ARM313 owner status service dev14 with exact Staff21 summary and bounded host diagnostics required.")
         copy_verified(cohort,row["name"],providers,row["sha256"]);paths.append(providers/row["name"])
     return foundation,foundation21,paths,release
 

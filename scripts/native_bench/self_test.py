@@ -9,12 +9,12 @@ from lfc_foundation.security import TlsClientPolicy
 from lfc_foundation.values import encode_canonical
 
 ANDROID18_JAR="c3a0db78f2785360e8a0b5807c71b48ae30bb7af4ca195062e6d9ad2bb22a8c5"
-OWNER9_JAR="e245c0f6d93448145ff2d18dc4ca5ffa9bc9f9fdceaba4bcc93840394a177438"
+OWNER10_JAR="abebe7da084f347e6335b12002589954ea0ea342cb0f470bde914ce192866e1b"
 
 def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
     if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID18_JAR:raise ValueError("Exact Android18 portable test candidate required.")
     jar=jar.absolute()
-    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER9_JAR:raise ValueError("Exact owner Android9 portable test candidate required.")
+    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER10_JAR:raise ValueError("Exact owner Android10 portable test candidate required.")
     owner_jar=owner_jar.absolute()
     with tempfile.TemporaryDirectory(prefix="lfc-unified-client-") as temp:
         classes=Path(temp)
@@ -58,6 +58,19 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         assert owner("windows","enroll",windows_owner)[0]==200
         ws=owner("windows","session-open",windows_owner)[1]["session"]
         assert owner("android","summary-status",android_owner,{"session":ws})[0]==403
+        code,inventory=owner("windows","targets-list",windows_owner,{"session":ws})
+        assert code==200
+        server=next(row["target_id"] for row in inventory["targets"] if row["kind"]=="server")
+        code,diagnostics=owner("windows","server-diagnostics",windows_owner,{"session":ws,"target_id":server})
+        assert code==200 and diagnostics["target_id"]==server and diagnostics["worker_status"]=="running"
+        host=diagnostics["host_sample"];m=host["metrics"]
+        assert host["status"]=="ready" and (host["org_id"],host["event_id"])==(state["org"],state["event"])
+        assert set(m)=={"architecture","logical_cpus","memory_total_kib","memory_available_kib","fixture_disk_total_bytes","fixture_disk_free_bytes","os_uptime_seconds","load_1_milli","load_5_milli","load_15_milli"}
+        assert m["architecture"] in ("x86_64","armv7l","aarch64") and 0<=m["memory_available_kib"]<=m["memory_total_kib"] and 0<=m["fixture_disk_free_bytes"]<=m["fixture_disk_total_bytes"]
+        assert owner("android","server-diagnostics",android_owner,{"session":ws,"target_id":server})[0]==403
+        assert owner("windows","server-diagnostics",windows_owner,{"session":ws,"target_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"})[0]==403
+        print("Actual owner scoped OS-visible host diagnostics passed; no real host change and no claim of physical ARM.")
+
         code,report=owner("windows","summary-status",windows_owner,{"session":ws})
         assert code==200 and report["status"]=="ready" and report["reference_aligned"] is True,report
         staff=report["providers"]["LFC-Staff-System"]["data"];reg=report["providers"]["LFC-Reg-System"]["data"]
@@ -67,7 +80,7 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         assert code==200 and status["update"]["host_platform"]=="linux-armv7-cpython313"
         journal=status["update"]
         assert journal["status"]=="available" and journal["journal_result"]=="activated" and journal["current"]["release_id"]==release_id and journal["live_health_verified"] is False
-        assert journal["current"]["components"]["owner-service"]=="0.1.0-dev.13"
+        assert journal["current"]["components"]["owner-service"]=="0.1.0-dev.14"
         assert owner("android","update-status",android_owner,{"session":ws})[0]==403
         assert owner("windows","session-close",windows_owner,{"session":ws})[0]==200
         # Fresh proof is issued by the protected physical-local marker, never via API.
