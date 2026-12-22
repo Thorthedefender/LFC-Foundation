@@ -55,3 +55,7 @@ Foundation exact original release candidate signature independently reverified; 
 Test signer fingerprints for the specific retained artifacts (not official trust anchors):
 - Foundation development candidate Ed25519 raw public key SHA-256: dc1a72cffc67466e883fda645e8fec8bde024b692bb8c2492ede7e452d2837f9.
 - Android disposable test signer certificate SHA-256: 2da697243aee98ed5d5f796b01611b4aaa164f52fe89e7a2f82a36d560944362. The original ephemeral private key was destroyed; future disposable APK signing differs and does not authorize updates to a real install.
+
+## Subsequent owner scope amendment — 2026-12-22
+
+Thor added the seventh [LFC-Thor-Master-Control-Panel](https://github.com/Thorthedefender/LFC-Thor-Master-Control-Panel) repository. Owner-only server, application and database administration with a Windows EXE and dedicated Android app; no browser interface, as explicitly confirmed by Thor. Transaction 000/000.01 plan merged at ee4dc81bc7da296a91e324c977268e3377b663bf. No build or real control endpoint exists yet. The original six-repository artifacts and signed Foundation candidate above remain historical verified evidence, not a claim of seventh-repository completion. Additive contracts, target scope and approvals must precede implementation of any privileged operation. No GitHub Actions without prior approval.
