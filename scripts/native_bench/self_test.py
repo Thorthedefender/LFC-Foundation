@@ -8,11 +8,11 @@ from time import monotonic,sleep
 from lfc_foundation.security import TlsClientPolicy
 from lfc_foundation.values import encode_canonical
 
-ANDROID17_JAR="baa61b92cb5b3dfd0d9bcfef5ab4887079833a2e936df65b9e5a830bde03f668"
+ANDROID18_JAR="c3a0db78f2785360e8a0b5807c71b48ae30bb7af4ca195062e6d9ad2bb22a8c5"
 OWNER9_JAR="e245c0f6d93448145ff2d18dc4ca5ffa9bc9f9fdceaba4bcc93840394a177438"
 
 def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
-    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID17_JAR:raise ValueError("Exact Android17 portable test candidate required.")
+    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID18_JAR:raise ValueError("Exact Android18 portable test candidate required.")
     jar=jar.absolute()
     if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER9_JAR:raise ValueError("Exact owner Android9 portable test candidate required.")
     owner_jar=owner_jar.absolute()
@@ -37,6 +37,11 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         session=request("windows-staff",scope+"/console/session-info","POST",proof("windows-staff"),body={})
         assert session[0]==200 and session[1]["staff_mfa"] is True
         assert request("windows-staff",scope+"/console/session-info","POST",proof("android-staff"),body={})[0]!=200
+        android_scope=scope.replace("/staff/","/android-staff/",1)
+        for read in ("program-admin","vendor-admin"):
+            assert request("android-staff",android_scope+"/console/"+read,"POST",proof("windows-staff"),body={})[0]!=200
+            assert request("android-staff",android_scope+"/console/"+read,"POST",proof("android-staff"),proof("android-reg-staff"),{})[0]==400
+        assert request("android-staff",android_scope+"/console/vendor-review","POST",proof("android-staff"),body={})[0]==404
         assert request("windows-logistics",scope+"/logistics/dashboard","GET",proof("windows-staff"))[0]==200
         path=scope+"/offline-console/"+state["windows_device"]+"/enroll"
         assert request("windows-offline",path,"POST",proof("windows-staff"),proof("windows-reg-staff"),{})[0]==200
@@ -62,7 +67,7 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         assert code==200 and status["update"]["host_platform"]=="linux-armv7-cpython313"
         journal=status["update"]
         assert journal["status"]=="available" and journal["journal_result"]=="activated" and journal["current"]["release_id"]==release_id and journal["live_health_verified"] is False
-        assert journal["current"]["components"]["owner-service"]=="0.1.0-dev.12"
+        assert journal["current"]["components"]["owner-service"]=="0.1.0-dev.13"
         assert owner("android","update-status",android_owner,{"session":ws})[0]==403
         assert owner("windows","session-close",windows_owner,{"session":ws})[0]==200
         # Fresh proof is issued by the protected physical-local marker, never via API.

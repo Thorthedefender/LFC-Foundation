@@ -4,7 +4,8 @@ from re import fullmatch
 from ..values import parse_id
 
 ATTENDEE=frozenset("onboard session-open session-close profile-current recovery-begin recovery-complete order-lines profile-create reserve cart-create cart-add cart-remove checkout test-payment badge-issue history receipt".split())
-ANDROID_STAFF=frozenset("session-info shifts shift-apply desk".split())
+ANDROID_STAFF=frozenset("session-info shifts shift-apply desk program-admin vendor-admin".split())
+ANDROID_READ_ONLY=frozenset(("program-admin","vendor-admin"))
 WINDOWS_STAFF=frozenset("directory shifts shift-create shift-assign shift-apply shift-review room-create panel-apply panel-review panel-schedule panel-publish panel-cancel vendor-pool vendor-apply vendor-review vendor-publish vendor-cancel invite-request invite-approve invite-issue session-info event-publish offboard program-admin vendor-admin incident-report incident-read incident-queue incident-transition desk finance vendor-verify".split())
 OWNER=frozenset("enroll session-open session-status step-up session-close revoke targets-list target-status server-preview server-approve server-execute server-diagnostics server-config-preview app-status app-preview app-approve app-execute db-status db-preview db-approve db-execute summary-status update-status".split())
 LOGISTICS=frozenset("item-create equipment-checkout equipment-return task-create task-advance announcement-publish announcement-retract".split())
@@ -66,7 +67,8 @@ class BenchLane:
             prefix="/android-staff" if self.lane=="android-staff" else "/staff"
             commands=ANDROID_STAFF if self.lane=="android-staff" else WINDOWS_STAFF
             if command(prefix+scope+"/console/",commands):
-                return RequestRoute("optional-paired","application/json",262144)
+                proof="single" if self.lane=="android-staff" and command(prefix+scope+"/console/",ANDROID_READ_ONLY) else "optional-paired"
+                return RequestRoute(proof,"application/json",262144)
         if self.lane in ("android-offline","windows-offline"):
             prefix="/android-staff" if self.lane=="android-offline" else "/staff"
             if command(prefix+scope+f"/offline-console/{self.device}/",OFFLINE):

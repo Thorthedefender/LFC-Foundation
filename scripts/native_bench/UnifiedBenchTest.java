@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import lfc.android.api.AttendeeClient;
 import lfc.android.api.AttendeeFlow;
 import lfc.android.api.StaffClient;
+import lfc.android.api.StaffOperations;
 import lfc.android.api.StaffDesk;
 import lfc.android.api.StaffDeskStore;
 import lfc.android.api.BadgeDisplay;
@@ -41,6 +42,9 @@ public final class UnifiedBenchTest {
             String credential=flow.badge(review.order,(String)line.get("hold_id"),1);
             sc.connect(staff,reg);require(Boolean.TRUE.equals(sc.session().get("staff_mfa")));
             require(!((List<?>)sc.shifts().get("items")).isEmpty());
+            StaffOperations.Program program=sc.program();require(program.items.size()==1&&program.rooms.size()==1&&program.panels.size()==1);
+            require("published".equals(program.items.get(0).state)&&"Test Main Hall".equals(program.rooms.get(0).name));
+            StaffOperations.Vendors vendors=sc.vendors();require(vendors.applications.size()==1&&"Synthetic artist".equals(vendors.applications.get(0).name)&&"published".equals(vendors.applications.get(0).allocation));
             Map<String,Object> result=sc.checkIn(id(),id(),credential);
             require("confirmed".equals(((Map<?,?>)result.get("result")).get("status")));
             result=sc.checkIn(id(),id(),credential);
@@ -68,6 +72,6 @@ public final class UnifiedBenchTest {
             require(sc.lease(a[12],300).containsKey("lease"));
             flow.close();
         }
-        System.out.println("Shared provider actual native Android account, checkout, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease and public vendor/Website workflows passed.");
+        System.out.println("Shared provider actual native Android account, checkout, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease, staff program/vendor projections and public vendor/Website workflows passed.");
     }
 }
