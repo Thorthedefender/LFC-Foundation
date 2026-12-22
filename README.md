@@ -4,7 +4,7 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 
 ## Status
 
-**Development 0.1.0-dev.7 | Foundation 007 — working identity/session verification integrations.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation, and a working LFC application lifecycle/operation framework with local reference app, fixed-origin communication client and owning-store idempotency helper, strict access-proof validation, TLS introspection and test-only session lifecycle. Thor explicitly accepted Transactions 000–004; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
+**Development 0.1.0-dev.8 | Foundation 008 — working scoped permission policy.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation, and a working LFC application lifecycle/operation framework with local reference app, fixed-origin communication client and owning-store idempotency helper, strict access-proof validation, TLS introspection and test-only session lifecycle, and explicit fail-closed provider-local permission evaluation. Thor explicitly accepted Transactions 000–004; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
@@ -16,7 +16,8 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 - [005 Framework core and reference app evidence](docs/transactions/005-CORE_FRAMEWORK_AND_LIFECYCLE.md)
 - [006 Communication and idempotency evidence](docs/transactions/006-COMMUNICATION_CLIENTS_AND_IDEMPOTENCY.md)
 - [007 Identity/session integration evidence](docs/transactions/007-IDENTITY_SESSION_INTEGRATIONS.md)
-- Next: 008 — Permission vocabulary and policy evaluation helpers.
+- [008 Permission vocabulary and policy evidence](docs/transactions/008-PERMISSION_VOCABULARY_AND_POLICY_EVALUATION.md)
+- Next: 009 — Security integrations, secret handling and transport configuration.
 
 ## Quick start
 
@@ -29,9 +30,10 @@ PYTHONPATH=src python3 -m lfc_foundation validate-governance --governance regist
 PYTHONPATH=src python3 -m lfc_foundation contract-check --contract contracts/examples/demo-v1.json
 PYTHONPATH=src python3 -m lfc_foundation contract-compare --old contracts/examples/demo-v1.json --new contracts/examples/demo-v1-compatible.json
 PYTHONPATH=src python3 -m lfc_foundation framework-demo --config config/example.json --label 'Synthetic example'
+PYTHONPATH=src python3 -m lfc_foundation permissions
 python3 scripts/check.py
 python3 scripts/build.py
-python3 dist/lfc-foundation-0.1.0-dev.7.pyz doctor
+python3 dist/lfc-foundation-0.1.0-dev.8.pyz doctor
 ```
 
 PowerShell source invocation: set `$env:PYTHONPATH = "src"` then use `python -m lfc_foundation doctor --config config/example.json` with compatible Python installed. Windows execution has not yet been verified; the artifact is a Python zip application, **not** the LFC-Windows EXE.
@@ -49,6 +51,8 @@ The local `framework-demo` composes a dependency-ordered in-memory reference app
 Use `lfc_foundation.communication.ApiClient` with a trusted fixed-origin `HttpTransport` (verified TLS by default; cleartext only for explicit literal loopback tests, no bearer credentials there). Correlation, bounded deadlines, safe retries and scoped idempotency helpers are implemented. Explicit provider idempotency and same key required for retrying unknown mutations. `SqliteIdempotency` uses a caller-owned isolated database transaction after real authorization; callbacks must be DB-only and must not commit, open another transaction or call external services. SQLite is a local development choice, not a production engine selection. No live service or payment call is included.
 
 Use `lfc_foundation.identity` for strict trusted-issuer/audience active access proof, subject binding to authority's actor/realm, staff assurance, verified HTTPS OAuth introspection adapter and local one-use PKCE state/nonce binding. SyntheticAuthority requires explicit test profile and is never an identity issuer for a real account; no HTTP credentials on loopback cleartext. Actual TLS loopback test uses an ephemeral certificate in temp storage and rejects untrusted certificate; real issuer/OIDC exchange/ID-token verification, passwords, account/device/MFA workflows, domain authorization and deployment remain later gates.
+
+Use `lfc_foundation.permissions.ProviderPolicy` with freshly verified identity and **trusted provider-loaded** resource scope, grant and approval evidence; denies unknown/wrong realm/issuer/audience/event/org/action, expired evidence, explicit deny and missing grants. Role templates are not assignments. Explicit service delegation intersects scopes; self-owned records require owner match. Sensitive approval yields a conditional decision requiring atomic owner-service consumption, never a plain allow. Actual role administration/authorization integration in Staff/Reg/Website remains later work.
 
 Local check runs the mirrored Python unit/CLI suite and Node golden-vector tests and builds two byte-identical zip apps, verifies SHA-256, exercises the packaged CLI from outside checkout, tests valid configuration and invalid-production denial. `dist/` output is ignored; build command emits package and checksum sidecar. The GitHub workflow is manual dispatch only and has **not** been run; always ask Thor before Actions, use local checks. No package published.
 

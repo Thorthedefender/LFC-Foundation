@@ -94,7 +94,9 @@ def main() -> int:
         print(comm.stdout,end="")
         identity=run([sys.executable,str(ROOT / "tests" / "packaged_identity_smoke.py"),str(left)],cwd=work,env=isolated)
         print(identity.stdout,end="")
-        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication and identity fixture.")
+        permission=run([sys.executable,str(ROOT / "tests" / "packaged_permissions_smoke.py"),str(left)],cwd=work,env=isolated)
+        print(permission.stdout,end="")
+        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity and permission.")
     return 0
 
 
