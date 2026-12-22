@@ -1,0 +1,57 @@
+# LFC ecosystem — coordinated development handoff
+**Development review, not official release.** Thor approved Foundation Transactions 000 through 004. All later transactions described here are development-validated, not final owner/product acceptance. The operating charter remains amended by Thor: routine scoped engineering, local validation and reviewed merges proceed without individual transaction sign-off; Thor retains scope/design changes and final acceptance. No GitHub Actions without his explicit prior approval.
+
+## Independent artifact matrix
+The current Foundation **exact signed development candidate** remains from source b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8. This coordination document changes no upstream candidate pin. Reproduce the artifact from that exact Git commit rather than a later documentation-only main HEAD. Each consumer verifies the independently built candidate before use. All source repositories are public; no real secrets, data, private certificates, device caches or payment records in Git.
+
+| Repository | Development artifact and reviewed source | SHA-256 |
+|---|---|---|
+| Foundation Python | 0.1.0-dev.18; b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8 | 3d7fed1818023b65822916550f2f2d982a778fd0f3fe56d5b3a673f453676999 |
+| Foundation shared | 0.1.0-dev.18; same pin | 8a494a29863d56667c82d8b5f9e93d4c8cfb8758b339cb8e64c7cf1c14a4ffe3 |
+| Staff System | 0.1.0-dev.18; 9be718f7d50cde3bd4dfd7c341c6ac1039506dc8 | 121090677a94c876ce912bb7b00bf3c48837ca26ddf8498786181bf842b4de2a |
+| Registration System | 0.1.0-dev.16; e70e25ca07b584e16a0fa6ceb6a7906aca4ada43 (012.04 documentation-only main 4fbe8fab4c542819fb088bb5313ab0b72d5c1fbd) | 85484ec078465ae09dee363c5a67d9768cfa1a1db89f29b01b9eed2d3c58de11 |
+| Website | 0.1.0-dev.15; source 5590d91ca4ff958c7376ae790af1963d8b78ad45 (developer fixture clock/docs later) | 53dfa5b5287756f6a45c5daef100284e051d424e5ab5f61ec061a1b87cdf1eb5 |
+| Windows portable | 0.1.0-dev.12; source eeffd25048c61e86cdb48b13ff72fe997af432c2 | 0d7cae2a2c7b4375056fbbf7131eb990532e0ee9d6d5fa78bb6f8edf8f6f4727 |
+| Windows x64 unsigned EXE | 0.1.0-dev.12; same source | e78f10e217a3fadd52719768477bfab7cff6b089253bbb239cc85d603655d3a2 |
+| Android portable | 0.1.0-dev.7; ffd169d5a22cc8b5d0256908a78172bf7bd20ae1; subsequent docs/test-signing main b696bc65e2c1dda5d8616bcf1c5497690e5dd340 | cd973bb632f1819c4286c2f094f26222ab924a3e898c7fade810698b273a9279 |
+| Android API35 unsigned APK | dev.7, same artifact source | f44a3708434dc2f9cc34ebd4ad28cb249945b20005e8aa05f596064aaed8515b |
+| Android disposable test-signed APK | dev.7, same unsigned bytes, separately verified apksigner disposable key | 662e84155495ab2082ee0a9430f48bf7b57156df776dc5da93f0da4fdf67b957 |
+
+### Latest reviewed main references
+These include documentation-only coordination commits. Artifact hashes and source pins above remain exact; doc updates do not silently create new candidate versions.
+
+- [Staff System](https://github.com/Thorthedefender/LFC-Staff-System/commit/718d89566e7e83d303096020e7226c89801a7c34) main 718d89566e7e83d303096020e7226c89801a7c34
+- [Registration System](https://github.com/Thorthedefender/LFC-Reg-System/commit/f78d66439464012463561025627a2995e830e018) main f78d66439464012463561025627a2995e830e018
+- [Website](https://github.com/Thorthedefender/LFC-Website/commit/f9769b3e53da88b7a6d15883b4e566a6f7336daf) main f9769b3e53da88b7a6d15883b4e566a6f7336daf (includes 011.04 fixture clock continuity)
+- [Windows](https://github.com/Thorthedefender/LFC-Windows/commit/eeffd25048c61e86cdb48b13ff72fe997af432c2) main eeffd25048c61e86cdb48b13ff72fe997af432c2
+- [Android](https://github.com/Thorthedefender/LFC-Android/commit/43eaa9035a1afecf61369aaad172871b535d9968) main 43eaa9035a1afecf61369aaad172871b535d9968
+
+## Reconciled scope and evidence
+- **Foundation:** 000.01–000.20 then 001–018 local development, 196 Python/Node tests plus compiled C++/Java reference suites, deterministic source/shared artifacts, independently signed test candidate and five explicit consumer pins. No separate Foundation domain service.
+- **Staff:** 001–013.05; owning organizations/event/permissions/identity, scoped roles and MFA, shifts/program/venues, vendors, restricted encrypted incidents, logistics, Reg desk/finance/privacy, verified native offline gateway and backed-up owning store. Paid vendor release held pending policy.
+- **Registration:** 001–012.04; authoritative identity/reference/catalog/hold/order/fee snapshot, synthetic signed payment ledger, two-actor refund, receipt and signed badge, exact-once check-in, scoped desk/export, limited offline lease/enrollment/replay, verified reconciliation, non-destructive privacy review, encrypted restore. No live payment or actual deletion.
+- **Website:** 001–011.04, one public/attendee and staff site, actual protected form interactions against real independent owning service artifacts, current editorial/media publication, approved schedules/vendors, actual Chrome mobile/desktop keyboard and responsive checks, synthetic checkout/receipt and independently decoded QR, duplicate check-in, finance and role isolation. Developer-only fixture launcher produces disposable local services and native test config.
+- **Windows:** 001–012; staff-only, actual reproducible x64 native development EXE, scoped typed owning service clients, QR and printer/scanner adapters, compiled native fixture UI, encrypted offline queue + actual Staff/Reg replay and test package/staging. No official Authenticode or physical hardware acceptance.
+- **Android:** 001–004.03, public-only 007, 011–011.01; actual reproducible API35 unsigned APK and separately signed disposable test APK, Java public schedule/vendor/media/notice feed, current map/PNG and metadata, offline advisory schedule cache, local optional in-app news preference. Protected attendee/staff account/badge/identity/enrollment and privileged offline transactions 005/006/008–010 await Thor's audience decision; no hidden or placeholder permission activation. No push transport or delivery configured.
+
+## Developer fixture and verification
+Clean local clones and exact artifacts; use the Foundation wheel-hash lock, Website media lock, test-only browser/toolchain versions in consumer configs. Start Website repo `scripts/demo.py --candidate ... --staff ... --reg ... --serve`, only on loopback. Single-use browser codes, public test CA, native fixture configuration and separate private synthetic proof files are generated locally and discarded at stop. See each consumer README and development release runbook. Real browser fixture exercises actual Staff publication, Reg synthetic ordering/payment and badge issuance, Website staff check-in/replay and denial to wrong realm. Portable native clients use actual separately pinned TLS providers. Native EXE and APK are actual target-format builds, not proof of on-device operation.
+
+## Rules 1 and 1.1 — ownership and transitional tools
+LFC owns presentation, event/staff/registration domains and payment orchestration/ledger; no external app framework or checkout provider. Foundations use audited OS TLS, standard code/crypto, SQLite migration/backup and standard compilers. Consumer dependency evidence: Pillow normalized media (locked version/hash), Project Nayuki MIT QR encoding (exact v1.8.0 file hashes; independent ZBar test decoder only), libcurl/OpenSSL development tests, WinHTTP/DPAPI/CNG/Win32 target OS, Android SDK standard APIs, LLVM-MinGW test/compiler and Chrome for Testing tooling. No permanent runtime cloud service. Replacement only when LFC-owned interoperable alternative is audited, standards-conformant and tested; **do not reinvent cryptographic primitives**. Vendor/runtime license notices retained, test SDKs not redistributed.
+
+## Owner acceptance / blocked real-world gates
+1. Define protected Android audience (attendee, staff, both, or public only), role and device enrollment, notification transport/delivery/consent policy.
+2. Finalize branding, venue/event content, business policy (minors, ticket transfer/tax/refund, paid vendor revalidation/publication, role approvals, restricted escalation/retention, lawful privacy deletion/export); verify real issuer/MFA/recovery and device revocation.
+3. Validate actual Windows and Android devices, physical badge printer/scanner, accessibility, venue network outage, performance/battery and device loss. Actual x64 EXE and Android APK build evidence exists but not target installation/launch acceptance; no production signed update channel.
+4. Decide real acquiring/settlement/compliance and live funds separately, production host/network/firewall/domains/certificates/backups/restore drills. Test rails, fixture sign-ins, test keys and test CA must never be used in production.
+5. Decide the executive event/organization administration and approval permissions where policy is still unresolved; do not add blanket privileged grants. Review official signing and release package, deployment/rollback plan; Thor approves product and production deployment separately. GitHub Actions not run or triggered by these transactions; always ask Thor first.
+
+No fabricated green acceptance: actual local build/test evidence is recorded in each transaction. Roll back compatible source artifacts and verified staged test selection only; keep owning database migration/backup/reconciliation records and never overwrite live records or discard pending receipts.
+
+## Final verification boundaries
+Foundation exact original release candidate signature independently reverified; local check 185 Python and 11 Node tests plus actual portable C++/Java and packaged contract checks passed. All development repository tracked paths checked for common private-key/credential filename and token patterns, none found; this is a bounded pattern scan, not a third-party security audit. Source workflows reviewed: only Foundation has a manually dispatched workflow; no push/PR runs initiated. Actual local TLS/browser/SDK/PE builds, signed test-package staging and target-device limits are documented.
+
+Test signer fingerprints for the specific retained artifacts (not official trust anchors):
+- Foundation development candidate Ed25519 raw public key SHA-256: dc1a72cffc67466e883fda645e8fec8bde024b692bb8c2492ede7e452d2837f9.
+- Android disposable test signer certificate SHA-256: 2da697243aee98ed5d5f796b01611b4aaa164f52fe89e7a2f82a36d560944362. The original ephemeral private key was destroyed; future disposable APK signing differs and does not authorize updates to a real install.
