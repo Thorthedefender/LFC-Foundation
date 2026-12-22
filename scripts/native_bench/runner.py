@@ -192,7 +192,7 @@ def export_profiles(output,state,ports,key,der,ca,provider_root,lifetime,*,annou
     return fingerprint
 
 def run_bench(args):
-    from native_bench.self_test import self_test
+    from native_bench.self_test import self_test,verify_runtime_offer_profiles
     binding=BenchBinding("127.0.0.1",("127.0.0.1",),args.lifetime,True) if args.self_test else BenchBinding(args.bind,tuple(args.client),args.lifetime)
     if not 60<=args.lifetime<=900:raise ValueError("Test duration 60–900 seconds.")
     if not args.self_test:
@@ -241,6 +241,7 @@ def run_bench(args):
                 if update:assert row["schema_version"]==2 and all(row[k]==v for k,v in update.items())
                 for proof in (*list((output/"PRIVATE-SYNTHETIC-PROOFS").iterdir()),*list((output/"OWNER-SYNTHETIC-PROOFS").iterdir())):
                     assert proof.stat().st_mode&0o077==0 and proof.read_bytes().strip() not in (output/(audience+".json")).read_bytes()
+            verify_runtime_offer_profiles(output,fp,update,args.android_jar,args.owner_jar)
             print("Offline profile issuance verified for all four native audiences; not a real private network bind.")
             return
         end=bridge_start+args.lifetime
