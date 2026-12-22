@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from hashlib import sha256
+from importlib.metadata import version as distribution_version, PackageNotFoundError
 import json
 import os
 from pathlib import Path
@@ -23,6 +24,12 @@ def main() -> int:
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     if not which("openssl"):
         print("OpenSSL required for ephemeral local TLS fixture.", file=sys.stderr)
+        return 1
+    try:
+        if any(distribution_version(name)!=pinned for name,pinned in {'cryptography':'50.0.0','cffi':'2.1.1','pycparser':'3.0'}.items()):
+            raise ValueError('wrong version')
+    except (PackageNotFoundError,ValueError):
+        print('Install the hash-pinned offline requirements for the supported CPython/Linux target before full checks.',file=sys.stderr)
         return 1
     tests = run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=ROOT, env=env)
     print(tests.stdout + tests.stderr, end="")
@@ -106,7 +113,9 @@ def main() -> int:
         print(data_smoke.stdout,end="")
         payment=run([sys.executable,str(ROOT / "tests" / "packaged_payment_smoke.py"),str(left)],cwd=work,env=isolated)
         print(payment.stdout,end="")
-        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security, diagnostics, data migrations and synthetic payments.")
+        offline=run([sys.executable,str(ROOT / "tests" / "packaged_offline_smoke.py"),str(left)],cwd=work,env=isolated)
+        print(offline.stdout,end="")
+        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security, diagnostics, data migrations, synthetic payments and encrypted offline sync.")
     return 0
 
 

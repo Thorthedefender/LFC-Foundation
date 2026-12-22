@@ -4,7 +4,7 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 
 ## Status
 
-**Development 0.1.0-dev.12 | Foundation 012 — exact money and synthetic payment simulator.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation, and a working LFC application lifecycle/operation framework with local reference app, fixed-origin communication client and owning-store idempotency helper, strict access-proof validation, TLS introspection and test-only session lifecycle, and explicit fail-closed provider-local permission evaluation, allowlisted secret references and verified TLS policy, plus safe error mapping, structured diagnostics, bounded metrics and owning-store transactional audit, and separately owned local SQLite data/migration adapters and a strict test-profile-only payment simulator. Thor explicitly accepted Transactions 000–004; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
+**Development 0.1.0-dev.13 | Foundation 013 — encrypted offline synchronization.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation, and a working LFC application lifecycle/operation framework with local reference app, fixed-origin communication client and owning-store idempotency helper, strict access-proof validation, TLS introspection and test-only session lifecycle, and explicit fail-closed provider-local permission evaluation, allowlisted secret references and verified TLS policy, plus safe error mapping, structured diagnostics, bounded metrics and owning-store transactional audit, and separately owned local SQLite data/migration adapters and a strict test-profile-only payment simulator, and protected encrypted offline queue with provider-owned reconciliation. Thor explicitly accepted Transactions 000–004; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
@@ -21,11 +21,20 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 - [010 Errors and diagnostics evidence](docs/transactions/010-ERRORS_LOGGING_DIAGNOSTICS.md)
 - [011 Data ownership/migration evidence](docs/transactions/011-DATA_ACCESS_AND_MIGRATIONS.md)
 - [012 Synthetic payment evidence](docs/transactions/012-SYNTHETIC_PAYMENT_CONTRACTS.md)
-- Next: 013 — Offline synchronization contracts and conflict handling.
+- [013 Offline sync and encryption evidence](docs/transactions/013-OFFLINE_SYNC_AND_ENCRYPTED_STORAGE.md)
+- Next: 014 — Shared web, desktop and mobile framework components.
 
 ## Quick start
 
-Requirements: Git and Python 3.12+ (major 3) for the Python package; full local checks also require Node.js 24-compatible runtime and OpenSSL command for temporary TLS fixture. Python 3.12.16, Node 24.24.0 and non-bundled OpenSSL 3.5.10 locally verified. No third-party Python or JS dependency or Docker required. From repository root on a Unix-like shell:
+Requirements: Git and Python 3.12+ (major 3) for the Python package; full local checks also require Node.js 24-compatible runtime and OpenSSL command for temporary TLS fixture. Python 3.12.16, Node 24.24.0 and non-bundled OpenSSL 3.5.10 locally verified. The full test environment now also requires the audited cryptography adapter and its pinned transitive Python dependencies. Use the Linux CPython 3.12 x86_64 wheel-hash lock below; other target wheels require separate compatible lock/test evidence. No JS package or Docker required. From repository root on a supported Unix-like Linux x86_64 CPython 3.12 shell, provision an isolated local environment:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --only-binary=:all: --require-hashes -r requirements-offline-linux-x64.lock
+```
+
+Run the documented commands with that environment active:
 
 ```sh
 PYTHONPATH=src python3 -m lfc_foundation version
@@ -38,7 +47,7 @@ PYTHONPATH=src python3 -m lfc_foundation permissions
 PYTHONPATH=src python3 -m lfc_foundation diagnostic-demo
 python3 scripts/check.py
 python3 scripts/build.py
-python3 dist/lfc-foundation-0.1.0-dev.12.pyz doctor
+python3 dist/lfc-foundation-0.1.0-dev.13.pyz doctor
 ```
 
 PowerShell source invocation: set `$env:PYTHONPATH = "src"` then use `python -m lfc_foundation doctor --config config/example.json` with compatible Python installed. Windows execution has not yet been verified; the artifact is a Python zip application, **not** the LFC-Windows EXE.
@@ -67,6 +76,8 @@ Use `lfc_foundation.data.LocalStore(StoreConfig(...))` with an expressly trusted
 
 Use `lfc_foundation.payments` for exact ratio rounding, largest-remainder allocation, bounded **test-profile-only** synthetic authorization/capture/void/refund/coherent journal fixtures and settlement reconciliation. No real payment adapter, card fields, merchant credentials or external network; actual payment subledger and authorized domain orchestration belong to Reg. Simulator never accepts production/local non-test profiles. Local checks only synthetic.
 
+Use `lfc_foundation.offline` for approved lease-bound/device-scoped minimal local queue, AES-256-GCM via audited cryptography, explicit origin scope in authenticated associated data and atomic owner-only POSIX encrypted storage. Offline writes remain pending until a trusted owning provider returns verified confirmation; conflicts/revocation/expiry and outage/replay tested with synthetic provider, no unrestricted offline authorization. Native OS key stores and actual remote sync/role policy remain later gates. Use a separate secure per-lease key from approved storage, never commit keys; rotating key/lease requires reviewed pending reconciliation. Full local check requires the hash-pinned crypto/test environment; Python zipapp does not bundle third-party runtime libraries.
+
 Local check runs the mirrored Python unit/CLI suite and Node golden-vector tests and builds two byte-identical zip apps, verifies SHA-256, exercises the packaged CLI from outside checkout, tests valid configuration and invalid-production denial. `dist/` output is ignored; build command emits package and checksum sidecar. The GitHub workflow is manual dispatch only and has **not** been run; always ask Thor before Actions, use local checks. No package published.
 
 ## Layout
@@ -77,6 +88,7 @@ scripts/                 # deterministic build and local verification
 tests/                   # mirrored config and CLI tests
 config/example.json      # synthetic, local-only sample
 registry/                # governance and dependency JSON inventories
+requirements-offline-linux-x64.lock # pinned wheels for audited crypto adapter
 js/lfc-values/           # Node shared value modules
 fixtures/values-v1.json # common positive/negative vectors
 contracts/examples/      # synthetic API profiles and requests

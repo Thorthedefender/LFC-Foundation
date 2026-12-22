@@ -19,7 +19,13 @@ jobs:
           git -C "$RUNNER_TEMP/lfc-foundation" fetch --depth 1 origin "$GITHUB_SHA"
           git -C "$RUNNER_TEMP/lfc-foundation" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/lfc-foundation" rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install hash-pinned Linux test dependencies
+        shell: bash
+        working-directory: ${{ runner.temp }}/lfc-foundation
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-offline-linux-x64.lock
       - name: Run the same locally documented checks
         shell: bash
         working-directory: ${{ runner.temp }}/lfc-foundation
-        run: python3 scripts/check.py
+        run: .venv/bin/python scripts/check.py

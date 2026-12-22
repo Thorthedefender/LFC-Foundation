@@ -330,6 +330,135 @@
       "proof": "Local runtime probe and test fixture only.",
       "updated_at": "2026-12-22T07:12:00Z",
       "unresolved": []
+    },
+    {
+      "id": "cryptography-offline-aead",
+      "name": "pyca cryptography",
+      "capability": "Vetted AES-256-GCM authenticated encryption for local offline queue envelope",
+      "class": "audited-security",
+      "status": "selected",
+      "scope": [
+        "runtime",
+        "test"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://pypi.org/project/cryptography/50.0.0/",
+      "version": "50.0.0",
+      "origin": {
+        "method": "sha256",
+        "value": "82148ec5bddac30b51a5b3c1945075f896fa022cb93f8e4a01e9f6ee95292c5f"
+      },
+      "license": {
+        "id": "Apache-2.0 OR BSD-3-Clause",
+        "evidence": "https://github.com/pyca/cryptography/blob/main/LICENSE",
+        "obligations": "Downloaded selected Linux wheel metadata reviewed; package not bundled in LFC zipapp, retain applicable license notices if redistributing. Transitive platform components require review."
+      },
+      "bundled": false,
+      "selection_rationale": "Required vetted cryptographic adapter or its pinned transitive runtime dependency, no custom cryptographic primitive.",
+      "alternatives": [
+        "Vetted platform-authenticated encryption adapter when target-specific implementation available"
+      ],
+      "ownership_gap": "LFC owns queue/envelope interface, not audited underlying cryptographic algorithms and their runtime dependencies.",
+      "integration_contract": "Hash-pinned requirements-offline-linux-x64.lock; cryptography AESGCM behind LFC EnvelopeCipher.",
+      "consumers": [
+        "LFC-Foundation"
+      ],
+      "compatibility": "Verified pinned CPython 3.12 Linux x86_64 wheel; other platforms require compatible hash-pinned artifact and tests.",
+      "security_maintenance": "LFC Foundation engineering monitors security advisory and dependency provenance.",
+      "update_policy": "Upgrade only with exact hash/license update and full crypto/offline and consumer validation.",
+      "review_trigger": "Security advisory, wheel/runtime compatibility change, target-native adapter, or upstream update.",
+      "replacement": "Audited security primitive/dependency; never replace with homemade crypto; vetted target adapter only after integrity/recovery/compatibility tests.",
+      "decision_ref": "Foundation 013 encrypted queue and 000.12 secure primitives",
+      "proof": "Downloaded exact binary wheel, SHA-256 measured and isolated Linux venv install, metadata/license source verified; local offline tests.",
+      "updated_at": "2026-12-22T07:30:00Z",
+      "unresolved": []
+    },
+    {
+      "id": "cffi-crypto-runtime",
+      "name": "cffi",
+      "capability": "Pinned CPython transitive dependency of cryptography",
+      "class": "audited-security",
+      "status": "selected",
+      "scope": [
+        "runtime",
+        "test"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://pypi.org/project/cffi/2.1.1/",
+      "version": "2.1.1",
+      "origin": {
+        "method": "sha256",
+        "value": "c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf"
+      },
+      "license": {
+        "id": "MIT-0",
+        "evidence": "https://github.com/python-cffi/cffi/blob/main/LICENSE",
+        "obligations": "Downloaded selected Linux wheel metadata reviewed; package not bundled in LFC zipapp, retain applicable license notices if redistributing. Transitive platform components require review."
+      },
+      "bundled": false,
+      "selection_rationale": "Required vetted cryptographic adapter or its pinned transitive runtime dependency, no custom cryptographic primitive.",
+      "alternatives": [
+        "Vetted platform-authenticated encryption adapter when target-specific implementation available"
+      ],
+      "ownership_gap": "LFC owns queue/envelope interface, not audited underlying cryptographic algorithms and their runtime dependencies.",
+      "integration_contract": "Hash-pinned requirements-offline-linux-x64.lock; cryptography AESGCM behind LFC EnvelopeCipher.",
+      "consumers": [
+        "LFC-Foundation"
+      ],
+      "compatibility": "Verified pinned CPython 3.12 Linux x86_64 wheel; other platforms require compatible hash-pinned artifact and tests.",
+      "security_maintenance": "LFC Foundation engineering monitors security advisory and dependency provenance.",
+      "update_policy": "Upgrade only with exact hash/license update and full crypto/offline and consumer validation.",
+      "review_trigger": "Security advisory, wheel/runtime compatibility change, target-native adapter, or upstream update.",
+      "replacement": "Audited security primitive/dependency; never replace with homemade crypto; vetted target adapter only after integrity/recovery/compatibility tests.",
+      "decision_ref": "Foundation 013 encrypted queue and 000.12 secure primitives",
+      "proof": "Downloaded exact binary wheel, SHA-256 measured and isolated Linux venv install, metadata/license source verified; local offline tests.",
+      "updated_at": "2026-12-22T07:30:00Z",
+      "unresolved": []
+    },
+    {
+      "id": "pycparser-crypto-runtime",
+      "name": "pycparser",
+      "capability": "Pinned transitive dependency of cffi",
+      "class": "audited-security",
+      "status": "selected",
+      "scope": [
+        "runtime",
+        "test"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://pypi.org/project/pycparser/3.0/",
+      "version": "3.0",
+      "origin": {
+        "method": "sha256",
+        "value": "b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992"
+      },
+      "license": {
+        "id": "BSD-3-Clause",
+        "evidence": "https://github.com/eliben/pycparser/blob/main/LICENSE",
+        "obligations": "Downloaded selected Linux wheel metadata reviewed; package not bundled in LFC zipapp, retain applicable license notices if redistributing. Transitive platform components require review."
+      },
+      "bundled": false,
+      "selection_rationale": "Required vetted cryptographic adapter or its pinned transitive runtime dependency, no custom cryptographic primitive.",
+      "alternatives": [
+        "Vetted platform-authenticated encryption adapter when target-specific implementation available"
+      ],
+      "ownership_gap": "LFC owns queue/envelope interface, not audited underlying cryptographic algorithms and their runtime dependencies.",
+      "integration_contract": "Hash-pinned requirements-offline-linux-x64.lock; cryptography AESGCM behind LFC EnvelopeCipher.",
+      "consumers": [
+        "LFC-Foundation"
+      ],
+      "compatibility": "Verified pinned CPython 3.12 Linux x86_64 wheel; other platforms require compatible hash-pinned artifact and tests.",
+      "security_maintenance": "LFC Foundation engineering monitors security advisory and dependency provenance.",
+      "update_policy": "Upgrade only with exact hash/license update and full crypto/offline and consumer validation.",
+      "review_trigger": "Security advisory, wheel/runtime compatibility change, target-native adapter, or upstream update.",
+      "replacement": "Audited security primitive/dependency; never replace with homemade crypto; vetted target adapter only after integrity/recovery/compatibility tests.",
+      "decision_ref": "Foundation 013 encrypted queue and 000.12 secure primitives",
+      "proof": "Downloaded exact binary wheel, SHA-256 measured and isolated Linux venv install, metadata/license source verified; local offline tests.",
+      "updated_at": "2026-12-22T07:30:00Z",
+      "unresolved": []
     }
   ],
   "compatibility": []
