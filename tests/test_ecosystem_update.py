@@ -18,6 +18,8 @@ from lfc_foundation.ecosystem.engine import HostUpdater
 from lfc_foundation.ecosystem.fixture import FixtureRuntime
 from lfc_foundation.ecosystem.signal import TestSignalServer
 from lfc_foundation.ecosystem.native import verify_native_offer
+from lfc_foundation.ecosystem.offer import check_native_metadata,inspect_native_metadata
+from lfc_foundation.values import decode_canonical,encode_canonical
 
 
 class Crash(BaseException):pass
@@ -42,6 +44,13 @@ class UpdateTests(unittest.TestCase):
             sig=sign_release(raw,SecretValue(private.private_bytes_raw()),profile="test")
             def offer(lane,identity,platform):return verify_native_offer(root,raw,sig,pub,evidence,lane=lane,identity=identity,platform=platform,channel="development-test",host_platform="linux-x86_64-cpython312",clock=lambda:now)
             self.assertFalse(offer("owner-windows","lfc-owner-windows","windows-x64")["install_allowed"])
+            metadata_context=dict(lane="owner-windows",identity="lfc-owner-windows",platform="windows-x64",
+                channel="development-test",host_platform="linux-x86_64-cpython312",clock=lambda:now,
+                installed_version="0.1.0-dev.0",installed_sha256="0"*64)
+            self.assertEqual(inspect_native_metadata(raw,sig,pub,evidence,**metadata_context)["status"],"update-available-test-only")
+            for bad_sig,bad_evidence in ((bytes([sig[0]^1])+sig[1:],evidence),(sig,b"{}")):
+                with self.assertRaises(ReleaseError):
+                    inspect_native_metadata(raw,bad_sig,pub,bad_evidence,**metadata_context)
             self.assertTrue(offer("owner-android","lfc.owner.android","android-api26")["requires_os_signature_and_identity_validation"])
             with self.assertRaises(ReleaseError):offer("owner-android","lfc.android","android-api26")
             (root/components["owner-windows"]["name"]).write_bytes(b"tamper")
@@ -73,13 +82,14 @@ class UpdateTests(unittest.TestCase):
                 return directory
             one,two,three,four,five=(release(n,fail=n==3) for n in (1,2,3,4,5))
             wrong_channel=release(6,chosen="bench-fixture-test");wrong_host=release(7,host="linux-armv7-cpython312");expired=release(8,expired=True);tampered=release(9);interrupted=release(10)
-            current=[one];cut=[None]
+            current=[one];cut=[None];requested=[]
             cert,certkey=root/"cert.pem",root/"key.pem"
             subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-sha256","-nodes","-keyout",str(certkey),"-out",str(cert),"-days","1","-subj","/CN=lfc-test-updates","-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],check=True,capture_output=True,timeout=20)
             certkey.chmod(0o600)
             class Handler(BaseHTTPRequestHandler):
                 def log_message(self,*args):pass
                 def do_GET(self):
+                    requested.append(self.path)
                     m=re.fullmatch(r"/development-test/([A-Za-z0-9_.-]+)",self.path)
                     if m is None:self.send_error(404);return
                     path=current[0]/m.group(1)
@@ -101,11 +111,56 @@ class UpdateTests(unittest.TestCase):
                 source=FixedTlsSource(f"https://127.0.0.1:{server.server_port}",channel,TlsClientPolicy(ca_file=cert))
                 updater=HostUpdater(config,root/"host",source,pub,channel,platform,runtime,clock=lambda:clock[0])
                 try:
+                    self.assertEqual(updater.report()["journal_result"],"not-started")
+                    self.assertFalse(updater.report()["live_health_verified"])
+                    self.assertIsNone(updater.report()["current"])
+                    self.assertEqual(requested,[])
                     self.assertEqual(updater.poll_once(),"activated")
                     first=updater.state()["current"];original=runtime.data.read_bytes()
+                    before_report=(root/"host"/"state.json").read_bytes()
+                    requests_before=len(requested)
+                    report=updater.report()
+                    self.assertEqual(report["current"]["sequence"],1)
+                    self.assertEqual(report["current"]["components"]["owner-android"],"0.1.0-dev.1")
+                    self.assertFalse(report["blocked"])
+                    self.assertEqual((root/"host"/"state.json").read_bytes(),before_report)
+                    self.assertEqual(len(requested),requests_before)
+                    self.assertNotIn(first,json.dumps(report))
+                    self.assertNotIn(str(root),json.dumps(report))
+                    installed=next(r for r in decode_canonical((one/"manifest.json").read_bytes())["artifacts"] if r["id"]=="owner-android")
+                    context=dict(lane="owner-android",identity="lfc.owner.android",
+                        platform="android-api26",channel=channel,host_platform=platform,
+                        installed_version=installed["version"],installed_sha256=installed["sha256"],
+                        minimum_sequence=1,clock=lambda:clock[0])
+                    def inspect(**overrides):
+                        return check_native_metadata(source,pub,**(context|overrides))
+                    requested.clear()
+                    self.assertEqual(inspect()["status"],"current")
+                    self.assertEqual(requested,["/development-test/"+name for name in
+                        ("manifest.json","manifest.ed25519","compatibility.json")])
+                    current[0]=two
+                    requested.clear()
+                    offer=inspect()
+                    self.assertEqual(offer["status"],"update-available-test-only")
+                    self.assertEqual(offer["offered_version"],"0.1.0-dev.2")
+                    self.assertFalse(offer["install_allowed"])
+                    self.assertFalse(offer["artifact_downloaded"])
+                    self.assertEqual(len(requested),3)
+                    for invalid in ({"identity":"lfc.android"},{"platform":"windows-x64"},
+                                    {"minimum_sequence":3},{"installed_version":"0.1.0-dev.3"},
+                                    {"installed_version":"0.1.0-dev.2"},{"channel":"bench-fixture-test"}):
+                        with self.assertRaises(ReleaseError):inspect(**invalid)
+                    for directory in (wrong_host,wrong_channel,expired):
+                        current[0]=directory
+                        with self.assertRaises(ReleaseError):inspect()
+                    current[0]=one
+                    with self.assertRaises(ReleaseError):inspect(installed_sha256="0"*64)
+                    self.assertEqual((root/"host"/"state.json").read_bytes(),before_report)
                     self.assertEqual(updater.poll_once(),"current")
                     with updater.locked() as held:
                         self.assertTrue(held);self.assertEqual(updater.poll_once(),"busy")
+                        busy=updater.report()
+                        self.assertEqual(busy["status"],"busy");self.assertIsNone(busy["current"])
                     self.assertEqual(updater.signal(SecretValue(b"bad"),SecretValue(b"signal")),"signal-denied")
                     current[0]=two
                     signal_key=SecretValue(b"fixture-test-notification")
@@ -119,6 +174,11 @@ class UpdateTests(unittest.TestCase):
                         finally:push.shutdown();pt.join(3)
                     second=updater.state()["current"];self.assertNotEqual(first,second)
                     current[0]=three;self.assertEqual(updater.poll_once(),"rollback-verified");self.assertEqual(updater.state()["current"],second)
+                    report=updater.report()
+                    self.assertEqual(report["current"]["sequence"],2)
+                    self.assertEqual(report["highwater"],3)
+                    self.assertEqual(report["journal_result"],"rollback-verified")
+                    self.assertIsNone(report["pending"])
                     self.assertEqual(updater.poll_once(),"replay-denied")
                     current[0]=one;self.assertEqual(updater.poll_once(),"replay-denied")
                     for directory in (wrong_channel,wrong_host,expired):
@@ -136,6 +196,11 @@ class UpdateTests(unittest.TestCase):
                     runtime.activate=crash
                     with self.assertRaises(Crash):updater.poll_once()
                     self.assertIsNotNone(updater.state()["pending"])
+                    report=updater.report()
+                    self.assertEqual(report["current"]["sequence"],2)
+                    self.assertEqual(report["pending"]["sequence"],4)
+                    self.assertEqual(report["journal_result"],"activating")
+                    self.assertNotIn(updater.state()["pending"]["continuity"],json.dumps(report))
                     runtime.activate=activate
                     new_updater=HostUpdater(config,root/"host",source,pub,channel,platform,runtime,clock=lambda:clock[0])
                     self.assertEqual(new_updater.poll_once(),"rollback-verified");self.assertEqual(new_updater.state()["current"],second)
@@ -151,6 +216,23 @@ class UpdateTests(unittest.TestCase):
                     self.assertEqual(runtime.data.read_bytes(),b"new synthetic state")
                     self.assertEqual(new_updater.poll_once(),"manual-recovery-required")
                     self.assertTrue(new_updater.state()["blocked"])
+                    self.assertTrue(new_updater.report()["blocked"])
+                    state_file=root/"host"/"state.json"
+                    original_state=state_file.read_bytes()
+                    state=decode_canonical(original_state)
+                    state["last_result"]="SYNTHETIC-PRIVATE-SENTINEL"
+                    state_file.write_bytes(encode_canonical(state))
+                    report=new_updater.report()
+                    self.assertEqual(report["status"],"unavailable")
+                    self.assertNotIn("SYNTHETIC-PRIVATE-SENTINEL",json.dumps(report))
+                    self.assertIsNone(report["blocked"])
+                    state_file.write_bytes(original_state)
+                    known_good=root/"host"/"releases"/state["current"]/"manifest.ed25519"
+                    signed=known_good.read_bytes()
+                    known_good.write_bytes(bytes([signed[0]^1])+signed[1:])
+                    self.assertEqual(new_updater.report()["status"],"unavailable")
+                    known_good.write_bytes(signed)
+                    self.assertEqual(new_updater.report()["status"],"available")
                 finally:runtime.stop();server.shutdown();thread.join(3)
 
 

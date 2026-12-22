@@ -11,6 +11,7 @@ from ..values import encode_canonical,decode_canonical
 from ..release.artifacts import read_artifact
 from .manifest import verify_release,verify_compatibility,verify_artifacts,ReleaseError,CHANNELS,HOSTS,MAX_MANIFEST
 from .transport import FixedTlsSource
+from .status import snapshot, unavailable
 
 _RELEASE_DIR=re.compile(r"r-[0-9]{10}-[a-f0-9-]{36}")
 _HEX=re.compile(r"[a-f0-9]{64}")
@@ -170,6 +171,14 @@ class HostUpdater:
             except Exception:return self._recover(state)
             state["current"]=name;state["pending"]=None;state["last_result"]="activated";self._save(state)
             return "activated"
+
+    def report(self):
+        """Locked, redacted committed-state report; never polls or activates."""
+        try:
+            with self.locked() as acquired:
+                return snapshot(self) if acquired else unavailable("busy")
+        except Exception:
+            return unavailable("unavailable")
 
     def signal(self,supplied,expected):
         """Authenticated test notification carries no artifact path or command."""
