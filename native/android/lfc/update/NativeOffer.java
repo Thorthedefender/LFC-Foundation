@@ -60,11 +60,11 @@ public final class NativeOffer {
     }
     public static final class Verified {
         public final String status,version,sha256,name,releaseId,manifestSha256;
-        public final long sequence,size;
+        public final long sequence,size,expiresEpoch;
         private Verified(String state,Map<String,String> data){
             status=state;version=data.get("version");sha256=data.get("sha256");name=data.get("name");
             releaseId=data.get("release_id");manifestSha256=data.get("manifest_sha256");
-            sequence=number(data,"sequence");size=number(data,"size");
+            sequence=number(data,"sequence");size=number(data,"size");expiresEpoch=number(data,"expires_epoch");
         }
         public boolean installAllowed(){return false;}
     }

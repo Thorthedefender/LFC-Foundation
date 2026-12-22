@@ -33,16 +33,21 @@ def java_source(path,package,lane):
         raise ValueError("Android lane mismatch.")
     config=load(path)
     if config is None:
-        return f'package {package}; final class FixtureUpdateConfig {{ static boolean enabled(){{return false;}} static String check(){{return "No approved test update channel configured.";}} }}'
+        return f'package {package}; final class FixtureUpdateConfig {{ static boolean enabled(){{return false;}} static String check(){{return "No approved test update channel configured.";}} static String stage(java.nio.file.Path root){{return "No approved test update channel configured.";}} }}'
     q=lambda name:json.dumps(config[name])
     point=bytes.fromhex(config["p256_public_point"])
     encoded=base64.b64encode(point).decode("ascii")
+    source=f"new lfc.update.NativeOfferSource({q('origin')},{q('channel')},{json.dumps(lane)},{q('ca')})"
+    args=(f"java.util.Base64.getDecoder().decode({json.dumps(encoded)}),{q('host_key_id')},{q('host_platform')},"
+          f"{q('baseline_version')},{q('baseline_sha256')},{config['minimum_sequence']}L,System.currentTimeMillis()/1000L")
     return (
-        f"package {package}; final class FixtureUpdateConfig {{ static boolean enabled(){{return true;}} static String check() throws Exception {{"
-        f"lfc.update.NativeOfferSource source=new lfc.update.NativeOfferSource({q('origin')},{q('channel')},{json.dumps(lane)},{q('ca')});"
-        f"lfc.update.NativeOffer.Verified result=source.check(java.util.Base64.getDecoder().decode({json.dumps(encoded)}),{q('host_key_id')},{q('host_platform')},"
-        f"{q('baseline_version')},{q('baseline_sha256')},{config['minimum_sequence']}L,System.currentTimeMillis()/1000L);"
-        f"return \"Test fixture baseline: \"+{q('baseline_version')}+\"\\nVerified offer: \"+result.version+\"\\n\"+result.status+\"\\nSequence: \"+result.sequence+\"\\nNo installation; OS signing still required.\"; }} }}"
+        f"package {package}; final class FixtureUpdateConfig {{ static boolean enabled(){{return true;}} "
+        f"static String check() throws Exception {{lfc.update.NativeOfferSource source={source};"
+        f"lfc.update.NativeOffer.Verified result=source.check({args});"
+        f"return \"Test fixture baseline: \"+{q('baseline_version')}+\"\\nVerified offer: \"+result.version+\"\\n\"+result.status+\"\\nSequence: \"+result.sequence+\"\\nNo installation; OS signing still required.\"; }}"
+        f"static String stage(java.nio.file.Path root) throws Exception {{lfc.update.NativeOfferSource source={source};"
+        f"lfc.update.NativeOfferSource.StageResult result=source.stageTest(root,{args});"
+        f"return \"Test fixture baseline: \"+{q('baseline_version')}+\"\\nStaging: \"+result.status+\"\\nArtifact: \"+result.name+\"\\nVersion: \"+result.version+\"\\nNo installation; OS signing still required.\"; }} }}"
     )
 
 
