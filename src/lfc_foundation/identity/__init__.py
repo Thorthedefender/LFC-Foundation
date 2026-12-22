@@ -7,3 +7,7 @@ from .synthetic import SyntheticAuthority, TokenPair
 __all__=["IdentityError","Principal","TrustPolicy","SubjectBinding","IdentityValidator",
          "HttpsIntrospectionClient","build_introspection_request","parse_introspection_response",
          "AuthorizationFlowStore","FlowStart","SyntheticAuthority","TokenPair"]
+
+# Dedicated owner evidence is deliberately not interchangeable with generic Principal.
+from .owner import OwnerTrust, OwnerBinding, OwnerPrincipal, OwnerIdentityValidator, OwnerTestIssuer
+__all__ += ["OwnerTrust", "OwnerBinding", "OwnerPrincipal", "OwnerIdentityValidator", "OwnerTestIssuer"]

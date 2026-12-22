@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "provider": "LFC-Foundation",
-  "provider_version": "0.1.0-dev.19",
+  "provider_version": "0.1.0-dev.20",
   "release_status": "development-candidate",
   "product_acceptance": "pending-owner",
   "edges": [
@@ -76,11 +76,12 @@
       "plan_commit": "ee4dc81bc7da296a91e324c977268e3377b663bf",
       "required_capabilities": [
         "python-core",
-        "api-contracts"
+        "api-contracts",
+        "owner-proof"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Owner control-plane diagnostic provider registration; no owner authorization or managed action enabled; separate consumer runtime evidence required",
+      "evidence": "Dedicated owner proof validation and synthetic issuer, distinct from generic staff; managed operation authority remains consumer-owned.",
       "rollback": "retain former independently pinned artifacts; no promotion or data overwrite"
     }
   ]
