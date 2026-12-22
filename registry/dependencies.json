@@ -243,6 +243,50 @@
         "Separate owner authorization, lawful arrangements and compliance",
         "No live processing"
       ]
+    },
+    {
+      "id": "sqlite-development-store",
+      "name": "SQLite via Python sqlite3",
+      "capability": "Transactional local development idempotency and synthetic isolated store tests",
+      "class": "essential-platform",
+      "status": "selected",
+      "scope": [
+        "development",
+        "test"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://www.sqlite.org/download.html",
+      "version": "3.55.0",
+      "origin": {
+        "method": "runtime-probe",
+        "value": "SQLite 3.55.0 exposed by local Python sqlite3 in 000.07; same platform development adapter, not bundled separately."
+      },
+      "license": {
+        "id": "LicenseRef-SQLite-Public-Domain",
+        "evidence": "https://www.sqlite.org/copyright.html",
+        "obligations": "Official public-domain dedication; evaluate jurisdiction/redistribution obligations if bundling or selecting production storage."
+      },
+      "bundled": false,
+      "selection_rationale": "SQLite local development adapter verifies atomic idempotency without an external server; does not select production DB.",
+      "alternatives": [
+        "In-memory fake alone cannot validate real transaction rollback/concurrent duplicate",
+        "Production database choice deferred to target deployment assessment"
+      ],
+      "ownership_gap": "Database engine is essential platform component. LFC owns adapter interface and business domain invariants.",
+      "integration_contract": "sqlite3 connection supplied by owning service, explicit initialization and same-store DB-only transaction; no cross-service database.",
+      "consumers": [
+        "LFC-Foundation"
+      ],
+      "compatibility": "Local Linux SQLite synthetic tests only; production and other engines not verified.",
+      "security_maintenance": "LFC engineering tracks selected local Python/SQLite runtime security and upstream updates.",
+      "update_policy": "Review exact runtime version and rerun full local suite before changing.",
+      "review_trigger": "Runtime security update, functional Reg/Staff scaffold or production engine choice.",
+      "replacement": "Essential platform adapter; evaluate compatible and secure engine under 000.07 before production.",
+      "decision_ref": "Foundation 000.07, 000.11 and 006 local tests",
+      "proof": "Local synthetic idempotency repeat/conflict, scope isolation, concurrent duplicate and rollback checks.",
+      "updated_at": "2026-12-22T07:08:00Z",
+      "unresolved": []
     }
   ],
   "compatibility": []

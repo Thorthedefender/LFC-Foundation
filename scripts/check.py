@@ -87,7 +87,9 @@ def main() -> int:
         state = json.loads(reference.stdout)
         if not state["startup"]["ready"] or state["result"]["label"] != "Synthetic packaged fixture" or state["shutdown"]["state"] != "STOPPED":
             raise RuntimeError("Packaged framework reference failed.")
-        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config/inventory acceptance and denial, shared values, contract validation/compatibility and reference lifecycle.")
+        comm=run([sys.executable,str(ROOT / "tests" / "packaged_communication_smoke.py"),str(left)],cwd=work,env=isolated)
+        print(comm.stdout,end="")
+        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config/inventory acceptance and denial, shared values, contract validation/compatibility, reference lifecycle and communication.")
     return 0
 
 
