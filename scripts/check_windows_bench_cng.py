@@ -14,7 +14,7 @@ def main(compiler,curl):
             subprocess.run([str(compiler),"-std=c++20","-Wall","-Wextra","-Werror","-pedantic","-O2",
                 "-DCURL_STATICLIB","-D_WIN32_WINNT=0x0A00","-static","-Wl,--no-insert-timestamp","-ffile-prefix-map="+str(ROOT)+"=.",
                 "-I",str(source),"-I",str(curl/"include"),
-                *[str(source/(name+".cpp")) for name in ("bench_profile","bench_profile_cng","bench_routes","bench_tls","bench_tls_curl")],
+                *[str(source/(name+".cpp")) for name in ("bench_profile","bench_profile_cng","bench_routes","bench_tls","bench_tls_curl","update_bench","update_source","update_receipt","update_stage")],
                 str(ROOT/"tests/native/windows/bench_profile_test.cpp"),str(curl/"libcurl.a"),
                 "-lsecur32","-lbcrypt","-lcrypt32","-lws2_32","-liphlpapi","-o",str(exe)],check=True,timeout=120,cwd=work)
             raw=exe.read_bytes();off=struct.unpack_from("<I",raw,0x3c)[0]

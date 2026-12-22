@@ -13,6 +13,7 @@ from ..values import encode_canonical,decode_canonical,parse_id
 from ..config import Config
 
 DOMAIN=b"LFC-Native-Bench-Profile/v1\0"
+UPDATE_DOMAIN=b"LFC-Native-Bench-Profile/v2\0"
 PORTS=("port_attendee","port_console","port_logistics","port_offline","port_owner","port_staff_public","port_website_public")
 AUDIENCES={
     "attendee-staff-android":{"port_attendee","port_console","port_offline","port_staff_public","port_website_public"},
@@ -20,7 +21,21 @@ AUDIENCES={
     "owner-android":{"port_owner"},"owner-windows":{"port_owner"},
 }
 FIELDS={"audience","badge_key","ca_sha256","device","event","expires_epoch","fixture_epoch","host","issued_epoch","org","profile","schema_version",*PORTS}
+UPDATE_FIELDS={"port_update","update_channel","update_host_platform","update_host_key_id","update_manifest_sha256","update_release_id","update_public_point","update_sequence"}
 MAX_ENVELOPE=16384
+
+def _hex(value,size):
+    return type(value) is str and len(value)==size and all(c in "0123456789abcdef" for c in value)
+
+def _validate_update(row,active):
+    if (type(row["port_update"]) is not int or not 1<=row["port_update"]<=65535 or row["port_update"] in active or
+        row["update_channel"]!="development-test" or row["update_host_platform"]!="linux-armv7-cpython313" or
+        not _hex(row["update_host_key_id"],64) or not _hex(row["update_manifest_sha256"],64) or
+        not _hex(row["update_public_point"],130) or not row["update_public_point"].startswith("04") or
+        type(row["update_sequence"]) is not int or not 1<=row["update_sequence"]<=2147483647):raise _deny()
+    parse_id(row["update_release_id"])
+    from cryptography.hazmat.primitives.asymmetric import ec
+    ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),bytes.fromhex(row["update_public_point"]))
 
 def _deny():return ValueError("Synthetic LAN profile denied.")
 
@@ -51,7 +66,8 @@ def _certificate(der,now):
     return pub,host
 
 def _validate(row,der,now,audience,fingerprint):
-    if type(row) is not dict or set(row)!=FIELDS or type(row["schema_version"]) is not int or row["schema_version"]!=1 or row["profile"]!="test":
+    if (type(row) is not dict or type(row.get("schema_version")) is not int or row["schema_version"] not in (1,2) or
+        set(row)!=(FIELDS if row["schema_version"]==1 else FIELDS|UPDATE_FIELDS) or row["profile"]!="test"):
         raise _deny()
     if type(audience) is not str or audience not in AUDIENCES or row["audience"]!=audience:
         raise _deny()
@@ -64,13 +80,14 @@ def _validate(row,der,now,audience,fingerprint):
     for key in ("org","event","device"):parse_id(row[key])
     active=[row[k] for k in PORTS if k in AUDIENCES[audience]]
     if any(not 1<=port<=65535 for port in active) or len(set(active))!=len(active) or any(row[k]!=0 for k in PORTS if k not in AUDIENCES[audience]):raise _deny()
+    if row["schema_version"]==2:_validate_update(row,active)
     if audience=="attendee-staff-android":
         key=row["badge_key"]
         if type(key) is not str or len(key)!=64 or any(c not in "0123456789abcdef" for c in key):raise _deny()
     elif row["badge_key"]!="-":raise _deny()
     return pub
 
-def issue(config:Config,*,audience,org,event,device,ports:Mapping,fixture_epoch,issued_epoch,expires_epoch,certificate_der,key,badge_public_key=None):
+def issue(config:Config,*,audience,org,event,device,ports:Mapping,fixture_epoch,issued_epoch,expires_epoch,certificate_der,key,badge_public_key=None,update=None):
     """The caller owns an ephemeral RSA test CA key; never publish or persist the key here."""
     if type(config) is not Config or config.profile!="test" or type(ports) is not dict or audience not in AUDIENCES or set(ports)!=AUDIENCES[audience] or not isinstance(key,rsa.RSAPrivateKey) or key.key_size!=2048:
         raise _deny()
@@ -85,8 +102,11 @@ def issue(config:Config,*,audience,org,event,device,ports:Mapping,fixture_epoch,
     row={"schema_version":1,"profile":"test","audience":audience,"org":org,"event":event,"device":device,
          "fixture_epoch":fixture_epoch,"issued_epoch":issued_epoch,"expires_epoch":expires_epoch,
          "host":host,"ca_sha256":fingerprint,"badge_key":badge,**{p:ports.get(p,0) for p in PORTS}}
+    if update is not None:
+        if type(update) is not dict or set(update)!=UPDATE_FIELDS:raise _deny()
+        row.update(update);row["schema_version"]=2
     _validate(row,certificate_der,issued_epoch,audience,fingerprint)
-    payload=encode_canonical(row);signature=key.sign(DOMAIN+payload,padding.PKCS1v15(),hashes.SHA256())
+    payload=encode_canonical(row);signature=key.sign((DOMAIN if row["schema_version"]==1 else UPDATE_DOMAIN)+payload,padding.PKCS1v15(),hashes.SHA256())
     envelope=encode_canonical({"cert":_base64(certificate_der),"payload":_base64(payload),"signature":_base64(signature)})
     if len(envelope)>MAX_ENVELOPE:raise _deny()
     return envelope,fingerprint
@@ -100,6 +120,6 @@ def verify(raw,*,audience,expected_fingerprint,now):
     if len(signature)!=256:raise _deny()
     row=decode_canonical(payload)
     pub=_validate(row,der,now,audience,expected_fingerprint)
-    try:pub.verify(signature,DOMAIN+payload,padding.PKCS1v15(),hashes.SHA256())
+    try:pub.verify(signature,(DOMAIN if row["schema_version"]==1 else UPDATE_DOMAIN)+payload,padding.PKCS1v15(),hashes.SHA256())
     except InvalidSignature as e:raise _deny() from e
     return row,der

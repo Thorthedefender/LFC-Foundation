@@ -9,11 +9,11 @@ from threading import Thread
 import subprocess,tempfile,ssl,time,sys
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes,serialization
-from cryptography.hazmat.primitives.asymmetric import rsa,padding
+from cryptography.hazmat.primitives.asymmetric import rsa,padding,ec
 from cryptography.x509.oid import NameOID
 from lfc_foundation.config import Config
 from lfc_foundation.values import new_id,encode_canonical,decode_canonical
-from lfc_foundation.ecosystem.lan_profile import issue,verify,DOMAIN
+from lfc_foundation.ecosystem.lan_profile import issue,verify,DOMAIN,UPDATE_DOMAIN
 
 ROOT=Path(__file__).resolve().parents[1]
 def make_cert(host):
@@ -31,7 +31,7 @@ def main():
         root=Path(tmp);cpp=root/"bench-test"
         src=ROOT/"native/windows"
         subprocess.run(["g++","-std=c++20","-Wall","-Wextra","-Werror","-pedantic","-I",str(src),
-                        *[str(src/(name+".cpp")) for name in ("bench_profile","bench_profile_openssl","bench_routes","bench_tls","bench_tls_curl")],
+                        *[str(src/(name+".cpp")) for name in ("bench_profile","bench_profile_openssl","bench_routes","bench_tls","bench_tls_curl","update_bench","update_source","update_receipt","update_stage")],
                         str(ROOT/"tests/native/windows/bench_profile_test.cpp"),"-lcrypto","-lcurl","-o",str(cpp)],check=True,timeout=120)
         file=root/"profile.json";now=int(time.time())
         cert,key=make_cert("192.168.1.25");der=cert.public_bytes(serialization.Encoding.DER)
@@ -44,15 +44,25 @@ def main():
             p=subprocess.run([str(cpp),"profile",str(file),audience,fp,str(clock)],capture_output=True,text=True,timeout=5)
             if expected:assert p.returncode==0 and p.stdout.strip()==f"192.168.1.25 {org} {event} {device} {pin(cert)}",p
             else:assert p.returncode==2 and not p.stdout,p
-        def resign(raw,change):
+        def resign(raw,change,domain=DOMAIN):
             envelope=decode_canonical(raw);row=decode_canonical(b64decode(envelope["payload"]));change(row)
             payload=encode_canonical(row)
-            envelope["payload"]=b64encode(payload).decode();envelope["signature"]=b64encode(key.sign(DOMAIN+payload,padding.PKCS1v15(),hashes.SHA256())).decode()
+            envelope["payload"]=b64encode(payload).decode();envelope["signature"]=b64encode(key.sign(domain+payload,padding.PKCS1v15(),hashes.SHA256())).decode()
             return encode_canonical(envelope)
         for audience,ports in [("staff-windows",{"port_console":1234,"port_logistics":1235,"port_offline":1236}),("owner-windows",{"port_owner":1237})]:
             raw,fp=issue(Config(profile="test"),audience=audience,org=org,event=event,device=device,ports=ports,
                  fixture_epoch=now-100,issued_epoch=now,expires_epoch=now+60,certificate_der=der,key=key)
             trial(raw,audience,fp,now,True)
+            point=ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
+            update={"port_update":1300,"update_channel":"development-test","update_host_platform":"linux-armv7-cpython313","update_host_key_id":"1"*64,
+                    "update_manifest_sha256":"2"*64,"update_release_id":new_id(),"update_public_point":point.hex(),"update_sequence":1}
+            v2,_=issue(Config(profile="test"),audience=audience,org=org,event=event,device=device,ports=ports,
+                 fixture_epoch=now-100,issued_epoch=now,expires_epoch=now+60,certificate_der=der,key=key,update=update)
+            trial(v2,audience,fp,now,True);trial(v2,audience,fp,now+60,False)
+            for field,value in [("port_update",next(iter(ports.values()))),("update_channel","production"),("update_host_platform","linux-x86_64-cpython312"),
+                                ("update_public_point","03"+"a"*128),("update_manifest_sha256","bad"),("update_sequence",0),("update_release_id","bad")]:
+                trial(resign(v2,lambda row:row.update({field:value}),UPDATE_DOMAIN),audience,fp,now,False)
+            trial(resign(v2,lambda row:None),audience,fp,now,False)
             trial(raw,audience,fp,now+59,True)
             trial(raw,audience,fp,now+60,False)
             trial(raw,audience,fp,now-1,False)
@@ -74,6 +84,10 @@ def main():
         seen=[]
         class Handler(BaseHTTPRequestHandler):
             def log_message(self,*args):pass
+            def do_GET(self):
+                seen.append((self.path,self.headers.get("Authorization"),b""))
+                value=b"public-test-bytes"
+                self.send_response(200);self.send_header("Content-Type","application/octet-stream");self.send_header("Content-Length",str(len(value)));self.end_headers();self.wfile.write(value)
             def do_POST(self):
                 seen.append((self.path,self.headers.get("Authorization"),self.rfile.read(int(self.headers.get("Content-Length")))))
                 if self.path=="/redirect":
@@ -103,6 +117,14 @@ def main():
                 assert len(seen)==before
                 call(local_der,"auto","/redirect",False)
                 assert seen==[("/ok","Bearer synthetic-proof",b"{}"),("/redirect","Bearer synthetic-proof",b"{}")],seen
+                path="/development-test/lfc-owner-windows-0.1.0-dev.1.exe"
+                args=[str(cpp),"public",str(local_der),"auto",origin,path,"17"]
+                good=subprocess.run(args,capture_output=True,text=True,timeout=10);assert good.returncode==0 and good.stdout.strip()=="public-test-bytes",good;count+=1
+                assert seen[-1]==(path,None,b"")
+                for index,value in ((2,str(wrong_der)),(3,pin(wrong)),(4,origin.replace("127.0.0.1","localhost")),(5,"/development-test/../bad"),(6,"16")):
+                    bad=args.copy();bad[index]=value
+                    result=subprocess.run(bad,capture_output=True,text=True,timeout=10);assert result.returncode==2,result;count+=1
+                assert all(entry[1] is None for entry in seen[2:])
             finally:server.shutdown();t.join(3)
         print(f"{count} real Python/C++ native profile and TLS trials passed; wrong CA, SPKI, SAN and redirect denied without credential delivery.")
 if __name__=="__main__":main()

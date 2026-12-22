@@ -79,4 +79,42 @@ std::string pinned_request(std::string_view origin,std::span<const unsigned char
        !type||std::string_view(type)!="application/json"||result.empty())deny();
     return result;
 }
+std::vector<unsigned char> pinned_public_get(std::string_view origin,std::span<const unsigned char> der,
+    std::string_view pin,std::string_view path,std::string_view content_type,std::size_t limit,bool artifact){
+    if(!origin.starts_with("https://")||origin.find_first_of("/?#",8)!=std::string_view::npos||
+       !path.starts_with("/development-test/")||path.size()>160||path.find_first_of("\r\n?#\\")!=std::string_view::npos||
+       path.size()<=18||!std::all_of(path.begin()+18,path.end(),[](char c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='_'||c=='-';})||pin.size()!=52||!pin.starts_with("sha256//")||
+       limit<1||limit>(artifact?67108864:4096)||(content_type!="application/json"&&content_type!="application/octet-stream"))deny();
+    struct Body{std::vector<unsigned char> bytes;std::size_t limit;};
+    Body body{{},limit};
+    auto append_public=[](char* ptr,std::size_t size,std::size_t count,void* data)->std::size_t{
+        auto& out=*static_cast<Body*>(data);if(size&&count>out.limit/size)return 0;
+        auto n=size*count;if(n>out.limit-out.bytes.size())return 0;
+        try{out.bytes.insert(out.bytes.end(),ptr,ptr+n);return n;}catch(...){return 0;}
+    };
+    static Global global;
+    std::unique_ptr<CURL,decltype(&curl_easy_cleanup)> handle(curl_easy_init(),curl_easy_cleanup);if(!handle)deny();
+    auto set=[&](CURLoption option,auto value){if(curl_easy_setopt(handle.get(),option,value)!=CURLE_OK)deny();};
+    const std::string url=std::string(origin)+std::string(path),key(pin);
+    std::string ca=pem(der);curl_blob blob{ca.data(),ca.size(),CURL_BLOB_COPY};Headers headers;
+    headers.add("Accept: "+std::string(content_type));headers.add("Connection: close");headers.add("Expect:");
+    set(CURLOPT_URL,url.c_str());set(CURLOPT_HTTPHEADER,headers.p);set(CURLOPT_HTTPGET,1L);set(CURLOPT_HTTP_VERSION,CURL_HTTP_VERSION_1_1);
+    set(CURLOPT_CAINFO_BLOB,&blob);set(CURLOPT_CAINFO,static_cast<char*>(nullptr));
+#ifndef _WIN32
+    set(CURLOPT_CAPATH,static_cast<char*>(nullptr));set(CURLOPT_NETRC,static_cast<long>(CURL_NETRC_IGNORED));
+#endif
+    set(CURLOPT_PINNEDPUBLICKEY,key.c_str());set(CURLOPT_SSL_VERIFYPEER,1L);set(CURLOPT_SSL_VERIFYHOST,2L);
+    set(CURLOPT_SSLVERSION,static_cast<long>(CURL_SSLVERSION_TLSv1_3|CURL_SSLVERSION_MAX_TLSv1_3));
+    set(CURLOPT_SSL_OPTIONS,static_cast<long>(CURLSSLOPT_NO_PARTIALCHAIN));set(CURLOPT_PROTOCOLS_STR,"https");
+    set(CURLOPT_FOLLOWLOCATION,0L);set(CURLOPT_PROXY,"");set(CURLOPT_NOPROXY,"*");set(CURLOPT_SSL_SESSIONID_CACHE,0L);
+    set(CURLOPT_FRESH_CONNECT,1L);set(CURLOPT_FORBID_REUSE,1L);set(CURLOPT_CONNECTTIMEOUT_MS,3000L);
+    set(CURLOPT_TIMEOUT_MS,artifact?60000L:8000L);set(CURLOPT_NOSIGNAL,1L);set(CURLOPT_WRITEFUNCTION,+append_public);set(CURLOPT_WRITEDATA,&body);
+    if(curl_easy_perform(handle.get())!=CURLE_OK)deny();
+    long status=0;char* type=nullptr;
+    if(curl_easy_getinfo(handle.get(),CURLINFO_RESPONSE_CODE,&status)!=CURLE_OK||status!=200||
+       curl_easy_getinfo(handle.get(),CURLINFO_CONTENT_TYPE,&type)!=CURLE_OK||!type||std::string_view(type)!=content_type||
+       body.bytes.empty()||(artifact&&body.bytes.size()!=limit))deny();
+    return body.bytes;
+}
+
 }

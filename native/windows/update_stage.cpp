@@ -61,7 +61,7 @@ StageResult stage_p256_offer(OfferSource& source,StageStore& store,std::span<con
     auto offer=check_p256_metadata(source,point,host_key_id,lane,channel,host,installed_version,installed_digest,minimum_sequence,begin,crypto);
     if(!valid_windows_artifact(lane,offer.version,offer.name)||offer.install_allowed())deny();
     auto fresh=[&]{
-        auto now=clock();auto elapsed=std::chrono::steady_clock::now()-steady;
+        source.validate_offer(offer);auto now=clock();auto elapsed=std::chrono::steady_clock::now()-steady;
         if(now<begin||now>=offer.expires_epoch||elapsed>=std::chrono::seconds(75)||
             elapsed>=std::chrono::seconds(offer.expires_epoch-begin))deny();
     };

@@ -1,3 +1,3 @@
 """Single source for the current development version."""
-VERSION = "0.1.0-dev.36"
+VERSION = "0.1.0-dev.37"
 COMPONENT = "lfc-foundation"

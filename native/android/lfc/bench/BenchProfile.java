@@ -20,9 +20,13 @@ import java.util.Set;
 /** Public, signed, short-lived native TEST enrollment instructions only. */
 public final class BenchProfile {
     private static final byte[] DOMAIN="LFC-Native-Bench-Profile/v1\0".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] UPDATE_DOMAIN="LFC-Native-Bench-Profile/v2\0".getBytes(StandardCharsets.US_ASCII);
     private static final String[] ENVELOPE={"cert","payload","signature"};
     private static final String[] FIELDS={"audience","badge_key","ca_sha256","device","event","expires_epoch","fixture_epoch","host","issued_epoch","org",
             "port_attendee","port_console","port_logistics","port_offline","port_owner","port_staff_public","port_website_public","profile","schema_version"};
+    private static final String[] UPDATE_FIELDS={"audience","badge_key","ca_sha256","device","event","expires_epoch","fixture_epoch","host","issued_epoch","org",
+            "port_attendee","port_console","port_logistics","port_offline","port_owner","port_staff_public","port_update","port_website_public","profile","schema_version",
+            "update_channel","update_host_key_id","update_host_platform","update_manifest_sha256","update_public_point","update_release_id","update_sequence"};
     private static final String[] PORTS={"port_attendee","port_console","port_logistics","port_offline","port_owner","port_staff_public","port_website_public"};
     private final Map<String,String> row;
     private final byte[] certificate;
@@ -40,7 +44,7 @@ public final class BenchProfile {
             String k=fields[i],prefix="\""+k+"\":";
             if(!items[i].startsWith(prefix))throw deny();
             String v=items[i].substring(prefix.length());
-            boolean number=!envelope&&(k.startsWith("port_")||k.endsWith("_epoch")||k.equals("schema_version"));
+            boolean number=!envelope&&(k.startsWith("port_")||k.endsWith("_epoch")||k.equals("schema_version")||k.equals("update_sequence"));
             if(number){if(!v.matches("0|[1-9][0-9]{0,9}"))throw deny();}
             else{
                 if(!v.matches(envelope?"\"[A-Za-z0-9+/=]+\"":"\"[A-Za-z0-9_.-]+\""))throw deny();
@@ -86,10 +90,11 @@ public final class BenchProfile {
             ((RSAPublicKey)cert.getPublicKey()).getModulus().bitLength()!=2048||cert.getBasicConstraints()<0||
             !cert.getIssuerX500Principal().equals(cert.getSubjectX500Principal()))throw deny();
         cert.checkValidity(new Date(now*1000L));cert.verify(cert.getPublicKey());
-        Signature check=Signature.getInstance("SHA256withRSA");check.initVerify(cert.getPublicKey());check.update(DOMAIN);check.update(payload);
+        boolean withUpdate=new String(payload,StandardCharsets.US_ASCII).contains("\"schema_version\":2,");
+        Signature check=Signature.getInstance("SHA256withRSA");check.initVerify(cert.getPublicKey());check.update(withUpdate?UPDATE_DOMAIN:DOMAIN);check.update(payload);
         if(!check.verify(signature))throw deny();
-        Map<String,String> row=parse(payload,FIELDS,false);
-        if(!"1".equals(row.get("schema_version"))||!"test".equals(row.get("profile"))||audience==null||!audience.equals(row.get("audience"))||
+        Map<String,String> row=parse(payload,withUpdate?UPDATE_FIELDS:FIELDS,false);
+        if(!(withUpdate?"2":"1").equals(row.get("schema_version"))||!"test".equals(row.get("profile"))||audience==null||!audience.equals(row.get("audience"))||
             !expectedFingerprint.equals(row.get("ca_sha256")))throw deny();
         String host=row.get("host");if(!privateIPv4(host))throw deny();
         Collection<List<?>> names=cert.getSubjectAlternativeNames();
@@ -110,6 +115,13 @@ public final class BenchProfile {
         if(!"attendee-staff-android".equals(audience)&&!"-".equals(row.get("badge_key")))throw deny();
         Set<Integer> unique=new HashSet<>();
         for(String p:PORTS){int port=Integer.parseInt(row.get(p));if(active.contains(p)){if(port<1||port>65535||!unique.add(port))throw deny();}else if(port!=0)throw deny();}
+        if(withUpdate){
+            int port=Integer.parseInt(row.get("port_update"));long seq=Long.parseLong(row.get("update_sequence"));
+            if(port<1||port>65535||!unique.add(port)||seq<1||seq>2147483647L||!"development-test".equals(row.get("update_channel"))||
+                !"linux-armv7-cpython313".equals(row.get("update_host_platform"))||!row.get("update_host_key_id").matches("[a-f0-9]{64}")||
+                !row.get("update_manifest_sha256").matches("[a-f0-9]{64}")||!row.get("update_public_point").matches("04[a-f0-9]{128}"))throw deny();
+            id(row.get("update_release_id"));
+        }
         return new BenchProfile(row,der);
     }
     public String audience(){return row.get("audience");}
@@ -123,8 +135,19 @@ public final class BenchProfile {
         long start=Long.parseLong(row.get("issued_epoch"));if(now<start||now>=expiresEpoch())throw deny();
         return Long.parseLong(row.get("fixture_epoch"))+(now-start);
     }
+    public boolean hasUpdate(){return "2".equals(row.get("schema_version"));}
+    public String updateChannel(){return row.get("update_channel");}
+    public String updateHostPlatform(){return row.get("update_host_platform");}
+    public String updateHostKeyId(){return row.get("update_host_key_id");}
+    public String updateManifestSha256(){return row.get("update_manifest_sha256");}
+    public String updateReleaseId(){return row.get("update_release_id");}
+    public long updateSequence()throws GeneralSecurityException{if(!hasUpdate())throw deny();return Long.parseLong(row.get("update_sequence"));}
+    public byte[] updatePoint()throws GeneralSecurityException{
+        if(!hasUpdate())throw deny();String s=row.get("update_public_point");byte[] out=new byte[65];
+        for(int i=0;i<65;i++)out[i]=(byte)Integer.parseInt(s.substring(i*2,i*2+2),16);return out;
+    }
     public String origin(String port)throws GeneralSecurityException{
-        if(!java.util.Arrays.asList(PORTS).contains(port)||"0".equals(row.get(port)))throw deny();
+        if((!java.util.Arrays.asList(PORTS).contains(port)&&!(hasUpdate()&&"port_update".equals(port)))||"0".equals(row.get(port)))throw deny();
         return "https://"+host()+":"+row.get(port);
     }
     /** JCA clients accept the explicit test certificate DER, never global OS trust. */

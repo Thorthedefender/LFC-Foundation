@@ -12,9 +12,14 @@ namespace {
 constexpr std::array<std::string_view,3> outer={"cert","payload","signature"};
 constexpr std::array<std::string_view,19> inner={"audience","badge_key","ca_sha256","device","event","expires_epoch","fixture_epoch","host","issued_epoch","org",
     "port_attendee","port_console","port_logistics","port_offline","port_owner","port_staff_public","port_website_public","profile","schema_version"};
+constexpr std::array<std::string_view,27> inner_update={"audience","badge_key","ca_sha256","device","event","expires_epoch","fixture_epoch","host","issued_epoch","org",
+    "port_attendee","port_console","port_logistics","port_offline","port_owner","port_staff_public","port_update","port_website_public","profile","schema_version",
+    "update_channel","update_host_key_id","update_host_platform","update_manifest_sha256","update_public_point","update_release_id","update_sequence"};
 constexpr std::array<std::string_view,7> ports={"port_attendee","port_console","port_logistics","port_offline","port_owner","port_staff_public","port_website_public"};
 constexpr char domain_bytes[]="LFC-Native-Bench-Profile/v1\0";
 constexpr std::string_view domain(domain_bytes,sizeof(domain_bytes)-1);
+constexpr char update_domain_bytes[]="LFC-Native-Bench-Profile/v2\0";
+constexpr std::string_view update_domain(update_domain_bytes,sizeof(update_domain_bytes)-1);
 using Fields=std::map<std::string,std::string,std::less<>>;
 bool decimal(std::string_view s){return !s.empty()&&s.size()<=10&&(s.size()==1||s.front()!='0')&&std::all_of(s.begin(),s.end(),[](char c){return c>='0'&&c<='9';});}
 bool alnum(char c){return (c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z');}
@@ -35,7 +40,7 @@ template <std::size_t N> Fields parse(std::string_view raw,const std::array<std:
         raw.remove_prefix(prefix.size());auto comma=raw.find(',');
         if((i+1==N)!=(comma==std::string_view::npos))deny();
         auto value=raw.substr(0,comma);
-        bool numeric=!envelope&&(key.starts_with("port_")||key.ends_with("_epoch")||key=="schema_version");
+        bool numeric=!envelope&&(key.starts_with("port_")||key.ends_with("_epoch")||key=="schema_version"||key=="update_sequence");
         if(numeric){if(!decimal(value))deny();}
         else{
             if(value.size()<3||value.front()!='"'||value.back()!='"')deny();
@@ -95,8 +100,9 @@ Profile verify_profile(std::string_view envelope,std::string_view audience,std::
     auto cert=decode(e.at("cert"),4096),payload=decode(e.at("payload"),4096),sig=decode(e.at("signature"),256);
     if(sig.size()!=256||!digest(expected)||crypto.sha256(cert)!=expected)deny();
     std::string_view raw(reinterpret_cast<const char*>(payload.data()),payload.size());
-    auto d=parse(raw,inner,false);
-    if(d.at("schema_version")!="1"||d.at("profile")!="test"||d.at("audience")!=audience||d.at("ca_sha256")!=expected||
+    bool with_update=raw.find("\"schema_version\":2,")!=std::string_view::npos;
+    auto d=with_update?parse(raw,inner_update,false):parse(raw,inner,false);
+    if(d.at("schema_version")!=(with_update?"2":"1")||d.at("profile")!="test"||d.at("audience")!=audience||d.at("ca_sha256")!=expected||
         !private_ipv4(d.at("host"))||!uuid(d.at("org"))||!uuid(d.at("event"))||!uuid(d.at("device")))deny();
     auto issued=number(d,"issued_epoch"),expires=number(d,"expires_epoch"),fixture=number(d,"fixture_epoch");
     if(issued<=0||now<issued||now>=expires||expires>4102444800LL||expires-issued>1800||fixture<=0||fixture>4102444800LL)deny();
@@ -114,7 +120,20 @@ Profile verify_profile(std::string_view envelope,std::string_view audience,std::
             out.ports.emplace(std::string(p.substr(5)),static_cast<unsigned>(v));
         }else if(v!=0)deny();
     }
-    std::vector<unsigned char> message(domain.begin(),domain.end());message.insert(message.end(),payload.begin(),payload.end());
+    if(with_update){
+        auto port=number(d,"port_update"),sequence=number(d,"update_sequence");
+        auto point=d.at("update_public_point");
+        if(port<1||port>65535||!unique.insert(static_cast<unsigned>(port)).second||sequence<1||sequence>2147483647||
+           d.at("update_channel")!="development-test"||d.at("update_host_platform")!="linux-armv7-cpython313"||
+           !digest(d.at("update_host_key_id"))||!digest(d.at("update_manifest_sha256"))||!uuid(d.at("update_release_id"))||
+           point.size()!=130||!point.starts_with("04")||!std::all_of(point.begin(),point.end(),hex))deny();
+        auto value=[](char c)->unsigned{return c<='9'?c-'0':c-'a'+10;};
+        std::vector<unsigned char> bytes;for(std::size_t i=0;i<point.size();i+=2)bytes.push_back(static_cast<unsigned char>(value(point[i])*16+value(point[i+1])));
+        out.ports.emplace("update",static_cast<unsigned>(port));out.update=UpdateProfile{d.at("update_channel"),d.at("update_host_platform"),
+            d.at("update_host_key_id"),d.at("update_manifest_sha256"),d.at("update_release_id"),std::move(bytes),sequence};
+    }
+    auto signed_domain=with_update?update_domain:domain;
+    std::vector<unsigned char> message(signed_domain.begin(),signed_domain.end());message.insert(message.end(),payload.begin(),payload.end());
     if(!crypto.verify(cert,message,sig,out.host,now))deny();
     out.spki_pin=crypto.spki_pin(cert);
     if(out.spki_pin.size()!=52||!out.spki_pin.starts_with("sha256//"))deny();

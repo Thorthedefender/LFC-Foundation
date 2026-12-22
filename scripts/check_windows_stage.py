@@ -6,7 +6,7 @@ from threading import Thread
 from argparse import ArgumentParser
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import ec,utils
-import json,ssl,subprocess,tempfile,time
+import json,ssl,subprocess,tempfile,time,shutil
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -14,9 +14,13 @@ def run(cohort,source=None,lanes=("staff-windows","owner-windows")):
     source=source or ROOT/"native/windows"
     with tempfile.TemporaryDirectory(prefix="lfc-native-stage-") as temp:
         root=Path(temp);binary=root/"verify"
-        subprocess.run(["g++","-std=c++20","-Wall","-Wextra","-Werror","-pedantic","-I",str(source),"-I",str(ROOT/"native/windows"),
-            *[str(source/name) for name in ("update_receipt.cpp","update_source.cpp","update_stage.cpp")],str(ROOT/"native/windows/update_curl.cpp"),
-            str(ROOT/"tests/native/windows/update_receipt_test.cpp"),"-lcrypto","-lcurl","-o",str(binary)],check=True,timeout=120)
+        for name in ("update_curl.cpp","update_curl.hpp"):
+            shutil.copyfile(ROOT/"native/windows"/name,root/name)
+        for name in ("update_receipt_test.cpp","test_stage_store.hpp"):
+            shutil.copyfile(ROOT/"tests/native/windows"/name,root/name)
+        subprocess.run(["g++","-std=c++20","-Wall","-Wextra","-Werror","-pedantic","-I",str(source),"-I",str(root),
+            *[str(source/name) for name in ("update_receipt.cpp","update_source.cpp","update_stage.cpp")],str(root/"update_curl.cpp"),
+            str(root/"update_receipt_test.cpp"),"-lcrypto","-lcurl","-o",str(binary)],check=True,timeout=120)
         cert,key=root/"cert.pem",root/"key.pem"
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-sha256","-nodes","-keyout",str(key),"-out",str(cert),"-days","1","-subj","/CN=lfc-stage-fixture","-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],check=True,capture_output=True,timeout=20);key.chmod(0o600)
         ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_3;ctx.load_cert_chain(cert,key)
