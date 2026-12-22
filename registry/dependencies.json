@@ -547,6 +547,113 @@
       "proof": "Compiled and ran portable source in local Linux environment; no native target build or compiler redistributed.",
       "updated_at": "2026-12-22T07:39:00Z",
       "unresolved": []
+    },
+    {
+      "id": "android-zxing-decoder",
+      "name": "ZXing core",
+      "capability": "Bounded Android staff camera QR text decoding only",
+      "class": "transitional-replaceable",
+      "status": "selected",
+      "scope": [
+        "runtime",
+        "build",
+        "test"
+      ],
+      "owning_repo": "LFC-Android",
+      "responsible_party": "LFC engineering",
+      "source": "https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar",
+      "version": "3.5.3",
+      "origin": {
+        "method": "sha256",
+        "value": "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82"
+      },
+      "license": {
+        "id": "Apache-2.0",
+        "evidence": "https://github.com/zxing/zxing/blob/zxing-3.5.3/LICENSE",
+        "obligations": "Tagged license and upstream notices retained in bundled APK/JAR."
+      },
+      "bundled": true,
+      "selection_rationale": "Transitional tested QR image decoder; LFC owns camera lifecycle, credential transport and admission authorization.",
+      "alternatives": [
+        "LFC-owned QR image decoder after verified equivalent"
+      ],
+      "ownership_gap": "LFC does not yet implement robust camera image QR decoding.",
+      "integration_contract": "LFC CameraCredential bounded grayscale extraction; decoded text only, never admission authority; exact Android camera-decoder-pin.json.",
+      "consumers": [
+        "LFC-Android"
+      ],
+      "compatibility": "Actual encoded Reg badge pixels from rotated and padded frames decoded independently; Android API35 compile; physical camera acceptance separate.",
+      "security_maintenance": "Review image decoder vulnerability advisories and fail closed on unsupported inputs.",
+      "update_policy": "Explicit verified version and SHA-256/notice update, repeat camera/QR/provider tests.",
+      "review_trigger": "Decoder security advisory or independently validated LFC alternative.",
+      "replacement": {
+        "target": "LFC-owned bounded QR decoder",
+        "acceptance_tests": [
+          "Independent QR decoding from real Reg credential and damaged/rotated frames",
+          "Malformed image limits, latency and physical camera compatibility",
+          "Exact no-auto-admission and independent provider authority"
+        ],
+        "migration_plan": "Replace decoder behind stable CameraCredential interface after equivalent tests and owner review.",
+        "rollback": "Retain exact prior compatible signed test artifacts and pinned dependency."
+      },
+      "decision_ref": "Android 009.02 and LFC Rule 1.1",
+      "proof": "Official Maven artifact SHA-256 and published SHA-1 matched; exact tagged license included; actual staff Java paired provider tests and API35 camera compile passed.",
+      "updated_at": "2026-12-22T17:45:00Z",
+      "unresolved": []
+    },
+    {
+      "id": "transitional-qr-generator",
+      "name": "Nayuki QR Code generator",
+      "capability": "QR matrix rendering for signed Reg badge text",
+      "class": "transitional-replaceable",
+      "status": "selected",
+      "scope": [
+        "runtime",
+        "build",
+        "test"
+      ],
+      "owning_repo": "LFC-Android",
+      "responsible_party": "LFC engineering",
+      "source": "https://github.com/nayuki/QR-Code-generator/tree/v1.8.0",
+      "version": "1.8.0",
+      "origin": {
+        "method": "lockfile",
+        "value": "config/qr-pin.json"
+      },
+      "license": {
+        "id": "MIT",
+        "evidence": "https://github.com/nayuki/QR-Code-generator/blob/v1.8.0/Readme.markdown",
+        "obligations": "Retain upstream license and notices in source/distributions."
+      },
+      "bundled": true,
+      "selection_rationale": "Independent audited QR matrix encoder used only to render signed credentials, never to mint or authorize.",
+      "alternatives": [
+        "LFC-owned QR encoder after independent decoding validation"
+      ],
+      "ownership_gap": "No LFC-owned validated QR implementation yet.",
+      "integration_contract": "Consumer repos pin exact encoder source in their own locks, independent Reg badge credential verification.",
+      "consumers": [
+        "LFC-Website",
+        "LFC-Windows",
+        "LFC-Android"
+      ],
+      "compatibility": "Exact pinned source and independent decoder tests in consumer repos, physical output acceptance pending.",
+      "security_maintenance": "Track upstream fixes and verify all bundled license notices.",
+      "update_policy": "Review exact source and hash changes, repeat independent decoder and format tests.",
+      "review_trigger": "Validated LFC encoder or security/compatibility issue.",
+      "replacement": {
+        "target": "LFC-owned QR matrix encoder",
+        "acceptance_tests": [
+          "Independent decode matches signed Reg token across randomized fixtures",
+          "Bounded output and physical scanner compatibility"
+        ],
+        "migration_plan": "Replace each consumer renderer through exact versioned interface, no badge credential changes.",
+        "rollback": "Keep previous tested renderer and artifact pin."
+      },
+      "decision_ref": "Android 006.01, Website 011.04, Windows 007, Rule 1.1",
+      "proof": "Exact prior source and license pins in consumers and independent decoded QR tests.",
+      "updated_at": "2026-12-22T17:45:00Z",
+      "unresolved": []
     }
   ],
   "compatibility": []
