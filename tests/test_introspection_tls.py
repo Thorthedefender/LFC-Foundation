@@ -1,18 +1,16 @@
 """Actual local TLS 1.3; ephemeral certificate/key never committed."""
-from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import os
 from pathlib import Path
 import ssl
 import subprocess
 import tempfile
 from threading import Thread
 import unittest
-from unittest.mock import patch
 from urllib.parse import parse_qs
 
 from lfc_foundation.identity import HttpsIntrospectionClient, IdentityError
+from lfc_foundation.security import TlsClientPolicy, TlsServerPolicy, SecurityError, SecretRef, EnvironmentSecrets
 
 TOKEN="synthetic-loopback-access"
 CREDENTIAL="synthetic-loopback-service"
@@ -38,7 +36,7 @@ class Handler(BaseHTTPRequestHandler):
 class ActualTlsTests(unittest.TestCase):
     def test_verified_local_tls_and_untrusted_rejection(self):
         with tempfile.TemporaryDirectory(prefix="lfc-tls-fixture-") as d:
-            root=Path(d);cert=root/"cert.pem";key=root/"key.pem";empty=root/"empty-ca-dir";empty.mkdir()
+            root=Path(d);cert=root/"cert.pem";key=root/"key.pem"
             result=subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-sha256","-nodes",
                 "-keyout",str(key),"-out",str(cert),"-days","1","-subj","/CN=synthetic-loopback",
                 "-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],
@@ -47,9 +45,9 @@ class ActualTlsTests(unittest.TestCase):
                 self.fail("Ephemeral TLS fixture certificate generation failed.")
             with ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
                 server.requests=0
-                context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-                context.minimum_version=ssl.TLSVersion.TLSv1_3
-                context.load_cert_chain(cert,key)
+                context=TlsServerPolicy(cert,key).context()
+                self.assertEqual(context.minimum_version,ssl.TLSVersion.TLSv1_3)
+                self.assertEqual(TlsServerPolicy(cert,key,client_ca_file=cert).context().verify_mode,ssl.CERT_REQUIRED)
                 server.socket=context.wrap_socket(server.socket,server_side=True)
                 thread=Thread(target=server.serve_forever,daemon=True);thread.start()
                 try:
@@ -58,9 +56,17 @@ class ActualTlsTests(unittest.TestCase):
                     with self.assertRaises(IdentityError):client.inspect(TOKEN)
                     self.assertEqual(server.requests,0)
                     # Temporary trust of the ephemeral CA only; certificate/hostname checks remain enabled.
-                    with patch.dict(os.environ,{"SSL_CERT_FILE":str(cert),"SSL_CERT_DIR":str(empty)}):
-                        self.assertEqual(client.inspect(TOKEN),{"active":True})
-                        self.assertEqual(client.inspect("synthetic-other"),{"active":False})
+                    # Trust explicit temp CA through new policy; hostname verification remains mandatory.
+                    secrets=EnvironmentSecrets({"LFC_SYNTHETIC_SERVICE"},environment={"LFC_SYNTHETIC_SERVICE":CREDENTIAL})
+                    supplier=lambda:secrets.resolve(SecretRef.parse("env:LFC_SYNTHETIC_SERVICE")).reveal_text()
+                    trusted=HttpsIntrospectionClient(f"https://127.0.0.1:{server.server_port}/introspect",supplier,timeout=3,tls_policy=TlsClientPolicy(ca_file=cert))
+                    self.assertEqual(trusted.inspect(TOKEN),{"active":True})
+                    self.assertEqual(trusted.inspect("synthetic-other"),{"active":False})
+                    wrong_host=HttpsIntrospectionClient(f"https://localhost:{server.server_port}/introspect",supplier,timeout=3,tls_policy=TlsClientPolicy(ca_file=cert))
+                    with self.assertRaises(IdentityError):wrong_host.inspect(TOKEN)
+                    key.chmod(0o644)
+                    with self.assertRaises(SecurityError):TlsServerPolicy(cert,key).context()
+                    key.chmod(0o600)
                     self.assertEqual(server.requests,2)
                 finally:
                     server.shutdown();thread.join(3)
