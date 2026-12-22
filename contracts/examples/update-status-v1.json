@@ -1,0 +1,15 @@
+{
+  "provider": "LFC-Foundation",
+  "contract_version": "1.0.0",
+  "profile": "test",
+  "method": "GET",
+  "route": "/internal/update-status/v1/orgs/{org_id}/events/{event_id}",
+  "authentication": "dedicated registered host read proof, fixed verified loopback TLS origin",
+  "response_fields": ["contract_version", "profile", "org_id", "event_id", "sampled_at_epoch", "update"],
+  "update_fields": ["schema_version", "profile", "status", "channel", "host_platform", "current", "pending", "highwater", "blocked", "journal_result", "live_health_verified"],
+  "release_fields": ["sequence", "release_id", "components"],
+  "statuses": ["available", "busy", "unavailable"],
+  "journal_results": ["not-started", "activating", "activated", "rollback-verified", "manual-recovery-required"],
+  "scope": "redacted committed and pending journal snapshot only, no activation or live service health",
+  "cache": "no-store"
+}

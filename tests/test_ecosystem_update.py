@@ -3,7 +3,7 @@ from datetime import datetime,timezone
 from hashlib import sha256
 from http.server import HTTPServer,BaseHTTPRequestHandler
 from pathlib import Path
-from threading import Thread
+from threading import Thread,Event
 from time import time
 from zipfile import ZipFile,ZipInfo
 import json,os,re,ssl,subprocess,tempfile,unittest,urllib.request,urllib.error
@@ -17,6 +17,8 @@ from lfc_foundation.ecosystem.transport import FixedTlsSource
 from lfc_foundation.ecosystem.engine import HostUpdater
 from lfc_foundation.ecosystem.fixture import FixtureRuntime
 from lfc_foundation.ecosystem.signal import TestSignalServer
+from lfc_foundation.ecosystem.status_server import TestStatusServer
+from lfc_foundation.ecosystem.pull import PullPolicy,run_periodic_pull,_next_delay
 from lfc_foundation.ecosystem.native import verify_native_offer
 from lfc_foundation.ecosystem.offer import check_native_metadata,inspect_native_metadata
 from lfc_foundation.values import decode_canonical,encode_canonical
@@ -26,6 +28,17 @@ class Crash(BaseException):pass
 
 
 class UpdateTests(unittest.TestCase):
+    def test_periodic_backoff_policy(self):
+        policy=PullPolicy(3,20)
+        failures=0
+        for expected in (6,12,20,20):
+            delay,failures=_next_delay("preflight-denied",policy,failures)
+            self.assertEqual(delay,expected)
+        self.assertEqual(_next_delay("current",policy,failures),(3,0))
+        self.assertEqual(_next_delay("manual-recovery-required",policy,failures),(None,failures))
+        for args in ((0,10),(20,10),(1,86401),(True,10)):
+            with self.assertRaises(ValueError):PullPolicy(*args)
+
     def test_native_offer_staging_only(self):
         with tempfile.TemporaryDirectory(prefix="lfc-native-offer-") as temp:
             root=Path(temp);private=Ed25519PrivateKey.generate();pub=private.public_key().public_bytes_raw()
@@ -157,6 +170,50 @@ class UpdateTests(unittest.TestCase):
                     with self.assertRaises(ReleaseError):inspect(installed_sha256="0"*64)
                     self.assertEqual((root/"host"/"state.json").read_bytes(),before_report)
                     self.assertEqual(updater.poll_once(),"current")
+                    # Authenticated, scoped, read-only reporting endpoint. A push
+                    # proof cannot substitute for the dedicated status proof.
+                    org,event=new_id(),new_id()
+                    status_proof=SecretValue(b"isolated-read-proof-0123456789abcdef")
+                    with TestStatusServer(updater,status_proof,TlsServerPolicy(cert,certkey),org,event,profile="test",clock=lambda:clock[0]) as status_server:
+                        reporter=Thread(target=status_server.serve_forever,daemon=True);reporter.start()
+                        try:
+                            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(cert))))
+                            endpoint=f"https://127.0.0.1:{status_server.server_port}"+status_server.route
+                            header={"Authorization":"Bearer "+status_proof.reveal_text()}
+                            with opener.open(urllib.request.Request(endpoint,headers=header),timeout=5) as response:
+                                envelope=json.load(response)
+                                self.assertEqual(response.headers["Cache-Control"],"no-store")
+                                self.assertEqual((envelope["org_id"],envelope["event_id"]),(org,event))
+                                self.assertEqual(envelope["sampled_at_epoch"],clock[0])
+                                self.assertEqual(envelope["update"]["current"]["sequence"],1)
+                                self.assertFalse(envelope["update"]["live_health_verified"])
+                            for url,headers,method in (
+                                (endpoint,{},"GET"),
+                                (endpoint,{"Authorization":"Bearer fixture-test-notification"},"GET"),
+                                (endpoint.replace(event,new_id()),header,"GET"),
+                                (endpoint,header,"POST"),
+                            ):
+                                with self.assertRaises(urllib.error.HTTPError) as raised:
+                                    opener.open(urllib.request.Request(url,headers=headers,method=method),timeout=5)
+                                self.assertIn(raised.exception.code,(403,405))
+                            with updater.locked():
+                                with opener.open(urllib.request.Request(endpoint,headers=header),timeout=5) as response:
+                                    self.assertEqual(json.load(response)["update"]["status"],"busy")
+                        finally:status_server.shutdown();reporter.join(3)
+                    self.assertEqual((root/"host"/"state.json").read_bytes(),before_report)
+                    # Actual periodic worker performs a live no-op against the
+                    # fixed TLS fixture and exits promptly on cooperative stop.
+                    requested.clear()
+                    stop=Event();results=[]
+                    worker=Thread(target=lambda:results.append(run_periodic_pull(updater,stop,PullPolicy(1,2),profile="test")))
+                    worker.start()
+                    from time import monotonic,sleep
+                    deadline=monotonic()+5
+                    while not requested and monotonic()<deadline:sleep(.02)
+                    stop.set();worker.join(5)
+                    self.assertFalse(worker.is_alive())
+                    self.assertTrue(requested)
+                    self.assertEqual(results,["stopped"])
                     with updater.locked() as held:
                         self.assertTrue(held);self.assertEqual(updater.poll_once(),"busy")
                         busy=updater.report()
@@ -216,6 +273,7 @@ class UpdateTests(unittest.TestCase):
                     self.assertEqual(runtime.data.read_bytes(),b"new synthetic state")
                     self.assertEqual(new_updater.poll_once(),"manual-recovery-required")
                     self.assertTrue(new_updater.state()["blocked"])
+                    self.assertEqual(run_periodic_pull(new_updater,Event(),PullPolicy(1,2),profile="test"),"manual-recovery-required")
                     self.assertTrue(new_updater.report()["blocked"])
                     state_file=root/"host"/"state.json"
                     original_state=state_file.read_bytes()
