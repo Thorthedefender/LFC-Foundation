@@ -8,13 +8,13 @@ from time import monotonic,sleep
 from lfc_foundation.security import TlsClientPolicy
 from lfc_foundation.values import encode_canonical
 
-ANDROID16_JAR="c2fc14fcbda219ef1df521d73018c19f1be21c01cbf540129781503f294d6b2e"
-OWNER8_JAR="cce31d895e39a17665c35afe0c93e4ca6501f39fa60361b2123b1bfa143f7811"
+ANDROID17_JAR="baa61b92cb5b3dfd0d9bcfef5ab4887079833a2e936df65b9e5a830bde03f668"
+OWNER9_JAR="e245c0f6d93448145ff2d18dc4ca5ffa9bc9f9fdceaba4bcc93840394a177438"
 
 def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
-    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID16_JAR:raise ValueError("Exact Android16 portable test candidate required.")
+    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID17_JAR:raise ValueError("Exact Android17 portable test candidate required.")
     jar=jar.absolute()
-    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER8_JAR:raise ValueError("Exact owner Android8 portable test candidate required.")
+    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER9_JAR:raise ValueError("Exact owner Android9 portable test candidate required.")
     owner_jar=owner_jar.absolute()
     with tempfile.TemporaryDirectory(prefix="lfc-unified-client-") as temp:
         classes=Path(temp)
@@ -75,3 +75,17 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         subprocess.run(["java","-cp",str(owner_jar),"lfc.owner.android.PortableMain",origin("android-owner"),str(ca),state["org"],state["event"],state["android_owner_device"],str(path),"workflow"],check=True,timeout=50)
         print("Owner shared Staff/Reg summary reflects actual paid synthetic order and check-in; actual signed diagnostic ARM313 journal exposed by scoped owner route, not live health; native owner workflow and local proof renewal passed.")
     print(json.dumps({"status":"shared-native-fixture-loopback-passed","release_id":release_id,"lanes":sorted(ports),"actual_lan":False,"owner_control":True,"updater_status":True},indent=2))
+
+
+def verify_runtime_offer_profiles(output,fp,update,jar,owner_jar):
+    if update is None:return
+    from time import time
+    now=int(time())
+    for audience,candidate in (("attendee-staff-android",jar),("owner-android",owner_jar)):
+        with tempfile.TemporaryDirectory(prefix="lfc-v2-client-profile-") as temp:
+            classes=Path(temp)
+            subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","8","-target","8","-Xlint:all,-options","-Werror",
+                "-cp",str(candidate.absolute()),"-d",str(classes),str(Path(__file__).with_name("OfferProfileProbe.java"))],check=True,timeout=30)
+            subprocess.run(["java","-cp",str(candidate.absolute())+os.pathsep+str(classes),"lfc.bench.OfferProfileProbe",
+                str(output/(audience+".json")),audience,fp,str(now),update["update_manifest_sha256"],update["update_release_id"],
+                str(update["update_sequence"]),str(update["port_update"])],check=True,timeout=15)
