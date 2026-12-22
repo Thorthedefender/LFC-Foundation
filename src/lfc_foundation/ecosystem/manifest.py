@@ -16,7 +16,7 @@ COMMIT=re.compile(r"[a-f0-9]{40}")
 VERSION=re.compile(r"0\.1\.0-dev\.(?:0|[1-9][0-9]{0,5})")
 NAME=re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,126}")
 CHANNELS={"development-test","bench-fixture-test"}
-HOSTS={"linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312"}
+HOSTS={"linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312","linux-armv7-cpython313"}
 MAX_SIZE=64*1024*1024
 MAX_MANIFEST=128*1024
 # Exactly one current deployment candidate lane per component; the legacy Foundation

@@ -3,7 +3,15 @@ from pathlib import Path
 import json,platform,shutil,struct,sys,sysconfig
 def candidate_platform(system,machine,implementation,version,bits,build_platform,multiarch):
     """Conservatively identify userspace, never infer ABI from kernel alone."""
-    if system!="Linux" or implementation!="CPython" or version!=(3,12):
+    if system!="Linux" or implementation!="CPython":
+        return None
+    if version==(3,13):
+        # Only the physically observed Pi 2 ABI is introduced by this transaction.
+        if (machine=="armv7l" and bits==32 and build_platform=="linux-armv7l"
+                and multiarch=="arm-linux-gnueabihf"):
+            return "linux-armv7-cpython313"
+        return None
+    if version!=(3,12):
         return None
     if (machine=="x86_64" and bits==64 and build_platform=="linux-x86_64"
             and multiarch=="x86_64-linux-gnu"):

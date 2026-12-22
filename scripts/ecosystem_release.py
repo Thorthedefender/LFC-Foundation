@@ -98,7 +98,7 @@ if __name__=="__main__":
     p=ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="command",required=True)
     a=sub.add_parser("assemble");a.add_argument("--recipe",type=Path,required=True);a.add_argument("--output",type=Path,required=True);a.add_argument("--sequence",type=int,required=True)
     b=sub.add_parser("verify");b.add_argument("--directory",type=Path,required=True);b.add_argument("--trusted-test-public-key",type=Path,required=True);b.add_argument("--require-native-receipts",action="store_true");b.add_argument("--trusted-native-p256-public-key",type=Path);b.add_argument("--require-p256",action="store_true")
-    for c in (a,b):c.add_argument("--channel",choices=("development-test","bench-fixture-test"),required=True);c.add_argument("--host-platform",choices=("linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312"),required=True)
+    for c in (a,b):c.add_argument("--channel",choices=("development-test","bench-fixture-test"),required=True);c.add_argument("--host-platform",choices=("linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312","linux-armv7-cpython313"),required=True)
     args=p.parse_args()
     if args.command=="assemble":assemble(args.recipe,args.output,args.channel,args.host_platform,args.sequence)
     else:verify(args.directory,args.trusted_test_public_key,args.channel,args.host_platform,args.require_native_receipts,args.trusted_native_p256_public_key,args.require_p256)

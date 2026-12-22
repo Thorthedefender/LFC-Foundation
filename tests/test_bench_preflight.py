@@ -22,6 +22,22 @@ class BenchPreflightTests(unittest.TestCase):
             with self.subTest(machine=machine,bits=bits):
                 self.assertEqual(candidate("Linux",machine,"CPython",(3,12),bits,build,multiarch),want)
 
+    def test_observed_pi2_cpython313_only(self):
+        candidate=probe.candidate_platform
+        self.assertEqual(candidate("Linux","armv7l","CPython",(3,13),32,
+                                   "linux-armv7l","arm-linux-gnueabihf"),
+                         "linux-armv7-cpython313")
+        for machine,bits,build,multiarch in (
+            ("x86_64",64,"linux-x86_64","x86_64-linux-gnu"),
+            ("aarch64",64,"linux-aarch64","aarch64-linux-gnu"),
+            ("armv7l",64,"linux-armv7l","arm-linux-gnueabihf"),
+            ("armv7l",32,"linux-armv7l","arm-linux-gnueabi"),
+            ("armv8l",32,"linux-armv8l","arm-linux-gnueabihf"),
+            ("armv7l",32,"linux-aarch64","arm-linux-gnueabihf"),
+        ):
+            with self.subTest(machine=machine,bits=bits,multiarch=multiarch):
+                self.assertIsNone(candidate("Linux",machine,"CPython",(3,13),bits,build,multiarch))
+
     def test_ambiguous_or_wrong_target_fails_closed(self):
         candidate=probe.candidate_platform
         for args in (

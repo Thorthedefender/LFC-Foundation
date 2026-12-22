@@ -24,7 +24,7 @@ def run(release,public_file,host,channel,exercise_rollback=False):
     data=verify_release(read_artifact(release,"manifest.json",MAX_MANIFEST),read_artifact(release,"manifest.ed25519",64),public,channel=channel,host_platform=host)
     verify_compatibility(read_artifact(release,"compatibility.json",MAX_MANIFEST),data);verify_artifacts(release,data)
     report=probe(Path.cwd())
-    if report["candidate_host_platform"]!=host or not report["python_312"]:raise ValueError("Actual test host architecture/ABI mismatch")
+    if report["candidate_host_platform"]!=host:raise ValueError("Actual test host architecture/ABI mismatch")
     with tempfile.TemporaryDirectory(prefix="lfc-cohort-diagnostics-") as temp:
         root=Path(temp);cert,key=root/"cert.pem",root/"key.pem"
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-sha256","-nodes","-keyout",str(key),"-out",str(cert),"-days","1","-subj","/CN=lfc-test-bench","-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],check=True,capture_output=True,timeout=20);key.chmod(0o600)
