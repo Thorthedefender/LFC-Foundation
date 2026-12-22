@@ -65,3 +65,6 @@ Thor added the seventh [LFC-Thor-Master-Control-Panel](https://github.com/Thorth
 ## 2026-12-22 current coordinated development checkpoint
 
 See [current exact development release and remaining physical/owner gates](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-22.md). The original signed dev.18 handoff above remains historical evidence. Local current seven-repository candidate and signed updater test are verified separately; no Pi2 or server rollout has occurred.
+
+## R2 development checkpoint — 2026-12-22
+The [R2 coordinated release evidence](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-22-R2.md) reconciles exact current service/client pins and separately signed Foundation dev.27 updater. Original dev.23 bootstrap/test cohort remains immutable historical evidence. Native app checks are test metadata-only and require explicit provisioned trust; no native or physical install, production access, or Actions.
