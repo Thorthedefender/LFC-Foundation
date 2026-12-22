@@ -12,7 +12,7 @@ def load(path):
     if (type(raw["origin"]) is not str or not re.fullmatch(r"https://127\.0\.0\.1:[0-9]{1,5}",raw["origin"]) or
             not 1<=int(raw["origin"].rsplit(":",1)[1])<=65535 or
             raw["channel"] not in ("development-test","bench-fixture-test") or
-            raw["host_platform"] not in ("linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312") or
+            raw["host_platform"] not in ("linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312","linux-armv7-cpython313") or
             type(raw["baseline_version"]) is not str or not re.fullmatch(r"0\.1\.0-dev\.(0|[1-9][0-9]{0,5})",raw["baseline_version"]) or
             type(raw["minimum_sequence"]) is not int or not 0<=raw["minimum_sequence"]<=2147483647):
         raise ValueError("Invalid test update fixture context.")

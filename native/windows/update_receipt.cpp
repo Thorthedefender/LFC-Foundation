@@ -65,7 +65,7 @@ Verified verify_body(std::string_view raw,std::string_view host_key_id,
     if(d.at("schema_version")!="1"||d.at("profile")!="test"||d.at("install_allowed")!="false"||d.at("lane")!=lane||
        d.at("identity")!=identity||d.at("audience")!=audience||d.at("platform")!=platform||d.at("channel")!=channel||
        !one_of(channel,{"development-test","bench-fixture-test"})||d.at("host_platform")!=host||
-       !one_of(host,{"linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312"})||
+       !one_of(host,{"linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312","linux-armv7-cpython313"})||
        !match(host_key_id,hash)||d.at("key_id")!=host_key_id||!match(d.at("release_id"),uuid)||!match(d.at("name"),name)||!d.at("name").ends_with(extension))deny();
     for(auto field:{"manifest_sha256","compatibility_sha256","sha256"})if(!match(d.at(field),hash))deny();
     auto begin=std::stoll(d.at("created_epoch")),end=std::stoll(d.at("expires_epoch")),

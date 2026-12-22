@@ -110,7 +110,7 @@ public final class NativeOffer {
         if(!"1".equals(d.get("schema_version"))||!"test".equals(d.get("profile"))||!"false".equals(d.get("install_allowed"))||
             !lane.equals(d.get("lane"))||!identity.equals(d.get("identity"))||!audience.equals(d.get("audience"))||!platform.equals(d.get("platform"))||
             channel==null||!channel.matches("development-test|bench-fixture-test")||!channel.equals(d.get("channel"))||
-            host==null||!host.matches("linux-x86_64-cpython312|linux-armv7-cpython312|linux-aarch64-cpython312")||!host.equals(d.get("host_platform"))||
+            host==null||!host.matches("linux-x86_64-cpython312|linux-armv7-cpython312|linux-aarch64-cpython312|linux-armv7-cpython313")||!host.equals(d.get("host_platform"))||
             hostKeyId==null||!hostKeyId.matches("[a-f0-9]{64}")||!hostKeyId.equals(d.get("key_id"))||
             !d.get("release_id").matches("[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}"))throw deny();
         for(String key:new String[]{"manifest_sha256","compatibility_sha256","sha256"})if(!d.get(key).matches("[a-f0-9]{64}"))throw deny();

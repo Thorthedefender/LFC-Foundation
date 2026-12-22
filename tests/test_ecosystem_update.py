@@ -70,10 +70,17 @@ class UpdateTests(unittest.TestCase):
             with self.assertRaises(ReleaseError):offer("owner-windows","lfc-owner-windows","windows-x64")
 
     def test_signed_staged_update_and_recovery(self):
+        self._signed_staged_update_and_recovery("linux-x86_64-cpython312")
+
+    def test_signed_arm313_update_and_recovery_fixture(self):
+        # The fixture exercises the exact signed host scope, not physical ARM execution.
+        self._signed_staged_update_and_recovery("linux-armv7-cpython313")
+
+    def _signed_staged_update_and_recovery(self, platform):
         with tempfile.TemporaryDirectory(prefix="lfc-updater-test-") as temp:
             root=Path(temp);updates=root/"served";updates.mkdir(mode=0o700)
             private=Ed25519PrivateKey.generate();key=SecretValue(private.private_bytes_raw());pub=private.public_key().public_bytes_raw()
-            channel="development-test";platform="linux-x86_64-cpython312";clock=[int(time())]
+            channel="development-test";clock=[int(time())]
             def stamp(epoch):return format_timestamp(datetime.fromtimestamp(epoch,timezone.utc))
             def release(seq,*,fail=False,chosen=channel,host=platform,expired=False):
                 directory=updates/str(seq);directory.mkdir(mode=0o700)

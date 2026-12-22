@@ -76,6 +76,7 @@ def main():
             trial(receipt,signature,public,lane,now=NOW+10)
             trial(receipt,signature,public,lane,channel="bench-fixture-test")
             trial(receipt,signature,public,lane,host="linux-armv7-cpython312")
+            trial(receipt,signature,public,lane,host=("linux-armv7-cpython313" if HOST=="linux-x86_64-cpython312" else "linux-x86_64-cpython312"))
             trial(receipt,signature,public,next(x for x in NATIVE if x!=lane))
             trial(receipt,bytes([signature[0]^1])+signature[1:],public,lane)
             trial(receipt,signature,bytes([public[0]^1])+public[1:],lane)
@@ -95,6 +96,7 @@ def main():
             p256(version=data["version"],digest=data["sha256"],expected=wanted.replace("update-available-test-only","current"))
             p256(version=data["version"]);p256(version="0.1.0-dev.3");p256(floor=5);p256(now=NOW+10)
             p256(channel="bench-fixture-test");p256(host="linux-armv7-cpython312")
+            p256(host=("linux-armv7-cpython313" if HOST=="linux-x86_64-cpython312" else "linux-x86_64-cpython312"))
             p256(lane=next(x for x in NATIVE if x!=lane));p256(host_key="0"*64)
             p256(comp_sig=bytes([companion_signature[0]^1])+companion_signature[1:])
             p256(comp_point=public_point(ec.generate_private_key(ec.SECP256R1())))
@@ -152,4 +154,9 @@ def main():
         print(f"Native Ed25519 and P-256 receipt interoperability: {count} cases across Python, C++/OpenSSL and Java/JCA; no OS install.")
     return 0
 
-if __name__=="__main__":raise SystemExit(main())
+if __name__=="__main__":
+    from argparse import ArgumentParser
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument("--host-platform",choices=("linux-x86_64-cpython312","linux-armv7-cpython313"),default=HOST)
+    HOST=parser.parse_args().host_platform
+    raise SystemExit(main())
