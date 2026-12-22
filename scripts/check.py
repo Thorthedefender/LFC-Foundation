@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from shutil import which
 import sys
 import tempfile
 
@@ -22,6 +23,12 @@ def main() -> int:
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     tests = run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=ROOT, env=env)
     print(tests.stdout + tests.stderr, end="")
+    node = which("node")
+    if not node:
+        print("Node.js required for cross-language value tests.", file=sys.stderr)
+        return 1
+    browser_values = run([node, "--test", "tests/js/values.test.mjs"], cwd=ROOT, env=env)
+    print(browser_values.stdout + browser_values.stderr, end="")
     with tempfile.TemporaryDirectory(prefix="lfc-check-") as temp:
         work = Path(temp)
         artifacts = []
@@ -66,7 +73,9 @@ def main() -> int:
         invalid = subprocess.run([sys.executable, str(left), "validate-governance", "--governance", str(ROOT / "registry" / "governance.json"), "--dependencies", str(invalid_registry)], cwd=work, env=isolated, capture_output=True, text=True)
         if invalid.returncode != 3 or json.loads(invalid.stdout)["ok"] is not False:
             raise RuntimeError("Packaged invalid inventory did not fail closed.")
-        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config acceptance/denial and inventory acceptance/denial.")
+        values_check = run([sys.executable, str(ROOT / "tests" / "packaged_values_smoke.py"), str(left)], cwd=work, env=isolated)
+        print(values_check.stdout, end="")
+        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config/inventory acceptance and denial, and packaged shared values.")
     return 0
 
 

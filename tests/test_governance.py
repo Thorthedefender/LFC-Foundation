@@ -86,7 +86,8 @@ class GovernanceTests(unittest.TestCase):
         self.assertEqual(self.codes(), set())
 
     def test_candidate_needs_explicit_gaps(self):
-        self.inventory["records"][1]["unresolved"] = []
+        record = next(row for row in self.inventory["records"] if row["status"] in {"observed", "deferred", "candidate"})
+        record["unresolved"] = []
         self.assertIn("CANDIDATE_GAPS", self.codes())
 
     def test_regulated_infrastructure_cannot_be_selected(self):
