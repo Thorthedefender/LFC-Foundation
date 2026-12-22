@@ -14,7 +14,7 @@ def run(cohort):
     with tempfile.TemporaryDirectory(prefix="lfc-native-stage-") as temp:
         root=Path(temp);classes=root/"classes";classes.mkdir()
         subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","8","-target","8","-Xlint:all,-options","-Werror","-d",str(classes),
-            *map(str,(ROOT/"native/android/lfc/update").glob("*.java")),str(ROOT/"tests/native/android/lfc/update/NativeStageTest.java")],check=True,timeout=60)
+            str(ROOT/"native/android/lfc/bench/BenchProfile.java"),*map(str,(ROOT/"native/android/lfc/update").glob("*.java")),str(ROOT/"tests/native/android/lfc/update/NativeStageTest.java")],check=True,timeout=60)
         cert,key=root/"cert.pem",root/"key.pem"
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-sha256","-nodes","-keyout",str(key),"-out",str(cert),"-days","1","-subj","/CN=lfc-stage-fixture","-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],check=True,capture_output=True,timeout=20);key.chmod(0o600)
         ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.minimum_version=ssl.TLSVersion.TLSv1_3;ctx.load_cert_chain(cert,key)

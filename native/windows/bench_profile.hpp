@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <optional>
 namespace lfc::bench {
 // Only explicit independently confirmed test CA and exact signed metadata.
 struct ProfileCrypto {
@@ -14,11 +15,17 @@ struct ProfileCrypto {
     virtual bool verify(std::span<const unsigned char> certificate,std::span<const unsigned char> message,
                         std::span<const unsigned char> signature,std::string_view private_host,std::int64_t now)const=0;
 };
+struct UpdateProfile {
+    std::string channel,host_platform,host_key_id,manifest_sha256,release_id;
+    std::vector<unsigned char> public_point;
+    std::int64_t sequence;
+};
 struct Profile {
     std::string audience,host,org,event,device,fingerprint,badge_key,spki_pin;
     std::int64_t issued_epoch,expires_epoch,fixture_epoch;
     std::map<std::string,unsigned,std::less<>> ports;
     std::vector<unsigned char> certificate;
+    std::optional<UpdateProfile> update=std::nullopt;
     std::string origin(std::string_view role)const;
 };
 bool private_ipv4(std::string_view) noexcept;

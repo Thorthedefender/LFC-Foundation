@@ -78,8 +78,8 @@ final class NativeStage {
         return null;
     }
     /** Input stream must be a fixed source, explicitly requested only after fresh receipt verification. */
-    static Result stage(Path root,String lane,NativeOffer.Verified offer,InputStream in,long declaredSize,long receiptDeadline)throws Exception{
-        if((declaredSize>=0&&declaredSize!=offer.size)||System.nanoTime()-receiptDeadline>=0)throw deny();
+    static Result stage(Path root,String lane,NativeOffer.Verified offer,InputStream in,long declaredSize,long receiptDeadline,java.util.function.BooleanSupplier valid)throws Exception{
+        if(valid==null||!valid.getAsBoolean()||(declaredSize>=0&&declaredSize!=offer.size)||System.nanoTime()-receiptDeadline>=0)throw deny();
         Result prior=existing(root,lane,offer);if(prior!=null)return prior;
         Path destination=checkedDestination(root,lane,offer);
         if(Files.getFileStore(root).getUsableSpace()<2*offer.size+1048576L)throw deny();
@@ -97,7 +97,7 @@ final class NativeStage {
                 byte[] buffer=new byte[65536];int n;
                 while((n=in.read(buffer,0,(int)Math.min(buffer.length,offer.size+1-count)))!=-1){
                     if(n==0)throw deny();
-                    count+=n;if(count>offer.size||System.nanoTime()-deadline>=0||System.nanoTime()-receiptDeadline>=0)throw deny();
+                    count+=n;if(!valid.getAsBoolean()||count>offer.size||System.nanoTime()-deadline>=0||System.nanoTime()-receiptDeadline>=0)throw deny();
                     digest.update(buffer,0,n);ByteBuffer data=ByteBuffer.wrap(buffer,0,n);
                     while(data.hasRemaining())out.write(data);
                 }
@@ -106,7 +106,7 @@ final class NativeStage {
             }
             verifyFile(temp,offer);
             Path file=destination.resolve(offer.name);
-            if(Files.exists(file,LinkOption.NOFOLLOW_LINKS)||System.nanoTime()-receiptDeadline>=0)throw deny();
+            if(!valid.getAsBoolean()||Files.exists(file,LinkOption.NOFOLLOW_LINKS)||System.nanoTime()-receiptDeadline>=0)throw deny();
             Files.move(temp,file,StandardCopyOption.ATOMIC_MOVE);
             completed=true;
             return new Result("verified-test-staging-only",offer);

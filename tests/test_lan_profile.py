@@ -10,10 +10,10 @@ from unittest import TestCase
 import subprocess
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes,serialization
-from cryptography.hazmat.primitives.asymmetric import rsa,padding
+from cryptography.hazmat.primitives.asymmetric import rsa,padding,ec
 from cryptography.x509.oid import NameOID
 from lfc_foundation.config import Config
-from lfc_foundation.ecosystem.lan_profile import issue,verify,AUDIENCES,DOMAIN
+from lfc_foundation.ecosystem.lan_profile import issue,verify,AUDIENCES,DOMAIN,UPDATE_DOMAIN
 from lfc_foundation.values import new_id,decode_canonical,encode_canonical
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -52,6 +52,18 @@ class BenchProfileTest(TestCase):
                     if expect:self.assertEqual(result.stdout.strip(),f"{chosen} 192.168.1.25 {org} {event} {device}")
                     else:self.assertEqual(result.stdout,"")
                 check(raw)
+                point=ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
+                update={"port_update":16000,"update_channel":"development-test","update_host_platform":"linux-armv7-cpython313","update_host_key_id":"1"*64,
+                        "update_manifest_sha256":"2"*64,"update_release_id":new_id(),"update_public_point":point.hex(),"update_sequence":1}
+                upgraded,_=issue(Config(profile="test"),**args,update=update);check(upgraded)
+                self.assertEqual(verify(upgraded,audience=audience,expected_fingerprint=fingerprint,now=now)[0]["schema_version"],2)
+                outer=decode_canonical(upgraded);ur=decode_canonical(b64decode(outer["payload"]))
+                for change in ({"port_update":next(iter(ports.values()))},{"update_channel":"production"},{"update_host_platform":"linux-x86_64-cpython312"},
+                              {"update_public_point":"03"+"a"*128},{"update_manifest_sha256":"invalid"},{"update_sequence":0},{"update_release_id":"bad"}):
+                    payload=encode_canonical(ur|change);sig=key.sign(UPDATE_DOMAIN+payload,padding.PKCS1v15(),hashes.SHA256())
+                    check(encode_canonical(outer|{"payload":b64encode(payload).decode(),"signature":b64encode(sig).decode()}),expect=False)
+                sig=key.sign(DOMAIN+b64decode(outer["payload"]),padding.PKCS1v15(),hashes.SHA256())
+                check(encode_canonical(outer|{"signature":b64encode(sig).decode()}),expect=False)
                 check(raw,chosen=next(x for x in AUDIENCES if x!=audience),expect=False)
                 check(raw,fp="0"*64,expect=False);check(raw,clock=now+900,expect=False)
                 e=decode_canonical(raw);s=e["signature"];e["signature"]=("A" if s[0]!="A" else "B")+s[1:]

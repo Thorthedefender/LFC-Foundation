@@ -10,7 +10,8 @@ Verified check_p256_metadata(OfferSource& source,std::span<const unsigned char> 
     auto raw=source.fetch(std::string(lane)+".offer.json",4096);
     auto signature=source.fetch(std::string(lane)+".offer.p256",64);
     if(raw.empty()||raw.size()>4096||signature.size()!=64)throw std::runtime_error("Native metadata size");
-    return verify_p256_receipt(std::string_view(reinterpret_cast<const char*>(raw.data()),raw.size()),signature,point,host_key_id,
+    auto result=verify_p256_receipt(std::string_view(reinterpret_cast<const char*>(raw.data()),raw.size()),signature,point,host_key_id,
         lane,channel,host,installed_version,installed_digest,minimum_sequence,now,crypto);
+    source.validate_offer(result);return result;
 }
 }

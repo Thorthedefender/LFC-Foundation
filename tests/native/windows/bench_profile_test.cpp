@@ -2,6 +2,7 @@
 #include "bench_routes.hpp"
 #include "bench_tls.hpp"
 #include "bench_tls_internal.hpp"
+#include "update_bench.hpp"
 #ifdef _WIN32
 #include "bench_profile_cng.hpp"
 using Crypto=lfc::bench::CngProfile;
@@ -23,6 +24,12 @@ int main(int argc,char** argv){
     using namespace lfc::bench;
     try{
         Crypto crypto;
+        if(argc==7&&std::string_view(argv[1])=="public"){
+            auto der=read(argv[2]);auto bytes=std::span(reinterpret_cast<const unsigned char*>(der.data()),der.size());
+            const auto pin=std::string_view(argv[3])=="auto"?crypto.spki_pin(bytes):std::string(argv[3]);
+            auto raw=detail::pinned_public_get(argv[4],bytes,pin,argv[5],"application/octet-stream",std::stoul(argv[6]),true);
+            std::cout<<std::string(raw.begin(),raw.end())<<'\n';return 0;
+        }
         if(argc==7&&std::string_view(argv[1])=="tls"){
             auto der=read(argv[2]);auto bytes=std::span(reinterpret_cast<const unsigned char*>(der.data()),der.size());
             const auto pin=std::string_view(argv[3])=="auto"?crypto.spki_pin(bytes):std::string(argv[3]);
@@ -58,6 +65,12 @@ int main(int argc,char** argv){
         }
         BenchTls client(raw,argv[3],argv[4],crypto,now,0);
         try{client.request("owner",false,"/forbidden","{}","proof",{},now,1);return 3;}catch(const std::invalid_argument&){}
+        if(p.update){
+            assert(p.ports.contains("update")&&!permitted(p,"update",true,"/development-test/owner-windows.offer.json","proof",{}));
+            lfc::update::BenchOfferSource offer(client,[&]{return now;},[]{return 1;});
+            bool denied=false;try{offer.fetch("other-windows.offer.json",4096);}catch(const std::exception&){denied=true;}assert(denied);
+            denied=false;try{offer.fetch_artifact("lfc-owner-windows-0.1.0-dev.1.exe",256);}catch(const std::exception&){denied=true;}assert(denied);
+        }
         std::cout<<p.host<<" "<<p.org<<" "<<p.event<<" "<<p.device<<" "<<p.spki_pin<<'\n';
         return 0;
     }catch(const std::exception&){return 2;}

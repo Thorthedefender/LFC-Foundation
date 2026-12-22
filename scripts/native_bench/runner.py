@@ -18,6 +18,7 @@ from lfc_foundation.security import TlsClientPolicy,TlsServerPolicy
 from lfc_foundation.ecosystem.lan_bridge import BenchBinding,NativeBenchBridge
 from lfc_foundation.ecosystem.lan_routes import BenchLane
 from lfc_foundation.ecosystem.lan_profile import issue,verify
+from lfc_foundation.ecosystem.lan_native_offers import exact_offers,NativeOfferBench
 from lfc_foundation.ecosystem.manifest import verify_release,verify_artifacts,verify_compatibility,MAX_MANIFEST
 from lfc_foundation.release.artifacts import read_artifact
 from lfc_foundation.values import new_id
@@ -157,7 +158,7 @@ def bridges(cleanup,binding,state,provider_root,ca,private):
         cleanup.callback(stop);result[lane]=server.server_port
     return result
 
-def export_profiles(output,state,ports,key,der,ca,provider_root,lifetime,*,announce=True):
+def export_profiles(output,state,ports,key,der,ca,provider_root,lifetime,*,announce=True,update=None):
     # The owner child has already created its proof files in the fresh output directory.
     if not output.is_dir() or output.is_symlink() or set(p.name for p in output.iterdir())!={"OWNER-SYNTHETIC-PROOFS"}:raise ValueError("Fresh private owner-profile output directory required.")
     now=int(time());org,event=state["org"],state["event"]
@@ -171,7 +172,7 @@ def export_profiles(output,state,ports,key,der,ca,provider_root,lifetime,*,annou
         ("owner-android",state["android_owner_device"],{"port_owner":ports["android-owner"]},None,now),
         ("owner-windows",state["windows_owner_device"],{"port_owner":ports["windows-owner"]},None,now)):
         envelope,fingerprint=issue(Config(profile="test"),audience=audience,org=org,event=event,device=device,ports=values,
-             fixture_epoch=epoch,issued_epoch=now,expires_epoch=now+lifetime,certificate_der=der,key=key,badge_public_key=badge)
+             fixture_epoch=epoch,issued_epoch=now,expires_epoch=now+lifetime,certificate_der=der,key=key,badge_public_key=badge,update=update)
         verify(envelope,audience=audience,expected_fingerprint=fingerprint,now=now)
         (output/(audience+".json")).write_bytes(envelope)
     shutil.copyfile(ca,output/"public-test-ca.pem")
@@ -186,6 +187,7 @@ def export_profiles(output,state,ports,key,der,ca,provider_root,lifetime,*,annou
         print("Public profile files and separate short-lived synthetic proof files:",output,flush=True)
         print("Owner synthetic proofs are in OWNER-SYNTHETIC-PROOFS. Before owner enrollment or fresh operation approval, explicitly create a private empty refresh-android or refresh-windows file in that directory, then reconnect with the new proof.",flush=True)
         print("Owner host updater status is the verified disposable diagnostic journal; not connected service live health.",flush=True)
+        if update:print("Native update offers: explicit signed synthetic baseline dev.0 and staging only. No installation.",flush=True)
         print("Only explicitly allowlisted LAN client IPs can connect. Stop with Ctrl+C. This fixture expires automatically.",flush=True)
     return fingerprint
 
@@ -202,6 +204,7 @@ def run_bench(args):
     with TemporaryDirectory(prefix="lfc-native-bench-") as temp,ExitStack() as cleanup:
         work=Path(temp)
         foundation,foundation21,packages,release=stage_cohort(args.cohort.absolute(),args.runtime_trust.absolute(),work,args.manifest_sha256,args.trust_sha256)
+        offers=exact_offers(args.cohort.absolute(),args.manifest_sha256,args.trust_sha256,args.p256_sha256) if args.p256_sha256 else None
         from native_bench.update_status import activate_diagnostic,serve_status
         if not args.self_test:print("First: isolated signed diagnostic activation; no production or installed services.",flush=True)
         prepared=activate_diagnostic(work,args.cohort.absolute(),release,make_cert)
@@ -216,23 +219,34 @@ def run_bench(args):
         key,der,ca,private=make_cert(work,binding.bind)
         bridge_start=monotonic()
         ports=bridges(cleanup,binding,state,provider_root,ca,private)
+        offer_server=None;update=None
+        if offers is not None:
+            offer_server=cleanup.enter_context(NativeOfferBench(Config(profile="test"),binding=binding,offers=offers,tls=TlsServerPolicy(ca,private)))
+            offer_thread=Thread(target=offer_server.serve_forever,daemon=True);offer_thread.start()
+            def stop_offer():offer_server.shutdown();offer_thread.join(3)
+            cleanup.callback(stop_offer);update=offer_server.profile_fields()
         if args.self_test:
+            if offer_server is not None:
+                from native_bench.offer_probe import verify_offer_listener
+                verify_offer_listener(offer_server,ca,release)
+
             self_test(state,provider_root,ca,ports,args.android_jar,args.owner_jar,proof_directory,release["release_id"])
             # Offline signed profile export for the same fixture metadata, no actual private listener.
             probe=work/"profile-probe";probe.mkdir(mode=0o700)
             probe_key,probe_der,probe_ca,_=make_cert(probe,"192.168.1.25")
-            fp=export_profiles(output,state,ports,probe_key,probe_der,probe_ca,provider_root,60,announce=False)
+            fp=export_profiles(output,state,ports,probe_key,probe_der,probe_ca,provider_root,60,announce=False,update=update)
             for audience in ("attendee-staff-android","staff-windows","owner-android","owner-windows"):
                 row,_=verify((output/(audience+".json")).read_bytes(),audience=audience,expected_fingerprint=fp,now=int(time()))
                 assert row["org"]==state["org"] and row["event"]==state["event"]
+                if update:assert row["schema_version"]==2 and all(row[k]==v for k,v in update.items())
                 for proof in (*list((output/"PRIVATE-SYNTHETIC-PROOFS").iterdir()),*list((output/"OWNER-SYNTHETIC-PROOFS").iterdir())):
                     assert proof.stat().st_mode&0o077==0 and proof.read_bytes().strip() not in (output/(audience+".json")).read_bytes()
             print("Offline profile issuance verified for all four native audiences; not a real private network bind.")
             return
         end=bridge_start+args.lifetime
-        remaining=int(end-monotonic())
+        remaining=int(min(end-monotonic(),offer_server.expires-monotonic()) if offer_server else end-monotonic())
         if remaining<30:raise RuntimeError("Bench prepare missed lifetime.")
-        export_profiles(output,state,ports,key,der,ca,provider_root,remaining)
+        export_profiles(output,state,ports,key,der,ca,provider_root,remaining,update=update)
         try:
             while all(p.poll() is None for p in (process,summary_process,owner_process)) and monotonic()<end:sleep(.25)
         except KeyboardInterrupt:pass
