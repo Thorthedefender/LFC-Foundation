@@ -8,7 +8,7 @@ from zipfile import ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from consume_pin import parse_pin, verify_pin
 
-VERSION = "0.1.0-dev.20"
+VERSION = "0.1.0-dev.21"
 
 
 class ConsumerPinTests(unittest.TestCase):

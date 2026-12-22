@@ -22,6 +22,7 @@ _staff_only=("staff",)
 VOCABULARY=MappingProxyType({
  "staff.event.public": Action(_staff,"event",(),public=True),
  "staff.event.reference": Action(_staff,"event",("service",)),
+ "staff.owner-summary.read": Action(_staff,"owner-summary",("service",)),
  "staff.program.public": Action(_staff,"program",(),public=True),
  "staff.event.publish": Action(_staff,"event",_staff_only),
  "staff.membership.read": Action(_staff,"membership",_staff_only),
@@ -43,6 +44,7 @@ VOCABULARY=MappingProxyType({
  "reg.badge.checkin": Action(_reg,"badge",_staff_only),
  "reg.badge.reprint": Action(_reg,"badge",_staff_only),
  "reg.finance.read": Action(_reg,"financial-report",_staff_only),
+ "reg.owner-summary.read": Action(_reg,"owner-summary",("service",)),
  "reg.refund.request": Action(_reg,"refund",_staff_only),
  "reg.refund.execute": Action(_reg,"refund",_staff_only,approval_required=True),
  "reg.export.private": Action(_reg,"export",_staff_only,approval_required=True),
