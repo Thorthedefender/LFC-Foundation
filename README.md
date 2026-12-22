@@ -4,12 +4,12 @@ Upstream foundation for the Louisiana Furry Convention, LLC software ecosystem: 
 
 ## Status
 
-**Baseline 0.0.0 | Transaction 000 — design phase.** Transactions 000.01–000.08 document the working engineering decisions; review the transaction records for specifics. Functional builds follow the Foundation roadmap. No LFC runtime service or library release is available yet.
+**Baseline 0.0.0 | Transaction 000 — design phase.** Transactions 000.01–000.15 document the working engineering decisions; review the transaction records for specifics. Functional builds follow the Foundation roadmap. No LFC runtime service or library release is available yet.
 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
 - [Transaction decisions](docs/transactions/)
-- Next: 000.15 — Versioning and compatibility.
+- Next: 000.16 — Testing and validation infrastructure.
 
 ## Ecosystem
 
