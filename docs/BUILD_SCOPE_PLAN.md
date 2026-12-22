@@ -1,10 +1,11 @@
 # LFC-Foundation — Build and Scope Plan
-Status: draft for owner approval | Baseline 0.0.0 | Transaction 000 | 2026-12-21
+Status: active working scope; final product approval retained | Baseline 0.0.0 | Transaction 000 | 2026-12-21
 
 ## Mission
 Foundation is the upstream home for LFC governance, architecture, versioned contracts, reusable libraries, custom framework components and development tooling. It is not a mandatory central runtime or an authoritative store of attendee, staff or payment records. Consumers remain independently buildable, deployable and versioned; dependencies flow from consumers to Foundation, never in reverse.
 
 ## Owner directives
+Owner amendment 2026-12-22: Thor approves the final product, not each individual transaction. Continue engineering, testing and reviewed merges within authorized scope; accommodate owner modifications while preserving validation and rollback evidence. Separate approval remains required for production deployment, destructive operations, financial commitments, live payments and any GitHub Actions run or knowingly triggered workflow. See [operating charter](LFC_DOT_OPERATING_CHARTER.md).
 Rule 1: If LFC can own it, we own it.
 Rule 1.1: If it has not been built, then we adapt an existing outside item UNTIL one can be built to serve its purpose by us.
 Programming languages shall include but not be limited to Java, HTML, Python, C, C+, C++, JS, EJS, CSS, Node and others. C+ remains pending clarification. Frameworks and payment platform are LFC-owned. Final network configurations TBD as needs arise; prefer self-hosting, direct TLS and avoiding proxies where practical. Use a clean-room rebuild. Track outside dependencies, licenses, purpose, interface, replacement criteria and migration plan. Do not replace audited cryptographic primitives or required regulated infrastructure with unsafe substitutes.
@@ -41,7 +42,7 @@ No cross-service direct database access. Domain authorities enforce permissions.
 | 000.17 | Deployment architecture; network details deferred |
 | 000.18 | Backup and disaster recovery |
 | 000.19 | Cross-platform compatibility |
-| 000.20 | Foundation decision review and owner approval |
+| 000.20 | Foundation decision review and implementation-readiness validation |
 
 ## Functional build roadmap
 | ID | Deliverable and acceptance |
