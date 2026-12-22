@@ -31,7 +31,7 @@ class GovernanceTests(unittest.TestCase):
 
     def test_scope_and_owner_acceptance(self):
         self.policy["repositories"][-1]["name"] = "outside-repo"
-        self.policy["repositories"][-2]["scope"] = "attendee"
+        next(repo for repo in self.policy["repositories"] if repo["name"]=="LFC-Windows")["scope"] = "attendee"
         self.policy["design_phase"]["status"] = "unconfirmed"
         self.assertTrue({"REPO_SCOPE", "REPO_SET", "WINDOWS_SCOPE", "DESIGN_STATUS"} <= self.codes())
 
@@ -48,6 +48,7 @@ class GovernanceTests(unittest.TestCase):
     def test_unified_website_and_android_scope(self):
         self.policy['repositories'][3]['scope'] = 'two-websites'
         self.policy['repositories'][5]['scope'] = 'ungated-staff'
+        self.policy['repositories'][6]['scope'] = 'staff-only'
         self.assertIn('REPO_BOUNDARY', self.codes())
 
     def test_missing_required_fields_and_duplicate_ids(self):

@@ -1,4 +1,4 @@
-"""Build exact test candidate and verify all five generated pins independently."""
+"""Build exact test candidate and verify all six generated pins independently."""
 from hashlib import sha256
 from pathlib import Path
 import os
@@ -39,7 +39,7 @@ def main():
             pass
         else:
             raise RuntimeError("Modified candidate accepted.")
-    print("Five development pins and negative artifact verification passed; no product release.")
+    print("Six development pins and negative artifact verification passed; no product release.")
 
 
 if __name__ == "__main__":

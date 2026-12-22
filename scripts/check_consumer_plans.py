@@ -1,4 +1,4 @@
-"""Validate exact five independent consumer plan checkouts; no consumer code execution."""
+"""Validate exact six independent consumer plan checkouts; no consumer code execution."""
 from hashlib import sha256
 import argparse
 import json

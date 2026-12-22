@@ -18,7 +18,8 @@ FIELDS = {"schema_version", "rules", "repositories", "approval_required", "trans
 REPO_FIELDS = {"name", "authority", "scope"}
 REPO_SCOPES = {'LFC-Foundation':'upstream-only', 'LFC-Staff-System':'staff-domain',
                'LFC-Reg-System':'registration-domain', 'LFC-Website':'unified-website',
-               'LFC-Windows':'staff-only', 'LFC-Android':'role-specific-pending'}
+               'LFC-Windows':'staff-only', 'LFC-Android':'attendee-staff-isolated',
+               'LFC-Thor-Master-Control-Panel':'owner-control-plane'}
 
 
 def _same_set(value: object, expected: frozenset[str]) -> bool:
@@ -43,7 +44,7 @@ def validate_policy(value: object, issues: list[Issue]) -> None:
     repos = value["repositories"]
     names = []
     if not isinstance(repos, list):
-        issue(issues, root + ".repositories", "LIST_REQUIRED", "Expected the six authorized repositories.")
+        issue(issues, root + ".repositories", "LIST_REQUIRED", "Expected the seven authorized repositories.")
     else:
         for i, repo in enumerate(repos):
             path = f"{root}.repositories[{i}]"
@@ -60,7 +61,7 @@ def validate_policy(value: object, issues: list[Issue]) -> None:
             if isinstance(name, str) and name in REPO_SCOPES and repo['scope'] != REPO_SCOPES[name]:
                 issue(issues, path + '.scope', 'WINDOWS_SCOPE' if name == 'LFC-Windows' else 'REPO_BOUNDARY', 'Repository scope conflicts with the current charter.')
         if not _same_set(names, REPO_NAMES):
-            issue(issues, root + ".repositories", "REPO_SET", "Require each of the six repositories exactly once.")
+            issue(issues, root + ".repositories", "REPO_SET", "Require each of the seven repositories exactly once.")
     phase = value["design_phase"]
     if exact_fields(phase, {"status", "decision_ref", "approved_at"}, issues, root + ".design_phase"):
         if phase["status"] != "owner_accepted":

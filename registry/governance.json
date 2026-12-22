@@ -32,8 +32,13 @@
     },
     {
       "name": "LFC-Android",
-      "authority": "Native mobile presentation and approved public/platform capabilities",
-      "scope": "role-specific-pending"
+      "authority": "Native attendee and staff presentations with isolated proofs, privileges and private storage",
+      "scope": "attendee-staff-isolated"
+    },
+    {
+      "name": "LFC-Thor-Master-Control-Panel",
+      "authority": "Owner-only server, application and database management control plane, Windows and Android clients",
+      "scope": "owner-control-plane"
     }
   ],
   "approval_required": [

@@ -21,6 +21,10 @@
     "LFC-Android": {
       "commit": "b7fb0cb145334ea4994acdd201297720e03e297b",
       "scope_sha256": "486a67ebaea6b350699803caeaa2ac6ae0359bd1048a1516c8dc3a6bfc5428d7"
+    },
+    "LFC-Thor-Master-Control-Panel": {
+      "commit": "ee4dc81bc7da296a91e324c977268e3377b663bf",
+      "scope_sha256": "aaf511e82185d7de45f9333a4736cc6e1cb80fbc808112e0a67458337147cc39"
     }
   }
 }
