@@ -1,5 +1,7 @@
 #include "update_cng.hpp"
 #include "update_winhttp.hpp"
+#include "update_win_store.hpp"
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -17,6 +19,14 @@ std::vector<unsigned char> read(const char* path,std::size_t max){
 }
 int main(int argc,char** argv){
     try{
+        if(argc==13&&std::string_view(argv[1])=="stage"){
+            auto port=std::stoul(argv[2]);if(port<1||port>65535)throw std::runtime_error("Invalid port");
+            WinHttpOfferSource source(static_cast<unsigned short>(port),argv[6]);auto point=read(argv[4],65);
+            auto store=native_test_stage_store(argv[5]);CngP256 crypto;
+            auto result=stage_p256_offer(source,*store,point,argv[12],argv[5],argv[6],argv[7],argv[8],argv[9],std::stoll(argv[10]),
+                []{return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();},crypto,crypto);
+            std::cout<<result.status<<" "<<result.name<<"\n";return 0;
+        }
         if(argc==13&&std::string_view(argv[1])=="https"){
             auto port=std::stoul(argv[2]);if(port<1||port>65535)throw std::runtime_error("Invalid port");
             WinHttpOfferSource source(static_cast<unsigned short>(port),argv[6]);auto point=read(argv[4],65);

@@ -7,6 +7,7 @@ class FixtureTests(unittest.TestCase):
     def test_no_default_channel(self):
         self.assertIn("return false",fixture.java_source(None,"lfc.android","attendee-staff-android"))
         self.assertIn("No approved test update channel",fixture.cpp_source(None,"staff-windows"))
+        self.assertIn("lfc_fixture_update_stage",fixture.cpp_source(None,"staff-windows"))
         with self.assertRaises(ValueError):fixture.java_source(None,"lfc.android","owner-android")
     def test_strict_public_fields_and_fixed_lane(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -19,7 +20,7 @@ class FixtureTests(unittest.TestCase):
             java=fixture.java_source(path,"lfc.owner.android","owner-android")
             native=fixture.cpp_source(path,"staff-windows")
             self.assertIn("owner-android",java);self.assertNotIn("attendee-staff-android",java)
-            self.assertIn("staff-windows",native);self.assertNotIn("owner-windows",native)
+            self.assertIn("stage_p256_offer",native);self.assertIn("staff-windows",native);self.assertNotIn("owner-windows",native)
             self.assertIn("Test fixture baseline",java);self.assertIn("Test fixture baseline",native)
             self.assertNotIn(str(cert),java+native)
             for change in ({"origin":"https://example.com"},{"channel":"production"},{"p256_public_point":"secret"},{"minimum_sequence":True},

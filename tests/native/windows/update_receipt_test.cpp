@@ -1,5 +1,7 @@
 #include "update_receipt.hpp"
 #include "update_curl.hpp"
+#include "update_stage.hpp"
+#include "test_stage_store.hpp"
 #include <openssl/evp.h>
 #include <openssl/x509.h>
 #include <openssl/ecdsa.h>
@@ -11,7 +13,7 @@
 #include <vector>
 using namespace lfc::update;
 namespace {
-class OpenSSLTest final:public Crypto,public P256Crypto {
+class OpenSSLTest final:public Crypto,public P256Crypto,public StageHasher {
 public:
     bool ed25519(std::span<const unsigned char> key,std::span<const unsigned char> message,std::span<const unsigned char> signature)const override{
         std::unique_ptr<EVP_PKEY,decltype(&EVP_PKEY_free)> p(EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519,nullptr,key.data(),key.size()),EVP_PKEY_free);
@@ -48,6 +50,14 @@ std::vector<unsigned char> read(const char* path){
 }
 int main(int argc,char** argv){
     try{
+        if(argc==14&&std::string_view(argv[1])=="stage"){
+            CurlOfferSource source(argv[2],argv[3],argv[6]);auto point=read(argv[4]);
+            test::Store store(argv[13]);OpenSSLTest crypto;
+            auto result=stage_p256_offer(source,store,point,argv[12],argv[5],argv[6],argv[7],argv[8],argv[9],std::stoll(argv[10]),
+                [&]{return std::stoll(argv[11]);},crypto,crypto);
+            std::cout<<result.status<<" "<<result.name<<" "<<result.version<<" "<<result.sequence<<"\n";return 0;
+        }
+        if(argc==3&&std::string_view(argv[1])=="pe"){return windows_x64_package(read(argv[2]))?0:2;}
         if(argc==13&&std::string_view(argv[1])=="https"){
             CurlOfferSource source(argv[2],argv[3],argv[6]);auto point=read(argv[4]);
             auto result=check_p256_metadata(source,point,argv[12],argv[5],argv[6],argv[7],argv[8],argv[9],std::stoll(argv[10]),std::stoll(argv[11]),OpenSSLTest{});

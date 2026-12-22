@@ -17,7 +17,7 @@ struct P256Crypto {
 };
 struct Verified {
     std::string status,version,sha256,name,release_id,manifest_sha256;
-    std::int64_t sequence,size;
+    std::int64_t sequence,size,expires_epoch;
     bool install_allowed() const noexcept{return false;}
 };
 Verified verify_receipt(std::string_view raw,std::span<const unsigned char> signature,std::span<const unsigned char> key,

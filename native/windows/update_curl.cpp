@@ -1,4 +1,5 @@
 #include "update_curl.hpp"
+#include "update_stage.hpp"
 #include <curl/curl.h>
 #include <memory>
 #include <regex>
@@ -22,9 +23,12 @@ CurlOfferSource::CurlOfferSource(std::string origin,std::string ca,std::string c
     if(!std::regex_match(origin_,match,grammar)||std::stoi(match[1])<1||std::stoi(match[1])>65535||ca_.empty()||
        (channel_!="development-test"&&channel_!="bench-fixture-test"))deny();
 }
-std::vector<unsigned char> CurlOfferSource::fetch(std::string_view name,std::size_t limit){
+std::vector<unsigned char> CurlOfferSource::fetch(std::string_view name,std::size_t limit){return get(name,limit,false);}
+std::vector<unsigned char> CurlOfferSource::fetch_artifact(std::string_view name,std::size_t limit){return get(name,limit,true);}
+std::vector<unsigned char> CurlOfferSource::get(std::string_view name,std::size_t limit,bool artifact){
     static const std::regex grammar(R"((staff-windows|attendee-staff-android|owner-windows|owner-android)\.offer\.(json|p256))");
-    if(!std::regex_match(name.begin(),name.end(),grammar)||limit<1||limit>4096)deny();
+    if(limit<1||(artifact?(!valid_windows_artifact_name(name)||limit>67108864):
+        (!std::regex_match(name.begin(),name.end(),grammar)||limit>4096)))deny();
     static Global global;
     std::unique_ptr<CURL,decltype(&curl_easy_cleanup)> handle(curl_easy_init(),curl_easy_cleanup);
     if(!handle)deny();
@@ -33,9 +37,9 @@ std::vector<unsigned char> CurlOfferSource::fetch(std::string_view name,std::siz
     set(CURLOPT_URL,url.c_str());set(CURLOPT_HTTPGET,1L);set(CURLOPT_WRITEFUNCTION,append);set(CURLOPT_WRITEDATA,&body);
     set(CURLOPT_CAINFO,ca_.c_str());set(CURLOPT_SSL_VERIFYPEER,1L);set(CURLOPT_SSL_VERIFYHOST,2L);
     set(CURLOPT_SSLVERSION,CURL_SSLVERSION_TLSv1_2);set(CURLOPT_FOLLOWLOCATION,0L);set(CURLOPT_PROTOCOLS_STR,"https");
-    set(CURLOPT_PROXY,"");set(CURLOPT_CONNECTTIMEOUT_MS,3000L);set(CURLOPT_TIMEOUT_MS,8000L);
+    set(CURLOPT_PROXY,"");set(CURLOPT_CONNECTTIMEOUT_MS,3000L);set(CURLOPT_TIMEOUT_MS,artifact?60000L:8000L);
     if(curl_easy_perform(handle.get())!=CURLE_OK)deny();
-    long status=0;if(curl_easy_getinfo(handle.get(),CURLINFO_RESPONSE_CODE,&status)!=CURLE_OK||status!=200||body.bytes.empty())deny();
+    long status=0;if(curl_easy_getinfo(handle.get(),CURLINFO_RESPONSE_CODE,&status)!=CURLE_OK||status!=200||body.bytes.empty()||(artifact&&body.bytes.size()!=limit))deny();
     return body.bytes;
 }
 }
