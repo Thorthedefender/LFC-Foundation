@@ -21,6 +21,9 @@ def main() -> int:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT / "src")
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if not which("openssl"):
+        print("OpenSSL required for ephemeral local TLS fixture.", file=sys.stderr)
+        return 1
     tests = run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=ROOT, env=env)
     print(tests.stdout + tests.stderr, end="")
     node = which("node")
@@ -89,7 +92,9 @@ def main() -> int:
             raise RuntimeError("Packaged framework reference failed.")
         comm=run([sys.executable,str(ROOT / "tests" / "packaged_communication_smoke.py"),str(left)],cwd=work,env=isolated)
         print(comm.stdout,end="")
-        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config/inventory acceptance and denial, shared values, contract validation/compatibility, reference lifecycle and communication.")
+        identity=run([sys.executable,str(ROOT / "tests" / "packaged_identity_smoke.py"),str(left)],cwd=work,env=isolated)
+        print(identity.stdout,end="")
+        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication and identity fixture.")
     return 0
 
 

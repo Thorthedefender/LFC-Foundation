@@ -47,10 +47,10 @@ def _selected_details(record: dict, issues: list[Issue], path: str) -> None:
         valid = (method == "sha256" and digest(origin["value"])) or (
             method == "lockfile" and text(origin["value"]) and not origin["value"].startswith("/")
             and ".." not in origin["value"].split("/") and "\\" not in origin["value"]) or (
-            method == "runtime-probe" and record["class"] == "essential-platform"
+            method == "runtime-probe" and record["class"] in ("essential-platform", "audited-security")
             and record["bundled"] is False and text(origin["value"]))
         if not valid:
-            issue(issues, path + ".origin", "ORIGIN_EVIDENCE", "Digest, safe lockfile or non-bundled platform runtime evidence required.")
+            issue(issues, path + ".origin", "ORIGIN_EVIDENCE", "Digest, safe lockfile or non-bundled platform/audited-tool evidence required.")
     lic = record["license"]
     if exact_fields(lic, LICENSE_FIELDS, issues, path + ".license"):
         if not text(lic["id"]) or not https_url(lic["evidence"]) or not text(lic["obligations"]):
