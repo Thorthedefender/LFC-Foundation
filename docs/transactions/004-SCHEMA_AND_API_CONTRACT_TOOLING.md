@@ -18,3 +18,6 @@ Local Linux x86_64 Python 3.12.16 and Node 24.24.0, exact 003 checkout. `python3
 ## Acceptance and next
 
 Local callable schema validator, contract checker and negotiation/breaking checks work against declared profile; actual provider operations/contracts and additional schema needs reviewed as scopes mature. Keep supported profile precise; expand deliberately with corresponding negative tests (full OpenAPI not claimed). Rollback reviewed revert with exact version pins, preserve owner review history. Next **005 — Core LFC framework abstractions and lifecycle**; build actual reference app and functional start/health/shutdown behavior, not a placeholder.
+
+
+**Owner review recorded:** Thor confirmed Transaction 004 green on 2026-12-22T07:02:10Z; recorded in 005 registry update. Final product acceptance remains separate.

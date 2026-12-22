@@ -13,6 +13,8 @@ from .version import VERSION
 from .governance import validate_inventory
 from .governance.io import RegistryInputError, read_registry
 from .contracts.cli import register as register_contracts, handle as handle_contract
+from .framework import FrameworkError
+from .framework.reference import run_reference
 
 
 def parser() -> argparse.ArgumentParser:
@@ -24,6 +26,9 @@ def parser() -> argparse.ArgumentParser:
     validator = commands.add_parser('validate-governance', help='Validate local governance and dependency records.')
     validator.add_argument('--governance', type=Path, required=True)
     validator.add_argument('--dependencies', type=Path, required=True)
+    demo=commands.add_parser('framework-demo', help='Run the local synthetic framework reference application.')
+    demo.add_argument('--config',type=Path)
+    demo.add_argument('--label',default='Synthetic fixture')
     register_contracts(commands)
     return root
 
@@ -33,6 +38,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "version":
         print(VERSION)
         return 0
+    if args.command == 'framework-demo':
+        try:
+            result=run_reference(load_config(args.config),args.label)
+        except ConfigError as exc:
+            print(json.dumps({'code':'CONFIG_INVALID','message':str(exc)},sort_keys=True),file=sys.stderr)
+            return 2
+        except FrameworkError as exc:
+            print(json.dumps(exc.as_dict(),sort_keys=True),file=sys.stderr)
+            return 3
+        print(json.dumps(result,sort_keys=True))
+        return 0 if result['startup']['ready'] and result['shutdown']['state']=='STOPPED' and not result['shutdown']['cleanup_deadline_exceeded'] else 3
     if args.command.startswith('contract-'):
         return handle_contract(args)
     if args.command == 'validate-governance':
