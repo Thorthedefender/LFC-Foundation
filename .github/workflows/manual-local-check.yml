@@ -1,0 +1,25 @@
+name: Foundation manual local-equivalent check
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact public Foundation source
+        shell: bash
+        run: |
+          set -eu
+          git init "$RUNNER_TEMP/lfc-foundation"
+          git -C "$RUNNER_TEMP/lfc-foundation" remote add origin https://github.com/Thorthedefender/LFC-Foundation.git
+          git -C "$RUNNER_TEMP/lfc-foundation" fetch --depth 1 origin "$GITHUB_SHA"
+          git -C "$RUNNER_TEMP/lfc-foundation" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/lfc-foundation" rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Run the same locally documented checks
+        shell: bash
+        working-directory: ${{ runner.temp }}/lfc-foundation
+        run: python3 scripts/check.py

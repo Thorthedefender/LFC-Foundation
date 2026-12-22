@@ -1,15 +1,46 @@
 # LFC-Foundation
 
-Upstream foundation for the Louisiana Furry Convention, LLC software ecosystem: governance, architecture, versioned shared contracts, LFC-owned framework components, build/test tooling and compatibility records. Foundation is not a mandatory live runtime, general database or payment ledger.
+Upstream foundation for Louisiana Furry Convention, LLC: governance, architecture, versioned contracts, LFC-owned framework components, build/test tooling and compatibility records. Foundation is an independently runnable library/tool artifact, not a required central service or domain database.
 
 ## Status
 
-**Baseline 0.0.0 | Transaction 000 complete — functional development next.** Transactions 000.01–000.20 document the working engineering decisions; review the transaction records for specifics. Functional development begins with Foundation 001; no product release or deployment is complete. No LFC runtime service or library release is available yet.
+**Development 0.1.0-dev.1 | Foundation 001 — runnable local scaffold.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The scaffold now provides a local diagnostic CLI, strict config validation, deterministic standard-library Python package build and tests. No production service, public release, domain application, live payments or native builds are complete.
 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
 - [Transaction decisions](docs/transactions/)
-- Next: 001 — Foundation repository scaffold and local build/test entry points.
+- [001 Scaffold evidence](docs/transactions/001-REPOSITORY_SCAFFOLD.md)
+- Next: 002 — Machine-readable governance and dependency inventory tooling.
+
+## Quick start
+
+Requirements: Git and Python 3.12+ (major 3); Python 3.12.16 locally verified. No third-party Python package or Docker required for this scaffold. From repository root on a Unix-like shell:
+
+```sh
+PYTHONPATH=src python3 -m lfc_foundation version
+PYTHONPATH=src python3 -m lfc_foundation doctor --config config/example.json
+python3 scripts/check.py
+python3 scripts/build.py
+python3 dist/lfc-foundation-0.1.0-dev.1.pyz doctor
+```
+
+PowerShell source invocation: set `$env:PYTHONPATH = "src"` then use `python -m lfc_foundation doctor --config config/example.json` with compatible Python installed. Windows execution has not yet been verified; the artifact is a Python zip application, **not** the LFC-Windows EXE.
+
+`doctor` returns validated local configuration/runtime JSON, never connects to a network or reads credentials. Default is local; optional JSON accepts exactly schema_version (1), profile (local/test), and log_level (DEBUG/INFO/WARN/ERROR). Invalid config or command exits nonzero with safe diagnostics. Production mode deliberately unsupported.
+
+Local check runs the mirrored unit/CLI tests and builds two byte-identical zip apps, verifies SHA-256, exercises the packaged CLI from outside checkout, tests valid configuration and invalid-production denial. `dist/` output is ignored; build command emits package and checksum sidecar. The GitHub workflow is manual dispatch only and has **not** been run; always ask Thor before Actions, use local checks. No package published.
+
+## Layout
+
+```text
+src/lfc_foundation/      # local package: config, version, diagnostics, CLI
+scripts/                 # deterministic build and local verification
+tests/                   # mirrored config and CLI tests
+config/example.json      # synthetic, local-only sample
+docs/                    # charter, roadmap, decision and transaction evidence
+.github/workflows/       # manual-only CI definition (unexecuted)
+README.md
+```
 
 ## Ecosystem
 
@@ -22,16 +53,6 @@ Upstream foundation for the Louisiana Furry Convention, LLC software ecosystem: 
 | [Windows](https://github.com/Thorthedefender/LFC-Windows) | Staff-only desktop application |
 | [Android](https://github.com/Thorthedefender/LFC-Android) | Native mobile application; role model deferred |
 
-## Development and validation
+## Development governance
 
-Current tracked source is documentation. Application build/test/run commands will be published when the independently runnable scaffold exists. Local Python, Node, C17 and C++20 tool checks passed during 000.04; not application tests. 000.07 also verified two SQLite local constraint/rollback/backup and separate-store probes; the production database engine remains undecided. Windows/Android native build and emulator/device evidence still required. Initial build tools and dependencies are recorded in [000.04](docs/transactions/000.04-LANGUAGES_TOOLCHAINS_AND_CODING_STANDARDS.md) and [000.06](docs/transactions/000.06-TRANSITIONAL_DEPENDENCY_MANAGEMENT.md). No GitHub Actions run without Thor's explicit advance approval. Use local validation.
-
-```text
-docs/
-  BUILD_SCOPE_PLAN.md
-  LFC_DOT_OPERATING_CHARTER.md
-  transactions/
-README.md
-```
-
-Use small, cohesive modules, clear interfaces and mirrored tests as functionality is added. Keep this README current with actual setup, build, test, run and status information. Never publish secrets, real attendee/staff data or payment details in this public repository. Rules 1 and 1.1 govern LFC ownership and transitional dependency replacement. Final product acceptance remains with Thor.
+Use small, cohesive modules, explicit boundaries and mirrored tests, no testing credentials or real personal/payment data in this public repository. Rules 1 and 1.1 govern LFC ownership and replacement of outside dependencies. Toolchain/ownership evidence: [000.04](docs/transactions/000.04-LANGUAGES_TOOLCHAINS_AND_CODING_STANDARDS.md), [000.06](docs/transactions/000.06-TRANSITIONAL_DEPENDENCY_MANAGEMENT.md), [001](docs/transactions/001-REPOSITORY_SCAFFOLD.md). The scaffold needs only Python's standard library; build and checkout tooling are runtime/platform tools, not external app frameworks. Actual provider APIs, security, native SDK/device tests, deployment and payments remain later gates. Final product acceptance remains with Thor.

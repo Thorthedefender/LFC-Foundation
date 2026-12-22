@@ -1,0 +1,35 @@
+"""Documented local entry point for the Foundation scaffold."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+from collections.abc import Sequence
+
+from .config import ConfigError, load_config
+from .diagnostics import report
+from .version import VERSION
+
+
+def parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(prog="lfc-foundation", description="LFC local engineering tools")
+    commands = root.add_subparsers(dest="command", required=True)
+    commands.add_parser("version", help="Print the development version.")
+    doctor = commands.add_parser("doctor", help="Validate local configuration and runtime readiness.")
+    doctor.add_argument("--config", type=Path, help="Path to a local-only JSON config.")
+    return root
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    if args.command == "version":
+        print(VERSION)
+        return 0
+    try:
+        result = report(load_config(args.config))
+    except ConfigError as exc:
+        print(json.dumps({"code": "CONFIG_INVALID", "message": str(exc)}, sort_keys=True), file=sys.stderr)
+        return 2
+    print(json.dumps(result, sort_keys=True))
+    return 0 if result["ready"] else 1
