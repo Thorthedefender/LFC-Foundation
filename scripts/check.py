@@ -43,6 +43,8 @@ def main() -> int:
     print(presentation.stdout + presentation.stderr, end="")
     receipts = run([sys.executable, str(ROOT / "scripts" / "check_native_receipts.py")], cwd=ROOT, env=env)
     print(receipts.stdout + receipts.stderr, end="")
+    windows_bench = run([sys.executable, str(ROOT / "scripts" / "check_windows_bench.py")], cwd=ROOT, env=env)
+    print(windows_bench.stdout + windows_bench.stderr, end="")
     with tempfile.TemporaryDirectory(prefix="lfc-check-") as temp:
         work = Path(temp)
         artifacts = []
