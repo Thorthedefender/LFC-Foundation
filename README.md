@@ -4,12 +4,12 @@ Upstream foundation for the Louisiana Furry Convention, LLC software ecosystem: 
 
 ## Status
 
-**Baseline 0.0.0 | Transaction 000 — design phase.** Transactions 000.01–000.06 document the working engineering decisions: governance, master architecture, repository boundaries, language and toolchains, custom framework design, and dependency management. Functional builds follow the Foundation roadmap. No LFC runtime service or library release is available yet.
+**Baseline 0.0.0 | Transaction 000 — design phase.** Transactions 000.01–000.07 document the working engineering decisions: governance, master architecture, repository boundaries, language and toolchains, custom framework design, dependency management, and database ownership. Functional builds follow the Foundation roadmap. No LFC runtime service or library release is available yet.
 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
 - [Transaction decisions](docs/transactions/)
-- Next: 000.07 — Database architecture and data ownership.
+- Next: 000.08 — Universal identifiers.
 
 ## Ecosystem
 
@@ -24,7 +24,7 @@ Upstream foundation for the Louisiana Furry Convention, LLC software ecosystem: 
 
 ## Development and validation
 
-Current tracked source is documentation. Application build/test/run commands will be published when the independently runnable scaffold exists. Local Python, Node, C17 and C++20 tool checks passed during 000.04; not application tests. Windows/Android native build and emulator/device evidence still required. Initial build tools and dependencies are recorded in [000.04](docs/transactions/000.04-LANGUAGES_TOOLCHAINS_AND_CODING_STANDARDS.md) and [000.06](docs/transactions/000.06-TRANSITIONAL_DEPENDENCY_MANAGEMENT.md). No GitHub Actions run without Thor's explicit advance approval. Use local validation.
+Current tracked source is documentation. Application build/test/run commands will be published when the independently runnable scaffold exists. Local Python, Node, C17 and C++20 tool checks passed during 000.04; not application tests. 000.07 also verified two SQLite local constraint/rollback/backup and separate-store probes; the production database engine remains undecided. Windows/Android native build and emulator/device evidence still required. Initial build tools and dependencies are recorded in [000.04](docs/transactions/000.04-LANGUAGES_TOOLCHAINS_AND_CODING_STANDARDS.md) and [000.06](docs/transactions/000.06-TRANSITIONAL_DEPENDENCY_MANAGEMENT.md). No GitHub Actions run without Thor's explicit advance approval. Use local validation.
 
 ```text
 docs/
