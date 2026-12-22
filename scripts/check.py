@@ -83,7 +83,11 @@ def main() -> int:
         compare = subprocess.run([sys.executable, str(left), "contract-compare", "--old", contract, "--new", str(contract_dir / "demo-v1-breaking.json")], cwd=work, env=isolated, capture_output=True, text=True)
         if compare.returncode != 3 or json.loads(compare.stdout)["compatible"]:
             raise RuntimeError("Packaged breaking-change check failed.")
-        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config/inventory acceptance and denial, shared values and contract validation/compatibility.")
+        reference = run([sys.executable, str(left), "framework-demo", "--label", "Synthetic packaged fixture"], cwd=work, env=isolated)
+        state = json.loads(reference.stdout)
+        if not state["startup"]["ready"] or state["result"]["label"] != "Synthetic packaged fixture" or state["shutdown"]["state"] != "STOPPED":
+            raise RuntimeError("Packaged framework reference failed.")
+        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config/inventory acceptance and denial, shared values, contract validation/compatibility and reference lifecycle.")
     return 0
 
 
