@@ -17,6 +17,7 @@ Programming languages shall include but not be limited to Java, HTML, Python, C,
 - LFC-Website: one website, two sides (attendee and staff).
 - LFC-Windows: staff-only native desktop application.
 - LFC-Android: native mobile application; both attendee and staff development modes approved by Thor on 2026-12-22; separate realms, client proofs and event-scoped permissions.
+- LFC-Thor-Master-Control-Panel: separate owner-only control plane for server, application and database administration; Windows EXE and dedicated Android app, no browser interface. Typed least-privilege owning-provider and infrastructure administration interfaces, preview, approval, idempotent execution and audit; no arbitrary SQL/shell or cross-domain database access.
 - Future: iOS/iPadOS, LFC OS/distro and other repositories TBD.
 No cross-service direct database access. Domain authorities enforce permissions. Foundation supplies contracts and reusable integrations, not domain ownership. Payment orchestration and ledger remain Registration responsibilities; Foundation defines shared interfaces and test tooling. Real payment settlement requires appropriate acquiring/network arrangements and compliance. No real card data in fixtures or repositories.
 
@@ -67,7 +68,7 @@ No cross-service direct database access. Domain authorities enforce permissions.
 | 018 | Versioned Foundation release, consumer integration and documentation; compatibility matrix and end-to-end acceptance. |
 
 ## Development sequence
-Foundation first, followed by Staff, Registration, Website, Windows and Android in dependency order. Do not require all Foundation functionality before consumer work: release minimum usable components incrementally. First ecosystem milestone: authorized administrator creates convention and opens registration, attendee registers via Website using free or simulated payment, staff verifies registration. Expand native clients after contracts stabilize.
+Foundation first, followed by Staff, Registration, Website, Windows and Android in dependency order. Do not require all Foundation functionality before consumer work: release minimum usable components incrementally. First ecosystem milestone: authorized administrator creates convention and opens registration, attendee registers via Website using free or simulated payment, staff verifies registration. Expand native clients after contracts stabilize. Add the owner-only Master Control Panel in dependency order with exact Foundation and owning-provider pins; isolated synthetic control workflows before any production privilege.
 
 ## Completion and release gates
 Every functional transaction delivers working code, tests, documentation and rollback notes; no placeholders count as completion. Independent semantic versions, pinned dependencies, synthetic fixtures, reviewed PRs, linked consumer changes, contract compatibility, accessibility, security and secret scans, reproducible builds, backup/restore and rollback verification. Public repository must contain no credentials or real attendee/staff/incident data. No production deployment without owner approval. Toolchain, package distribution, database engines, identity implementation and exact deployment topology remain proposed/TBD. This plan does not claim implementation or production readiness.
