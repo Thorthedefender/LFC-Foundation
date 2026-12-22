@@ -128,3 +128,5 @@ README.md
 ## Development governance
 
 Use small, cohesive modules, explicit boundaries and mirrored tests, no testing credentials or real personal/payment data in this public repository. Rules 1 and 1.1 govern LFC ownership and replacement of outside dependencies. Toolchain/ownership evidence: [000.04](docs/transactions/000.04-LANGUAGES_TOOLCHAINS_AND_CODING_STANDARDS.md), [000.06](docs/transactions/000.06-TRANSITIONAL_DEPENDENCY_MANAGEMENT.md), [001](docs/transactions/001-REPOSITORY_SCAFFOLD.md). The scaffold needs only Python's standard library; build and checkout tooling are runtime/platform tools, not external app frameworks. Actual provider APIs, security, native SDK/device tests, deployment and payments remain later gates. Final product acceptance remains with Thor.
+
+**Owner scope amendment (2026-12-22):** Android development now covers both attendee and staff. The dev.18 signed Foundation and dev.7 public-only Android artifact are unchanged; [ecosystem handoff](docs/ECOSYSTEM_HANDOFF.md) preserves the prior evidence and remaining gates.
