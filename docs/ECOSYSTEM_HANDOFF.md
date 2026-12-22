@@ -1,5 +1,5 @@
 # LFC ecosystem — coordinated development handoff
-**Current checkpoint:** [R3 all-four-native development test cohort](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-22-R3.md) contains the exact seven-repository artifact pins, current connected native test paths, signed ARM313 candidate and physical acceptance limits. The earlier R2 and original six-repository sections below are historical evidence, not current client/service status.
+**Current checkpoint:** [R4 expanded native and Pi updater development test cohort](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-22-R4.md) contains the exact seven-repository artifact pins, current connected native test paths, signed ARM313 candidate and physical acceptance limits. The earlier R3/R2 and original six-repository sections below are historical evidence, not current client/service status.
 
 **Development review, not official release.** Thor approved Foundation Transactions 000 through 004. All later transactions described here are development-validated, not final owner/product acceptance. The operating charter remains amended by Thor: routine scoped engineering, local validation and reviewed merges proceed without individual transaction sign-off; Thor retains scope/design changes and final acceptance. No GitHub Actions without his explicit prior approval.
 

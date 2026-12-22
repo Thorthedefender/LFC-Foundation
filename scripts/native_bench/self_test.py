@@ -3,17 +3,18 @@ from hashlib import sha256
 from pathlib import Path
 from http.client import HTTPSConnection
 import json,subprocess,tempfile,os
+from base64 import b64encode
 from time import monotonic,sleep
 from lfc_foundation.security import TlsClientPolicy
 from lfc_foundation.values import encode_canonical
 
-ANDROID15_JAR="1218a9be96e7c4f8b9ffe666591bafbaa37117db5bd98ec6b8051bf54e3963b1"
-OWNER7_JAR="a9ae7cdc2eba2fd544ecee4f16728eb1250ff5db3a948920f2e3d846b8f25d52"
+ANDROID16_JAR="c2fc14fcbda219ef1df521d73018c19f1be21c01cbf540129781503f294d6b2e"
+OWNER8_JAR="cce31d895e39a17665c35afe0c93e4ca6501f39fa60361b2123b1bfa143f7811"
 
 def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
-    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID15_JAR:raise ValueError("Exact Android15 portable test candidate required.")
+    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID16_JAR:raise ValueError("Exact Android16 portable test candidate required.")
     jar=jar.absolute()
-    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER7_JAR:raise ValueError("Exact owner Android7 portable test candidate required.")
+    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER8_JAR:raise ValueError("Exact owner Android8 portable test candidate required.")
     owner_jar=owner_jar.absolute()
     with tempfile.TemporaryDirectory(prefix="lfc-unified-client-") as temp:
         classes=Path(temp)
@@ -21,7 +22,7 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         origin=lambda lane:f"https://127.0.0.1:{ports[lane]}"
         proofs=root/"proofs"
         subprocess.run(["java","-cp",str(jar)+os.pathsep+str(classes),"lfc.bench.UnifiedBenchTest",*[origin(lane) for lane in ("android-attendee","android-staff","android-offline","staff-public","website-public")],
-                        state["org"],state["event"],str(ca),*[str(proofs/(name+".txt")) for name in ("android-attendee","android-staff","android-reg-staff","windows-staff")],state["android_device"]],check=True,timeout=50)
+                        state["org"],state["event"],str(ca),*[str(proofs/(name+".txt")) for name in ("android-attendee","android-staff","android-reg-staff","windows-staff")],state["android_device"],b64encode(bytes.fromhex(state["badge_public_key"])).decode(),str(state["fixture_epoch_base"]),str(state["wall_epoch_base"])],check=True,timeout=70)
         context=TlsClientPolicy(ca_file=ca).context()
         scope=f"/staff/v1/orgs/{state['org']}/events/{state['event']}"
         def request(lane,path,method,proof,reg=None,body=None):
@@ -57,6 +58,12 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         staff=report["providers"]["LFC-Staff-System"]["data"];reg=report["providers"]["LFC-Reg-System"]["data"]
         assert staff["program_published"]==1 and reg["confirmed_orders"]==1 and reg["checked_in"]==1
         assert reg["finance"]["captured_minor"]==1000 and reg["finance"]["reconciled"] is True
+        code,status=owner("windows","update-status",windows_owner,{"session":ws})
+        assert code==200 and status["update"]["host_platform"]=="linux-armv7-cpython313"
+        journal=status["update"]
+        assert journal["status"]=="available" and journal["journal_result"]=="activated" and journal["current"]["release_id"]==release_id and journal["live_health_verified"] is False
+        assert journal["current"]["components"]["owner-service"]=="0.1.0-dev.12"
+        assert owner("android","update-status",android_owner,{"session":ws})[0]==403
         assert owner("windows","session-close",windows_owner,{"session":ws})[0]==200
         # Fresh proof is issued by the protected physical-local marker, never via API.
         marker=owner_proofs/"refresh-android";marker.touch(mode=0o600)
@@ -66,5 +73,5 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         assert path.read_text()!=android_owner and not marker.exists()
         assert owner("android","enroll",android_owner)[0]==403
         subprocess.run(["java","-cp",str(owner_jar),"lfc.owner.android.PortableMain",origin("android-owner"),str(ca),state["org"],state["event"],state["android_owner_device"],str(path),"workflow"],check=True,timeout=50)
-        print("Owner shared Staff/Reg summary reflects actual paid synthetic order and check-in; exact native owner server/app/database operation workflow and local proof renewal passed.")
-    print(json.dumps({"status":"shared-native-fixture-loopback-passed","release_id":release_id,"lanes":sorted(ports),"actual_lan":False,"owner_control":True},indent=2))
+        print("Owner shared Staff/Reg summary reflects actual paid synthetic order and check-in; actual signed diagnostic ARM313 journal exposed by scoped owner route, not live health; native owner workflow and local proof renewal passed.")
+    print(json.dumps({"status":"shared-native-fixture-loopback-passed","release_id":release_id,"lanes":sorted(ports),"actual_lan":False,"owner_control":True,"updater_status":True},indent=2))

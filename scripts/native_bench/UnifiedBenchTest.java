@@ -10,6 +10,11 @@ import java.nio.charset.StandardCharsets;
 import lfc.android.api.AttendeeClient;
 import lfc.android.api.AttendeeFlow;
 import lfc.android.api.StaffClient;
+import lfc.android.api.StaffDesk;
+import lfc.android.api.StaffDeskStore;
+import lfc.android.api.BadgeDisplay;
+import java.nio.file.Path;
+import javax.crypto.KeyGenerator;
 import lfc.android.PublicFeed;
 
 /** Real native portable client flows over fixed TLS loopback bridge to shared providers. */
@@ -28,7 +33,7 @@ public final class UnifiedBenchTest {
             try{sc.connect(legacy,reg);throw new IllegalStateException("Legacy accepted as Android staff");}catch(java.io.IOException good){}
             AttendeeFlow flow=new AttendeeFlow(ac,()->true);
             require(!flow.connect(attendee).registered);
-            require(flow.register("Synthetic unified attendee").registered);
+            AttendeeFlow.Account profile=flow.register("Synthetic unified attendee");require(profile.registered);
             List<AttendeeFlow.Tier> tiers=flow.catalog();require(tiers.size()==1);
             AttendeeFlow.Review review=flow.prepare(tiers.get(0).id,1,null);
             require("captured".equals(flow.confirmPayment(review.order,true)));
@@ -40,10 +45,29 @@ public final class UnifiedBenchTest {
             require("confirmed".equals(((Map<?,?>)result.get("result")).get("status")));
             result=sc.checkIn(id(),id(),credential);
             require("already-confirmed".equals(((Map<?,?>)result.get("result")).get("status")));
+            // Actual integrated registration-desk feature against the same event,
+            // using a disposable encrypted Java journal just for local validation.
+            final long base=Long.parseLong(a[14]),wall=Long.parseLong(a[15]);
+            java.util.function.LongSupplier clock=()->base+System.currentTimeMillis()/1000L-wall;
+            BadgeDisplay verifier=new BadgeDisplay(org,event,Base64.getDecoder().decode(a[13]),clock);
+            BadgeDisplay.Verified original=verifier.verify(credential);
+            Path folder=Files.createTempDirectory("lfc-unified-desk-");
+            try{
+                KeyGenerator generator=KeyGenerator.getInstance("AES");generator.init(256);
+                StaffDeskStore journal=new StaffDeskStore(folder.resolve("replacement.lfc"),generator.generateKey(),sc.actor(),org,event,a[12]);
+                try(StaffDesk desk=new StaffDesk(sc,sc.session(),verifier,()->true,clock,journal)){
+                    StaffDesk.Lookup lookup=desk.lookup(profile.attendeeId);require(lookup.attendee.equals(profile.attendeeId)&&lookup.badges.size()==1);
+                    StaffDesk.Badge selected=lookup.badges.get(0);require(selected.id.equals(original.badgeId)&&selected.checkedIn);
+                    desk.prepare(selected);BadgeDisplay.Verified replacement=desk.submit();
+                    require(replacement.badgeId.equals(original.badgeId)&&replacement.revision==original.revision+1);
+                    Map<String,Object> old=sc.checkIn(id(),id(),credential);require("revoked-or-unknown".equals(((Map<?,?>)old.get("result")).get("status")));
+                    require(!Files.exists(folder.resolve("replacement.lfc")));
+                }
+            }finally{Files.deleteIfExists(folder.resolve("replacement.lfc"));Files.deleteIfExists(folder);}
             require("enrolled".equals(sc.enroll(a[12]).get("state")));
             require(sc.lease(a[12],300).containsKey("lease"));
             flow.close();
         }
-        System.out.println("Shared provider actual native Android account, checkout, badge, staff admission/duplicate, device lease and public vendor/Website workflows passed.");
+        System.out.println("Shared provider actual native Android account, checkout, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease and public vendor/Website workflows passed.");
     }
 }

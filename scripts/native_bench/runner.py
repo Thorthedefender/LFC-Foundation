@@ -53,9 +53,9 @@ def stage_cohort(cohort,trust_files,work,expected_manifest,expected_key):
     paths=[]
     for lane in ("staff-service","registration-service","website-service","owner-service"):
         row=by[lane]
-        if lane=="owner-service" and row["version"]!="0.1.0-dev.11":raise ValueError("Local owner proof renewal service dev11 required.")
+        if lane=="owner-service" and row["version"]!="0.1.0-dev.12":raise ValueError("Local owner proof renewal and ARM313 owner status service dev12 required.")
         copy_verified(cohort,row["name"],providers,row["sha256"]);paths.append(providers/row["name"])
-    return foundation,foundation21,paths,release["release_id"]
+    return foundation,foundation21,paths,release
 
 def make_cert(root,host):
     now=datetime.now(timezone.utc)
@@ -120,7 +120,7 @@ def start_summary(cleanup,work,provider_root,foundation21,packages,lifetime):
         sleep(.1)
     raise RuntimeError("Owning summary provider startup deadline.")
 
-def start_owner(cleanup,work,provider_root,foundation21,owner_package,summary,proof_directory,state):
+def start_owner(cleanup,work,provider_root,foundation21,owner_package,summary,proof_directory,state,update_status):
     root=work/"owner";root.mkdir(mode=0o700)
     config=root/"config.json";config.write_text('{"schema_version":1,"profile":"test","log_level":"INFO"}')
     log=cleanup.enter_context((root/"child-log.txt").open("w"))
@@ -128,7 +128,7 @@ def start_owner(cleanup,work,provider_root,foundation21,owner_package,summary,pr
     env.pop("PYTHONPATH",None)
     args=[sys.executable,str(owner_package),"--foundation-candidate",str(foundation21),"--config",str(config),
           "--test-tls-cert",str(provider_root/"provider-ca.pem"),"--test-tls-key",str(provider_root/"provider-key.pem"),
-          "--test-summary-config",str(summary),"--test-proof-directory",str(proof_directory),"owner-fixture"]
+          "--test-summary-config",str(summary),"--test-update-status-config",str(update_status),"--test-proof-directory",str(proof_directory),"owner-fixture"]
     process=Popen(args,env=env,stdout=-1,stderr=log,text=True,cwd=root)
     cleanup.callback(stop_process,process)
     if not select.select([process.stdout],[],[],90)[0]:raise RuntimeError("Owner provider startup deadline")
@@ -185,6 +185,7 @@ def export_profiles(output,state,ports,key,der,ca,provider_root,lifetime,*,annou
         print("Independently compare this public CA SHA-256 in the apps:",fingerprint,flush=True)
         print("Public profile files and separate short-lived synthetic proof files:",output,flush=True)
         print("Owner synthetic proofs are in OWNER-SYNTHETIC-PROOFS. Before owner enrollment or fresh operation approval, explicitly create a private empty refresh-android or refresh-windows file in that directory, then reconnect with the new proof.",flush=True)
+        print("Owner host updater status is the verified disposable diagnostic journal; not connected service live health.",flush=True)
         print("Only explicitly allowlisted LAN client IPs can connect. Stop with Ctrl+C. This fixture expires automatically.",flush=True)
     return fingerprint
 
@@ -200,18 +201,23 @@ def run_bench(args):
     if os.geteuid()==0:raise ValueError("Run as ordinary user, never sudo.")
     with TemporaryDirectory(prefix="lfc-native-bench-") as temp,ExitStack() as cleanup:
         work=Path(temp)
-        foundation,foundation21,packages,release_id=stage_cohort(args.cohort.absolute(),args.runtime_trust.absolute(),work,args.manifest_sha256,args.trust_sha256)
+        foundation,foundation21,packages,release=stage_cohort(args.cohort.absolute(),args.runtime_trust.absolute(),work,args.manifest_sha256,args.trust_sha256)
+        from native_bench.update_status import activate_diagnostic,serve_status
+        if not args.self_test:print("First: isolated signed diagnostic activation; no production or installed services.",flush=True)
+        prepared=activate_diagnostic(work,args.cohort.absolute(),release,make_cert)
+        if not args.self_test:print("Diagnostic services stopped; read-only committed test journal retained for the owner workspace.",flush=True)
         provider_root,process,state=start_child(cleanup,work,foundation,packages[:3],args.lifetime,Path(__file__).resolve().parents[1]/"native_bench_provider.py")
         summary,summary_process=start_summary(cleanup,work,provider_root,foundation21,packages,args.lifetime)
         output=work/"profile-output" if args.self_test else args.output.absolute()
         if output.exists() or output.is_symlink():raise ValueError("Use a fresh local test output directory.")
         output.mkdir(mode=0o700);proof_directory=output/"OWNER-SYNTHETIC-PROOFS";proof_directory.mkdir(mode=0o700)
-        owner_process=start_owner(cleanup,work,provider_root,foundation21,packages[3],summary,proof_directory,state)
+        update_status=serve_status(cleanup,prepared,state["org"],state["event"])
+        owner_process=start_owner(cleanup,work,provider_root,foundation21,packages[3],summary,proof_directory,state,update_status)
         key,der,ca,private=make_cert(work,binding.bind)
         bridge_start=monotonic()
         ports=bridges(cleanup,binding,state,provider_root,ca,private)
         if args.self_test:
-            self_test(state,provider_root,ca,ports,args.android_jar,args.owner_jar,proof_directory,release_id)
+            self_test(state,provider_root,ca,ports,args.android_jar,args.owner_jar,proof_directory,release["release_id"])
             # Offline signed profile export for the same fixture metadata, no actual private listener.
             probe=work/"profile-probe";probe.mkdir(mode=0o700)
             probe_key,probe_der,probe_ca,_=make_cert(probe,"192.168.1.25")
