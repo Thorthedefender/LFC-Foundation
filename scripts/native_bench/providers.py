@@ -1,0 +1,171 @@
+"""Synthetic shared Staff/Reg/Website test providers. Import only verified historical Foundation."""
+from contextlib import ExitStack,contextmanager
+from pathlib import Path
+from threading import Thread
+from time import monotonic,time
+from subprocess import run
+import os,json
+
+@contextmanager
+def build_providers(root:Path, candidate:Path, lifetime:int):
+    """Same event and owning stores; all provider listeners remain literal loopback."""
+    from website.bootstrap import verified_foundation
+    with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
+        from lfc_foundation.config import Config
+        from lfc_foundation.data import LocalStore,StoreConfig
+        from lfc_foundation.identity import SyntheticAuthority,TrustPolicy,SubjectBinding
+        from lfc_foundation.permissions import Grant
+        from lfc_foundation.security import TlsClientPolicy,TlsServerPolicy,SecretValue
+        from lfc_foundation.values import new_id
+        from staff_system.domain import EventScope as StaffScope,StaffRepository,migrate as staff_migrate
+        from staff_system.identity import StaffAuthority,Invitations,seed_test_operator
+        from staff_system.identity.directory import ADMIN_ACTIONS
+        from staff_system.operations.shifts import Shifts
+        from staff_system.program import Programs,PublicProgramProvider,PublicProgramServer
+        from staff_system.vendors import Vendors
+        from staff_system.integration import EventReferenceProvider,ServiceDirectory,ReferenceServer
+        from staff_system.integration.website_grants import WebsiteGrantProvider
+        from staff_system.integration.website_grants_server import WebsiteGrantServer
+        from staff_system.integration.desk_client import RegDeskClient
+        from staff_system.console import ConsoleProvider,ConsoleServer
+        from staff_system.logistics.provider import LogisticsProvider
+        from staff_system.logistics.server import LogisticsServer
+        from staff_system.offline import RegOfflineClient
+        from staff_system.offline.gateway import OfflineGateway
+        from staff_system.offline.gateway_server import OfflineGatewayServer
+        from reg_system.domain import EventScope,RegRepository,migrate
+        from reg_system.catalog import CatalogAdmin,CatalogStaffDirectory
+        from reg_system.integration import StaffEventClient
+        from reg_system.webapi import RegistrationProvider,RegistrationServer
+        from reg_system.identity.session import ANDROID_CLIENT,ANDROID_AUDIENCE
+        from reg_system.desk import DeskProvider,DeskServer
+        from reg_system.offline.transport import OfflineProvider,OfflineServer
+        from reg_system.payments import SyntheticRail
+        from reg_system.badges.credential import BadgeCredential
+        from website.editorial import migrate as web_migrate
+        from website.editorial.authority import EditorialAuthority,StaffGrantClient,Scope
+        from website.editorial.service import Editorial
+        from website.integration.staff import PublicStaffClient
+        from website.runtime import WebsiteRuntime
+        from website.http_server import LocalServer
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        if not 60<=lifetime<=1200:raise ValueError("Bounded test fixture lifetime required.")
+        wall=time();wall_base=int(wall);started=monotonic()-(wall-wall_base)
+        epoch=1800000000;clock=lambda:epoch+int(monotonic()-started)
+        org,con,venue,event,service_subject,service_actor,staff_subject,staff_actor,admin2_subject,admin2_actor=[new_id() for _ in range(10)]
+        scope=EventScope(org,event);staff_scope=StaffScope(org,event)
+        staffroot,regroot,webroot=(root/x for x in ("staff","reg","web"))
+        issuer="https://staff.synthetic.invalid"
+        staff_trust=TrustPolicy(issuer,"lfc-staff-android-api","staff",staff_acr="urn:lfc:test:mfa",max_access_seconds=1800)
+        reg_trust=TrustPolicy(issuer,"lfc-reg-android-staff-api","staff",staff_acr=staff_trust.staff_acr,max_access_seconds=1800)
+        legacy_trust=TrustPolicy(issuer,"lfc-staff-api","staff",staff_acr=staff_trust.staff_acr,max_access_seconds=1800)
+        legacy_reg=TrustPolicy(issuer,"lfc-reg-api","staff",staff_acr=staff_trust.staff_acr,max_access_seconds=1800)
+        website_trust=TrustPolicy(issuer,"lfc-website-api","staff",staff_acr=staff_trust.staff_acr,max_access_seconds=1800)
+        authorities=[SyntheticAuthority(Config(profile="test"),t,clock=clock) for t in (staff_trust,reg_trust,legacy_trust,legacy_reg,website_trust)]
+        si,ri,li,lri,wi=authorities
+        actions=tuple(dict.fromkeys((*ADMIN_ACTIONS,"reg.catalog.manage")))
+        explicit=" ".join(actions)
+        st=si.issue(staff_subject,explicit).access;rt=ri.issue(staff_subject,explicit).access
+        wt=li.issue(staff_subject,explicit).access;wrt=lri.issue(staff_subject,explicit).access
+        admin2=li.issue(admin2_subject,explicit).access
+
+        with LocalStore(StoreConfig(staffroot,"LFC-Staff-System","test")) as store:
+            staff_migrate(store);r=StaffRepository(store)
+            r.create_organization(org,"LFC Synthetic Organization");r.create_convention(org,con,"LFC Synthetic Test Convention")
+            r.create_venue(org,venue,"Synthetic Test Venue")
+            r.create_edition(staff_scope,con,venue,"LFC Test Event — no real registration","2027-01-01T00:00:00.000Z","2027-12-01T00:00:00.000Z")
+            r.transition(staff_scope,0,"published")
+            seed_test_operator(store,staff_trust,staff_scope,staff_subject,staff_actor,epoch+1800)
+            seed_test_operator(store,staff_trust,staff_scope,admin2_subject,admin2_actor,epoch+1800)
+            department=new_id();r.create_department(staff_scope,department,"Test Operations")
+            assert Shifts(StaffAuthority(store,staff_trust,si,clock=clock)).create(st,staff_scope,new_id(),department,"Test registration desk","2027-01-01T09:00:00.000Z","2027-01-01T11:00:00.000Z",4)=="created"
+            auth=StaffAuthority(store,legacy_trust,li,clock=clock)
+            program=Programs(auth);room,app,item=new_id(),new_id(),new_id()
+            assert program.room(wt,staff_scope,room,"Test Main Hall",40)=="created"
+            assert program.apply(admin2,staff_scope,app,"Welcome panel","Synthetic opening session",60)=="pending"
+            assert program.review(wt,staff_scope,app,True)=="approved"
+            assert program.schedule(wt,staff_scope,item,app,room,"2027-01-01T09:00:00.000Z","2027-01-01T10:00:00.000Z")=="scheduled"
+            assert program.publish(wt,staff_scope,item,0)=="published"
+            vendors=Vendors(auth);pool,application=new_id(),new_id()
+            assert vendors.pool(wt,staff_scope,pool,"Test vendor booths",2,0)=="created"
+            assert vendors.apply(admin2,staff_scope,application,pool,"Synthetic artist","artist",1)=="pending"
+            assert vendors.review(wt,staff_scope,application,True)=="approved"
+            assert vendors.publish(wt,staff_scope,application)=="published"
+            invitations=Invitations(auth)
+            def invite(role):
+                subject=new_id();request=invitations.request(wt,staff_scope,subject,role,epoch+1500)
+                assert invitations.approve(admin2,staff_scope,request)=="approved"
+                gift=invitations.issue(wt,staff_scope,request)
+                permits="website.content.edit website.content.publish"
+                staffproof=li.issue(subject,permits).access;webproof=wi.issue(subject,permits).access
+                assert invitations.accept(gift.secret,staffproof)=="accepted"
+                return SecretValue(staffproof.encode()),SecretValue(webproof.encode())
+            editor,publisher=invite("editor"),invite("publisher")
+
+        class Directory:
+            def resolve(self,seen_issuer,subject):
+                people={staff_subject:staff_actor,admin2_subject:admin2_actor}
+                return SubjectBinding(people[subject],"staff",True) if seen_issuer==issuer and subject in people else None
+        grants=tuple(Grant(a,"staff",org,event,x,"allow",epoch+1800) for a in (staff_actor,admin2_actor) for x in actions)
+
+        cert,key=root/"provider-ca.pem",root/"provider-key.pem"
+        run(["openssl","req","-x509","-newkey","rsa:2048","-sha256","-nodes","-keyout",str(key),"-out",str(cert),"-days","1","-subj","/CN=LFC synthetic loopback","-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],check=True,capture_output=True,timeout=90)
+        key.chmod(0o600);tls=TlsServerPolicy(cert,key);client_tls=TlsClientPolicy(ca_file=cert)
+        def serve(server):
+            cleanup.enter_context(server);thread=Thread(target=server.serve_forever,daemon=True);thread.start()
+            def stop():server.shutdown();thread.join(3)
+            cleanup.callback(stop)
+            return f"https://127.0.0.1:{server.server_port}"
+        service_trust=TrustPolicy("https://service.synthetic.invalid","lfc-staff-api","service",max_access_seconds=1800)
+        service_issuer=SyntheticAuthority(Config(profile="test"),service_trust,clock=clock)
+        service_proof=service_issuer.issue(service_subject,"staff.event.reference").access
+        reference=serve(ReferenceServer(EventReferenceProvider(staffroot,service_trust,service_issuer,ServiceDirectory(service_trust.issuer,service_subject,service_actor),(Grant(service_actor,"service",org,event,"staff.event.reference","allow",epoch+1800),),profile="test",clock=clock),tls,profile="test"))
+        staff_client=StaffEventClient(reference,lambda:SecretValue(service_proof.encode()),client_tls,profile="test")
+        signing=Ed25519PrivateKey.generate();rail=SyntheticRail(root/"rail",SecretValue(signing.private_bytes_raw()),profile="test")
+        badge_key=Ed25519PrivateKey.generate();credential=BadgeCredential(SecretValue(badge_key.private_bytes_raw()),badge_key.public_key().public_bytes_raw(),profile="test")
+        with LocalStore(StoreConfig(regroot,"LFC-Reg-System","test")) as store:
+            migrate(store);RegRepository(store).refresh_event(scope,staff_client,"2027-01-01T00:00:00.000Z")
+            admin=CatalogAdmin(store,reg_trust,ri,CatalogStaffDirectory(issuer,staff_subject,staff_actor),(Grant(staff_actor,"staff",org,event,"reg.catalog.manage","allow",epoch+1800),),clock=clock)
+            pool,tier=new_id(),new_id()
+            assert admin.pool(rt,scope,pool,"Test registration capacity",30)=="created"
+            assert admin.tier(rt,scope,tier,pool,"Synthetic weekend pass",1000,"2027-01-01T00:00:00.000Z","2027-12-01T00:00:00.000Z","verified-attendee")=="created"
+            admin.fee_policy(rt,scope,1,0,0)
+        attendee_trust=TrustPolicy("https://attendee.synthetic.invalid",ANDROID_AUDIENCE,"attendee",max_access_seconds=1800)
+        ai=SyntheticAuthority(Config(profile="test"),attendee_trust,clock=clock)
+        ap=ai.issue(new_id(),"reg.attendee.read-self reg.order.read-self").access
+        class AttendeeProof:
+            def inspect(self,token):
+                claims=ai.inspect(token);claims["lfc_account_verified"]=claims.get("active") is True;return claims
+        android_reg=serve(RegistrationServer(RegistrationProvider(regroot,attendee_trust,AttendeeProof(),staff_client,profile="test",clock=clock,rail=rail,settlement_key=signing.public_key().public_bytes_raw(),badge_credential=credential,client=ANDROID_CLIENT),tls,profile="test"))
+        endpoints={"android-attendee":android_reg}
+        for native,s_trust,r_trust,s_issuer,r_issuer,tag in ((True,staff_trust,reg_trust,si,ri,"android"),(False,legacy_trust,legacy_reg,li,lri,"windows")):
+            desk=serve(DeskServer(DeskProvider(regroot,r_trust,r_issuer,Directory(),grants,staff_client,credential,rail,signing.public_key().public_bytes_raw(),profile="test",clock=clock),tls,profile="test"))
+            offline_key=Ed25519PrivateKey.generate()
+            regoffline=serve(OfflineServer(OfflineProvider(regroot,r_trust,r_issuer,Directory(),grants,staff_client,credential,SecretValue(offline_key.private_bytes_raw()),profile="test",clock=clock),tls,profile="test"))
+            console=ConsoleProvider(staffroot,s_trust,s_issuer,profile="test",clock=clock,reg_trust=r_trust,reg_introspector=r_issuer,reg_client=RegDeskClient(desk,client_tls,profile="test",api_version="1.2.0",native=native))
+            endpoints[tag+"-staff"]=serve(ConsoleServer(console,tls,profile="test"))
+            gateway=OfflineGateway(staffroot,s_trust,s_issuer,r_trust,r_issuer,RegOfflineClient(regoffline,client_tls,profile="test",native=native),offline_key.public_key().public_bytes_raw(),profile="test",clock=clock)
+            endpoints[tag+"-offline"]=serve(OfflineGatewayServer(gateway,tls,profile="test"))
+        endpoints["windows-logistics"]=serve(LogisticsServer(LogisticsProvider(staffroot,legacy_trust,li,profile="test",clock=clock),tls,profile="test"))
+        public=serve(PublicProgramServer(PublicProgramProvider(staffroot,profile="test"),tls,profile="test"))
+        endpoints["staff-public"]=public
+        grants_url=serve(WebsiteGrantServer(WebsiteGrantProvider(staffroot,legacy_trust,li,profile="test",clock=clock),tls,profile="test"))
+        with LocalStore(StoreConfig(webroot,"LFC-Website","test")) as store:
+            web_migrate(store);ws=Scope(org,event)
+            editorial=Editorial(store,EditorialAuthority(website_trust,wi,StaffGrantClient(grants_url,client_tls,profile="test"),clock=clock))
+            for slug,title,body in (("venue-travel","Test venue information","This is synthetic test information."),("news-test","Welcome to the LFC test convention","No real convention data.")):
+                page=new_id();assert editorial.draft(*editor,ws,page,slug,0,title,body)=="drafted"
+                assert editorial.publish(*publisher,ws,page,1,published=True)=="published"
+        runtime=WebsiteRuntime(Config(profile="test"));runtime.start();cleanup.callback(runtime.stop)
+        public_client=PublicStaffClient(public,client_tls,profile="test",scopes=(Scope(org,event),))
+        endpoints["website-public"]=serve(LocalServer(0,runtime,tls,assets,webroot,staff_public=public_client))
+
+        proof_dir=root/"proofs";proof_dir.mkdir(mode=0o700)
+        proofs={"android-attendee":ap,"android-staff":st,"android-reg-staff":rt,"windows-staff":wt,"windows-reg-staff":wrt}
+        for name,token in proofs.items():
+            fd=os.open(proof_dir/(name+".txt"),os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+            with os.fdopen(fd,"w") as f:f.write(token+"\n")
+        state={"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
+               "badge_public_key":badge_key.public_key().public_bytes_raw().hex(),"ports":{k:int(v.rsplit(":",1)[1]) for k,v in endpoints.items()}}
+        yield state
