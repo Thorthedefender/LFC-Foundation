@@ -1,0 +1,26 @@
+# R7 — scoped Android program/vendor operations and private native test cohort
+
+Development-only synthetic checkpoint, not physical or product acceptance. Source cohort `a2af9346-88f7-46a9-9a6b-912836e1f05a`, manifest SHA-256 `6dd64ca765f69adc8ac18839bf88f5a02a5c838f221a20a5f855fae4e9c3a56f`, Ed25519 test public key SHA `6ab51d020cb6fc07b9e53f6b58ea32d1ef4181693492204a2a5545e3a8bbca2e`, P256 point SHA `0bbf1b9d11ddc85d982d63fb8fe23ca4f66b6c979d54ed722b5490a70dec30c0`. Expires `2026-12-23T23:34:04.000Z`. No private test signer retained; no official signing. Earlier [R6](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-22-R6.md) remains immutable.
+
+| Lane | Version | Exact source | SHA-256 artifact |
+|---|---|---|---|
+| foundation-core | 0.1.0-dev.21 | `4e51f7d9b8879f00fb26ca36579f277453e1b7e2` | `82cb4dbd02bad5912f2784e9e9e3344da4f83ce6cb698485f5ca2099f22dfd9b` |
+| foundation-shared | 0.1.0-dev.21 | `4e51f7d9b8879f00fb26ca36579f277453e1b7e2` | `3ab9d767315d684b865606b8fa144332ad5144f34b3aa561c0015f80a3fd5191` |
+| foundation-legacy-core | 0.1.0-dev.18 | `b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8` | `3d7fed1818023b65822916550f2f2d982a778fd0f3fe56d5b3a673f453676999` |
+| foundation-legacy-shared | 0.1.0-dev.18 | `b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8` | `8a494a29863d56667c82d8b5f9e93d4c8cfb8758b339cb8e64c7cf1c14a4ffe3` |
+| staff-service | 0.1.0-dev.21 | `02f52373f86ee738c4313c6e5a4347c78c5f0584` | `c24d803f50c47b61f0a8dd6233cf03c8a026948a583814963bd091f2c8a98376` |
+| registration-service | 0.1.0-dev.20 | `5c5db32af3bca54e14401e4255a6f16e8a1774f8` | `6de9cac8d8c28f7bb42d3f1a2ea5f48f19fe0ddda49ebf0af91d0c1ad99ed08b` |
+| website-service | 0.1.0-dev.16 | `177c026ab6cacd986842d540d6465608573353f9` | `5e2027b924e8cd2651702529a647032c5c3fe356a455e5575c9c705da000adc8` |
+| owner-service | 0.1.0-dev.13 | `ae99590a1f5e435bf084a75eeb7673df0eed1082` | `a66ca5eceb60f41b8be7b2a18e9d3d41e1b84c636dc4d388377cddcd5e981e29` |
+| staff-windows | 0.1.0-dev.18 | `2e6ec2d22acc7f154a9a5910d54649a29c3e1db7` | `feb5132d6b6294c798a9a800c73b4baf538fe6465122eb87d4baf1226ddfadd1` |
+| attendee-staff-android | 0.1.0-dev.18 | `b2a21957dc7fd423a340ae61c172f4c40d82cb35` | `cc6a38df9f07517594501f805da93ee52f0c2d68f30c5dc512861b85f61c5747` |
+| owner-windows | 0.1.0-dev.11 | `810a53e7791c25adb1b88c1b1fd7d17d597aa943` | `2c973b53246b74c30a08bb1814138613125f142efedd276f4718394f488f94ea` |
+| owner-android | 0.1.0-dev.9 | `810a53e7791c25adb1b88c1b1fd7d17d597aa943` | `cd2829d8f96894fb219b1e04ed73f2aad90a8c0bbc9458f809b46c17b6830581` |
+
+Foundation dev41 is separate signed bootstrap; historical dev18/dev21 service runtime pins unchanged. Staff21 native console v1.1 adds exactly two read-only scoped owning projections, program-admin and vendor-admin, both under existing Staff management grants and MFA. No general native admin, finance, private directory, incident or mutation route. Foundation private bridge allows those exact methods and event scope with single Staff proof only; explicit denied legacy proof, paired Reg header, forbidden mutation and wrong-scope paths. Android18 adds typed Program/Rooms and Vendor Applications screens with bounded parsed data, role-hinted navigation, refresh-and-expire (30 seconds), separate private realms, no persistent data or implied settlement. Actual Java provider TLS and denied restricted role, malformed projections, public/attendee/recovery and QR regressions; repeat/clean actual API35 unsigned APK SHA `71b594137cb42d852dcf4b50cd60476f1e48007711371f51686f7d89799a83b8`, portable JAR `c3a0db78f2785360e8a0b5807c71b48ae30bb7af4ca195062e6d9ad2bb22a8c5`.
+
+Owner13 exact Staff21 aggregate version pin, Reg20 unchanged; actual service, portable Windows and Java owner ready/partial summary with no stale fallback and exact version/scope. Native owner13 compatibility pin merged at `25ef969e3e2fc7229fc15ab488d45cc38050ee9a`; Windows11 EXE and Android9 unsigned APK rebuild byte-identically, unchanged prior native source. Staff Windows18 and Website16 retain typed desk/recovery as R6. Both native signed APKs v2/v3 verified, ordinary Android18 has new disposable test signer certificate `1ef0a4675c5ece00be1694a55db6d9613c24cd269ab5ffbc85e9bfaca8bb949d`; owner Android9 unchanged certificate `64633c7b8f6f0f81cdcc8cb24d16e6fa91ae6cb6ae47d19c8b210226a1639d62`. Do not uninstall prior test apps or discard unresolved data if signer mismatch.
+
+The local connected native fixture tests exact ten provider lanes and separate four signed offer transfers, same-event attendee synthetic checkout and admission, program/vendor native projection, owner scope/summary, local proof refresh, signed diagnostic read-only journal, exact privacy and role isolation. Real Pi ARM313, Windows Schannel/DPAPI/Credential Manager, Android UI/OS, private LAN and hardware still require Thor's participation; simulated ARM selection on x64 is not physical Pi acceptance. No Actions or production installation.
+
+Use combined kit START-HERE: isolated updater rollback, private LAN with explicitly allowlisted device IPs, independently compare complete printed CA fingerprint. Use separate synthetic proof files. Explicit native check-and-stage only, no install/run of staged files. Thor retains final product acceptance.
