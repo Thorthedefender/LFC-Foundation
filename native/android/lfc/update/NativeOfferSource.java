@@ -30,7 +30,7 @@ public final class NativeOfferSource {
     private final BenchProfile profile;
     private final BooleanSupplier valid;
     public NativeOfferSource(String origin,String channel,String lane,String testCa)throws Exception{
-        this(origin,channel,lane,testCa,null,()->true);
+        this(origin,channel,lane,testCa,null,new BooleanSupplier(){public boolean getAsBoolean(){return true;}});
     }
     public NativeOfferSource(BenchProfile profile,BooleanSupplier valid)throws Exception{
         this(profile.origin("port_update"),profile.updateChannel(),profile.audience(),profile.certificateBase64(),profile,valid);

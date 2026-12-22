@@ -10,9 +10,14 @@ import json,ssl,subprocess,tempfile,time
 
 ROOT=Path(__file__).resolve().parents[1]
 
-def run(cohort):
+def run(cohort,sdk=None):
     with tempfile.TemporaryDirectory(prefix="lfc-native-stage-") as temp:
         root=Path(temp);classes=root/"classes";classes.mkdir()
+        if sdk is not None:
+            android=root/"android";android.mkdir()
+            subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","8","-target","8","-Xlint:all,-options","-Werror",
+                "-bootclasspath",str(sdk/"platforms/android-35/android.jar"),"-d",str(android),
+                str(ROOT/"native/android/lfc/bench/BenchProfile.java"),*map(str,(ROOT/"native/android/lfc/update").glob("*.java"))],check=True,timeout=60)
         subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","8","-target","8","-Xlint:all,-options","-Werror","-d",str(classes),
             str(ROOT/"native/android/lfc/bench/BenchProfile.java"),*map(str,(ROOT/"native/android/lfc/update").glob("*.java")),str(ROOT/"tests/native/android/lfc/update/NativeStageTest.java")],check=True,timeout=60)
         cert,key=root/"cert.pem",root/"key.pem"
@@ -92,4 +97,4 @@ def run(cohort):
                 print("Actual receipt-bound Android staged APK checks for both lanes: exact bytes, no-op, immutable repeat, tamper/truncation/oversize/wrong-lane denial; no install.")
             finally:server.shutdown();thread.join(3)
 if __name__=="__main__":
-    parser=ArgumentParser(description=__doc__);parser.add_argument("cohort",type=Path);run(parser.parse_args().cohort.absolute())
+    parser=ArgumentParser(description=__doc__);parser.add_argument("cohort",type=Path);parser.add_argument("--sdk",type=Path,help="Also compile shared sources against actual Android API35 bootclasspath.");a=parser.parse_args();run(a.cohort.absolute(),a.sdk.absolute() if a.sdk else None)
