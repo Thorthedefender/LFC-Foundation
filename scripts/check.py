@@ -75,7 +75,15 @@ def main() -> int:
             raise RuntimeError("Packaged invalid inventory did not fail closed.")
         values_check = run([sys.executable, str(ROOT / "tests" / "packaged_values_smoke.py"), str(left)], cwd=work, env=isolated)
         print(values_check.stdout, end="")
-        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config/inventory acceptance and denial, and packaged shared values.")
+        contract_dir = ROOT / "contracts" / "examples"
+        contract = str(contract_dir / "demo-v1.json")
+        c = run([sys.executable, str(left), "contract-check", "--contract", contract], cwd=work, env=isolated)
+        if json.loads(c.stdout)["operation_count"] != 2:
+            raise RuntimeError("Packaged contract validation failed.")
+        compare = subprocess.run([sys.executable, str(left), "contract-compare", "--old", contract, "--new", str(contract_dir / "demo-v1-breaking.json")], cwd=work, env=isolated, capture_output=True, text=True)
+        if compare.returncode != 3 or json.loads(compare.stdout)["compatible"]:
+            raise RuntimeError("Packaged breaking-change check failed.")
+        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config/inventory acceptance and denial, shared values and contract validation/compatibility.")
     return 0
 
 

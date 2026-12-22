@@ -17,3 +17,6 @@ Exact main 001 checkout, Python 3.12.16 Linux: `python3 scripts/check.py` exit 0
 ## Rollback and next
 
 Reviewed revert restores prior scaffold/CLI/version only; preserve explicit owner review evidence and migrate registry changes if later consumers rely on it. No business data touched. Next **003 — Shared identifiers, timestamps, currency and serialization**; actual portable value primitives and shared test vectors, cross-language evidence, no invented cryptography.
+
+
+**Owner review recorded:** Thor confirmed Transaction 002 green on 2026-12-22T06:54:53Z; recorded in 004 registry update. Final product acceptance remains separate.

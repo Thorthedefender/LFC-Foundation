@@ -4,7 +4,7 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 
 ## Status
 
-**Development 0.1.0-dev.3 | Foundation 003 — shared value contracts (Python and Node).** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node. Thor explicitly accepted Transaction 000 and 001; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
+**Development 0.1.0-dev.4 | Foundation 004 — schema and provider-contract tooling.** The [000.20 review](docs/transactions/000.20-FOUNDATION_DECISION_REVIEW_AND_IMPLEMENTATION_READINESS.md) closes all twenty design decisions. The local scaffold provides diagnostic CLI, strict config validation, deterministic stdlib Python package and machine-readable governance/dependency inventory validation, and working shared UUIDv4, UTC timestamp, exact minor-unit Money and canonical JSON helpers in Python and Node, plus the working OpenAPI-profile validator, payload checks, breaking-change detector and exact-tested negotiation. Thor explicitly accepted Transactions 000–003; final product approval remains separate. No production service, public release, domain application, live payments or native builds are complete.
 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
@@ -12,7 +12,8 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 - [001 Scaffold evidence](docs/transactions/001-REPOSITORY_SCAFFOLD.md)
 - [002 Governance and dependency inventory evidence](docs/transactions/002-GOVERNANCE_AND_DEPENDENCY_INVENTORY.md)
 - [003 Shared value contract evidence](docs/transactions/003-SHARED_VALUES_AND_SERIALIZATION.md)
-- Next: 004 — Schema and API contract tooling, version negotiation and compatibility.
+- [004 Schema and API tooling evidence](docs/transactions/004-SCHEMA_AND_API_CONTRACT_TOOLING.md)
+- Next: 005 — Core LFC framework abstractions and lifecycle.
 
 ## Quick start
 
@@ -22,18 +23,22 @@ Requirements: Git and Python 3.12+ (major 3) for the Python package; full local 
 PYTHONPATH=src python3 -m lfc_foundation version
 PYTHONPATH=src python3 -m lfc_foundation doctor --config config/example.json
 PYTHONPATH=src python3 -m lfc_foundation validate-governance --governance registry/governance.json --dependencies registry/dependencies.json
+PYTHONPATH=src python3 -m lfc_foundation contract-check --contract contracts/examples/demo-v1.json
+PYTHONPATH=src python3 -m lfc_foundation contract-compare --old contracts/examples/demo-v1.json --new contracts/examples/demo-v1-compatible.json
 python3 scripts/check.py
 python3 scripts/build.py
-python3 dist/lfc-foundation-0.1.0-dev.3.pyz doctor
+python3 dist/lfc-foundation-0.1.0-dev.4.pyz doctor
 ```
 
 PowerShell source invocation: set `$env:PYTHONPATH = "src"` then use `python -m lfc_foundation doctor --config config/example.json` with compatible Python installed. Windows execution has not yet been verified; the artifact is a Python zip application, **not** the LFC-Windows EXE.
 
 `doctor` returns validated local configuration/runtime JSON, never connects to a network or reads credentials. Default is local; optional JSON accepts exactly schema_version (1), profile (local/test), and log_level (DEBUG/INFO/WARN/ERROR). Invalid config or command exits nonzero with safe diagnostics. Production mode deliberately unsupported.
 
-`validate-governance` performs bounded strict JSON validation of declared rules, authority/scope, approval gates, explicit owner-review history, dependency ownership/license/provenance/replacement records and exact compatibility edges; 0 = valid, 2 = unreadable/invalid input, 3 = invalid registry. It validates declarations, not independently attesting licenses, signatures, actual compatibility or user approvals. The `registry/` files are version-controlled inputs. Selected CPython runtime is not bundled; other unverified tool/rail candidates remain unselected.
+`validate-governance` performs bounded strict JSON validation of declared rules, authority/scope, approval gates, explicit owner-review history, dependency ownership/license/provenance/replacement records and exact compatibility edges; 0 = valid, 2 = unreadable/invalid input, 3 = invalid registry. It validates declarations, not independently attesting licenses, signatures, actual compatibility or user approvals. The `registry/` files are version-controlled inputs. Selected CPython and Node runtimes are not bundled; unverified native tool/rail candidates remain unselected.
 
 Use Python imports from `lfc_foundation.values` and Node imports from `js/lfc-values/index.mjs`. Both use `fixtures/values-v1.json` for conformance; `encode_canonical`/`encodeCanonical` outputs deterministic UTF-8 bytes, strict decoder accepts only exact canonical form (not generic inbound HTTP JSON). Money is signed bounded integer minor units, USD only in this initial contract. UTC timestamps require exactly milliseconds and Z; UUIDv4 canonical lowercase. IDs are not access credentials. Native C++/Java implementation/device proof remains deferred to appropriate consumer gates.
+
+Contract CLI: `contract-check --contract FILE`, `contract-payload --contract FILE --operation NAME --kind request|response [--status CODE] --payload FILE`, `contract-compare --old FILE --new FILE`, `contract-negotiate --contract FILE --major N --tested-version VERSION [--require-capability CODE]`. Explicit bounded OpenAPI 3.1.1 subset and JSON Schema profile; unsupported features fail closed, not a full OpenAPI validator. Example contracts are synthetic, not deployed providers. Compatibility is conservative and shape-only, not proof of actual domain behavior or security. Exit 0 success, 2 file/input error, 3 validation/incompatibility.
 
 Local check runs the mirrored Python unit/CLI suite and Node golden-vector tests and builds two byte-identical zip apps, verifies SHA-256, exercises the packaged CLI from outside checkout, tests valid configuration and invalid-production denial. `dist/` output is ignored; build command emits package and checksum sidecar. The GitHub workflow is manual dispatch only and has **not** been run; always ask Thor before Actions, use local checks. No package published.
 
@@ -47,6 +52,7 @@ config/example.json      # synthetic, local-only sample
 registry/                # governance and dependency JSON inventories
 js/lfc-values/           # Node shared value modules
 fixtures/values-v1.json # common positive/negative vectors
+contracts/examples/      # synthetic API profiles and requests
 docs/                    # charter, roadmap, decision and transaction evidence
 .github/workflows/       # manual-only CI definition (unexecuted)
 README.md
