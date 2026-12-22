@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "provider": "LFC-Foundation",
-  "provider_version": "0.1.0-dev.18",
+  "provider_version": "0.1.0-dev.19",
   "release_status": "development-candidate",
   "product_acceptance": "pending-owner",
   "edges": [
@@ -70,6 +70,18 @@
       "compatible_range": "exact-development-pin-only",
       "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
+    },
+    {
+      "consumer": "LFC-Thor-Master-Control-Panel",
+      "plan_commit": "ee4dc81bc7da296a91e324c977268e3377b663bf",
+      "required_capabilities": [
+        "python-core",
+        "api-contracts"
+      ],
+      "status": "pending-consumer-runtime",
+      "compatible_range": "exact-development-pin-only",
+      "evidence": "Owner control-plane diagnostic provider registration; no owner authorization or managed action enabled; separate consumer runtime evidence required",
+      "rollback": "retain former independently pinned artifacts; no promotion or data overwrite"
     }
   ]
 }

@@ -7,7 +7,7 @@ import re
 from urllib.parse import urlsplit
 
 REPO_NAMES = frozenset({"LFC-Foundation", "LFC-Staff-System", "LFC-Reg-System",
-                        "LFC-Website", "LFC-Windows", "LFC-Android"})
+                        "LFC-Website", "LFC-Windows", "LFC-Android", "LFC-Thor-Master-Control-Panel"})
 _STABLE_ID = re.compile(r"[a-z][a-z0-9-]{1,79}")
 _SEMVER = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
                      r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"

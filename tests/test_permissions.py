@@ -41,6 +41,11 @@ class PolicyTests(unittest.TestCase):
         args.update(overrides)
         return self.p.evaluate(**args)
 
+    def test_master_registry_membership_is_not_a_privilege(self):
+        with self.assertRaises(ValueError):
+            ProviderPolicy("LFC-Thor-Master-Control-Panel","lfc-owner-api",{"staff":ISS})
+        self.assertFalse(self.decision(action="owner.server.restart").allowed)
+
     def test_scoped_allow_and_no_default(self):
         self.assertTrue(self.decision().allowed)
         self.assertFalse(self.decision(grants=()).allowed)

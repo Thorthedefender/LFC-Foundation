@@ -17,6 +17,12 @@ class ContractTests(unittest.TestCase):
         self.raw=load("demo-v1.json")
         self.contract=compile_contract(self.raw)
 
+    def test_master_control_panel_provider_registered_but_unknown_repo_denied(self):
+        raw=deepcopy(self.raw);raw["x-lfc-provider"]="LFC-Thor-Master-Control-Panel"
+        self.assertEqual(compile_contract(raw).provider,"LFC-Thor-Master-Control-Panel")
+        raw["x-lfc-provider"]="outside-control"
+        with self.assertRaises(ContractError):compile_contract(raw)
+
     def test_schema_positive_and_negative(self):
         op=self.contract.operation("createDemoRegistration")
         payload=load("demo-request.json")

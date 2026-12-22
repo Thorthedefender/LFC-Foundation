@@ -10,7 +10,7 @@ import stat
 from io import BytesIO
 from zipfile import ZipFile, BadZipFile, ZIP_STORED
 
-CONSUMERS = {"LFC-Staff-System", "LFC-Reg-System", "LFC-Website", "LFC-Windows", "LFC-Android"}
+CONSUMERS = {"LFC-Staff-System", "LFC-Reg-System", "LFC-Website", "LFC-Windows", "LFC-Android", "LFC-Thor-Master-Control-Panel"}
 HEX40 = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
 VERSION = re.compile(r"0\.1\.0-dev\.(0|[1-9][0-9]{0,5})")
