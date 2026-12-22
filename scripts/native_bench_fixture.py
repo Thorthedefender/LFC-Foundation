@@ -9,6 +9,7 @@ if __name__=="__main__":
     p.add_argument("--manifest-sha256",required=True);p.add_argument("--trust-sha256",required=True)
     p.add_argument("--self-test",action="store_true",help="Actual providers and bridge on isolated loopback only.")
     p.add_argument("--android-jar",type=Path,help="Pinned Java client for self-test.")
+    p.add_argument("--owner-jar",type=Path,help="Pinned Java owner client for self-test.")
     p.add_argument("--bind");p.add_argument("--client",action="append",default=[]);p.add_argument("--output",type=Path)
     p.add_argument("--lifetime",type=int,default=900)
     a=p.parse_args()

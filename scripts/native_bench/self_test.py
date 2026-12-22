@@ -3,14 +3,18 @@ from hashlib import sha256
 from pathlib import Path
 from http.client import HTTPSConnection
 import json,subprocess,tempfile,os
+from time import monotonic,sleep
 from lfc_foundation.security import TlsClientPolicy
 from lfc_foundation.values import encode_canonical
 
 ANDROID15_JAR="1218a9be96e7c4f8b9ffe666591bafbaa37117db5bd98ec6b8051bf54e3963b1"
+OWNER7_JAR="a9ae7cdc2eba2fd544ecee4f16728eb1250ff5db3a948920f2e3d846b8f25d52"
 
-def self_test(state,root,ca,ports,jar,release_id):
+def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
     if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID15_JAR:raise ValueError("Exact Android15 portable test candidate required.")
     jar=jar.absolute()
+    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER7_JAR:raise ValueError("Exact owner Android7 portable test candidate required.")
+    owner_jar=owner_jar.absolute()
     with tempfile.TemporaryDirectory(prefix="lfc-unified-client-") as temp:
         classes=Path(temp)
         subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","8","-target","8","-Xlint:all,-options","-Werror","-cp",str(jar),"-d",str(classes),str(Path(__file__).with_name("UnifiedBenchTest.java"))],check=True,timeout=40)
@@ -36,4 +40,31 @@ def self_test(state,root,ca,ports,jar,release_id):
         path=scope+"/offline-console/"+state["windows_device"]+"/enroll"
         assert request("windows-offline",path,"POST",proof("windows-staff"),proof("windows-reg-staff"),{})[0]==200
         assert request("windows-offline",path.replace(state["windows_device"],state["android_device"]),"POST",proof("windows-staff"),proof("windows-reg-staff"),{})[0]==404
-    print(json.dumps({"status":"shared-native-fixture-loopback-passed","release_id":release_id,"lanes":sorted(ports),"actual_lan":False,"owner_control":False},indent=2))
+        android_owner=(owner_proofs/"android-test-proof.txt").read_text()
+        windows_owner=(owner_proofs/"windows-test-proof.txt").read_text()
+        def owner(client,command,proof,body=None,device=None):
+            target=device or state[client+"_owner_device"]
+            path=f"/owner/v1/{client}/orgs/{state['org']}/events/{state['event']}/devices/{target}/{command}"
+            return request(client+"-owner",path,"POST",proof,body={} if body is None else body)
+        assert owner("android","enroll",windows_owner)[0]==403
+        assert owner("android","enroll",android_owner,device=state["windows_owner_device"])[0]==404
+        assert owner("windows","enroll",android_owner)[0]==403
+        assert owner("windows","enroll",windows_owner)[0]==200
+        ws=owner("windows","session-open",windows_owner)[1]["session"]
+        assert owner("android","summary-status",android_owner,{"session":ws})[0]==403
+        code,report=owner("windows","summary-status",windows_owner,{"session":ws})
+        assert code==200 and report["status"]=="ready" and report["reference_aligned"] is True,report
+        staff=report["providers"]["LFC-Staff-System"]["data"];reg=report["providers"]["LFC-Reg-System"]["data"]
+        assert staff["program_published"]==1 and reg["confirmed_orders"]==1 and reg["checked_in"]==1
+        assert reg["finance"]["captured_minor"]==1000 and reg["finance"]["reconciled"] is True
+        assert owner("windows","session-close",windows_owner,{"session":ws})[0]==200
+        # Fresh proof is issued by the protected physical-local marker, never via API.
+        marker=owner_proofs/"refresh-android";marker.touch(mode=0o600)
+        deadline=monotonic()+6
+        path=owner_proofs/"android-test-proof.txt"
+        while path.read_text()==android_owner and monotonic()<deadline:sleep(.1)
+        assert path.read_text()!=android_owner and not marker.exists()
+        assert owner("android","enroll",android_owner)[0]==403
+        subprocess.run(["java","-cp",str(owner_jar),"lfc.owner.android.PortableMain",origin("android-owner"),str(ca),state["org"],state["event"],state["android_owner_device"],str(path),"workflow"],check=True,timeout=50)
+        print("Owner shared Staff/Reg summary reflects actual paid synthetic order and check-in; exact native owner server/app/database operation workflow and local proof renewal passed.")
+    print(json.dumps({"status":"shared-native-fixture-loopback-passed","release_id":release_id,"lanes":sorted(ports),"actual_lan":False,"owner_control":True},indent=2))
