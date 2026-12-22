@@ -700,6 +700,55 @@
       "proof": "Real loopback TLS receipt-only portable C++ and Java fixture; no native runtime bundling.",
       "updated_at": "2026-12-22T18:43:00Z",
       "unresolved": []
+    },
+    {
+      "id": "libcurl-windows-private-test-transport",
+      "name": "libcurl Windows private synthetic bench transport",
+      "capability": "Static HTTP(S) client wrapping native Schannel TLS with a process-private exact CA, independent SPKI pin, scoped routes and TLS 1.3",
+      "class": "audited-security",
+      "status": "candidate",
+      "scope": [
+        "runtime",
+        "test",
+        "development"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://github.com/curl/curl/releases/tag/curl-8_24_0",
+      "version": "8.24.0",
+      "origin": {
+        "method": "sha256",
+        "value": "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174"
+      },
+      "license": {
+        "id": "curl",
+        "evidence": "https://curl.se/docs/copyright.html",
+        "obligations": "Retain exact upstream COPYRIGHT AND PERMISSION NOTICE in every binary distribution; no curl archive is included in Foundation source."
+      },
+      "bundled": false,
+      "selection_rationale": "Rule 1.1: WinHTTP local adapter cannot set an exclusive memory trust store; audited libcurl Schannel code uses an exclusive memory CA chain engine. Never implement custom TLS or ignore certificate errors.",
+      "alternatives": [
+        "WinHTTP for existing loopback fixtures",
+        "OS Schannel verified typed native API integration after independent review"
+      ],
+      "ownership_gap": "HTTP transfer and OS TLS validation are security-sensitive platform integration; LFC owns profile, route, lifetime, identity, audit, provider domains and policy.",
+      "integration_contract": "Exact source hash, reproducible static HTTP(S)-only library, native Schannel TLS 1.3, explicit CAINFO_BLOB, required SPKI SHA256, hostname checks and no certificate or revocation bypass; HTTPS only and no proxy, redirect, netrc or cookie support.",
+      "consumers": [
+        "LFC-Foundation",
+        "LFC-Windows",
+        "LFC-Thor-Master-Control-Panel"
+      ],
+      "compatibility": "Actual Windows x64 PE compiled; portable Linux TLS tests use OpenSSL libcurl. Physical Windows TLS1.3 and native profile UX acceptance are pending.",
+      "security_maintenance": "Review curl and Windows Schannel advisories and source provenance before upgrading.",
+      "update_policy": "Exact source and compiler digest, repeated link, profile and negative TLS trials, plus physical Windows acceptance.",
+      "review_trigger": "Security advisory, OS compatibility, or approved LFC-owned OS adapter equivalent.",
+      "replacement": "Replace only with audited OS-native equivalent that preserves exclusive trust, certificate/hostname verification, pin, duration and route policy. Do not invent cryptographic primitives.",
+      "decision_ref": "Foundation 020.15, LFC Rules 1 and 1.1",
+      "proof": "Cross-language real signed profile checks, real disposable TLS and denied wrong CA/SPKI/SAN/redirect. Cross-compiled CNG/Schannel, not actual Windows execution.",
+      "updated_at": "2026-12-22T21:55:00Z",
+      "unresolved": [
+        "Physical Windows 11 TLS1.3 connection and revocation behavior must pass without weakening trust."
+      ]
     }
   ],
   "compatibility": []
