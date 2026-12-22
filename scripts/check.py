@@ -1,0 +1,71 @@
+"""Run the local Foundation unit/CLI/package validation, no external services."""
+from __future__ import annotations
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(cmd: list[str], *, cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, cwd=cwd, env=env, check=True, capture_output=True, text=True)
+
+
+def main() -> int:
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT / "src")
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    tests = run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=ROOT, env=env)
+    print(tests.stdout + tests.stderr, end="")
+    with tempfile.TemporaryDirectory(prefix="lfc-check-") as temp:
+        work = Path(temp)
+        artifacts = []
+        for label in ("first", "second"):
+            out = work / label
+            result = run([sys.executable, str(ROOT / "scripts" / "build.py"), "--output-dir", str(out)], cwd=work, env=env)
+            print(result.stdout, end="")
+            files = list(out.glob("*.pyz"))
+            if len(files) != 1:
+                raise RuntimeError("Expected one package artifact.")
+            artifacts.append(files[0])
+        left, right = artifacts
+        if left.read_bytes() != right.read_bytes():
+            raise RuntimeError("Repeated builds differ.")
+        calculated = sha256(left.read_bytes()).hexdigest()
+        if left.with_name(left.name + ".sha256").read_text(encoding="utf-8").split()[0] != calculated:
+            raise RuntimeError("Package checksum mismatch.")
+        isolated = env.copy()
+        isolated.pop("PYTHONPATH", None)
+        doctor = run([sys.executable, str(left), "doctor"], cwd=work, env=isolated)
+        report = json.loads(doctor.stdout)
+        if not report.get("ready") or report.get("network_enabled") is not False:
+            raise RuntimeError("Packaged local diagnostic failed.")
+        version = run([sys.executable, str(left), "version"], cwd=work, env=isolated)
+        if version.stdout.strip() != report["version"]:
+            raise RuntimeError("Packaged version mismatch.")
+        good_config = work / "local.json"
+        good_config.write_text('{"schema_version":1,"profile":"test","log_level":"INFO"}', encoding="utf-8")
+        good = run([sys.executable, str(left), "doctor", "--config", str(good_config)], cwd=work, env=isolated)
+        if json.loads(good.stdout)["profile"] != "test":
+            raise RuntimeError("Packaged config path failed.")
+        bad_config = work / "bad.json"
+        bad_config.write_text('{"schema_version":1,"profile":"production","log_level":"INFO"}', encoding="utf-8")
+        bad = subprocess.run([sys.executable, str(left), "doctor", "--config", str(bad_config)], cwd=work, env=isolated, capture_output=True, text=True)
+        if bad.returncode != 2 or json.loads(bad.stderr)["code"] != "CONFIG_INVALID":
+            raise RuntimeError("Packaged invalid-config denial failed.")
+        print("Package checks passed: byte-identical double build, SHA-256, isolated doctor/version, config acceptance and denial.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except subprocess.CalledProcessError as exc:
+        print(exc.stdout or "", end="")
+        print(exc.stderr or "", end="", file=sys.stderr)
+        raise SystemExit(exc.returncode) from exc

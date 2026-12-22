@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+.coverage
+config/local.json
+*.sqlite
+*.sqlite3
