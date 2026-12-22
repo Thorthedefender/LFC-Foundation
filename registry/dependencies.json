@@ -51,40 +51,43 @@
       "name": "Node.js runtime",
       "capability": "Website local JS/server toolchain",
       "class": "essential-platform",
-      "status": "observed",
+      "status": "selected",
       "scope": [
         "development",
-        "build",
         "test"
       ],
-      "owning_repo": "LFC-Website",
+      "owning_repo": "LFC-Foundation",
       "responsible_party": "LFC engineering",
       "source": "https://nodejs.org/",
       "version": "24.24.0",
-      "origin": null,
-      "license": null,
+      "origin": {
+        "method": "runtime-probe",
+        "value": "Node 24.24.0 local Linux x86_64; not bundled in LFC artifact."
+      },
+      "license": {
+        "id": "MIT",
+        "evidence": "https://github.com/nodejs/node/blob/main/LICENSE",
+        "obligations": "Node interpreter/tool not redistributed. Review upstream and bundled-component notices if redistributing runtime."
+      },
       "bundled": false,
-      "selection_rationale": "Observed or planned capability from Foundation 000.04/000.06; no functional integration is authorized by this record.",
+      "selection_rationale": "Node runtime executes cross-language Foundation golden-vector conformance tests without external JS package.",
       "alternatives": [
         "Standard runtime/platform capability or LFC-owned application adapter"
       ],
-      "ownership_gap": "Platform runtime, LFC owns application and rendering.",
-      "integration_contract": null,
+      "ownership_gap": "Essential Node runtime and stdlib; LFC owns value modules.",
+      "integration_contract": "Node 24 ES modules and built-in node:test; canonical values v1 fixture.",
       "consumers": [
-        "LFC-Website"
+        "LFC-Foundation"
       ],
-      "compatibility": null,
-      "security_maintenance": null,
-      "update_policy": null,
-      "review_trigger": "Before selection or applicable functional scaffold",
-      "replacement": null,
-      "decision_ref": "Foundation 000.04 and 000.06",
-      "proof": null,
-      "updated_at": "2026-12-22T06:45:17Z",
-      "unresolved": [
-        "Verify exact source and license obligations before selection",
-        "Confirm Website scaffold compatibility"
-      ]
+      "compatibility": "Locally verified Linux x86_64 with explicit Node version; Website target not yet built.",
+      "security_maintenance": "LFC Foundation engineering evaluates runtime security releases and support.",
+      "update_policy": "Retest golden vectors and reproducible build before changing runtime pin.",
+      "review_trigger": "Security/runtime updates or Website scaffold",
+      "replacement": "Essential runtime; reassess compatible safe runtime only if justified.",
+      "decision_ref": "Foundation 000.04 and 003 local execution",
+      "proof": "Shared fixture Node and Python local checks; exact runtime observed.",
+      "updated_at": "2026-12-22T06:49:00Z",
+      "unresolved": []
     },
     {
       "id": "git-development-tool",
