@@ -1,0 +1,19 @@
+{
+  "provider": "LFC-Foundation",
+  "schema_version": 1,
+  "profile": "test",
+  "signature": "Ed25519 over ASCII domain LFC-Ecosystem/native-offer/v1 followed by a NUL byte and exact canonical JSON",
+  "receipt_file": "{lane}.offer.json",
+  "signature_file": "{lane}.offer.ed25519",
+  "max_receipt_bytes": 4096,
+  "fields": ["audience","channel","compatibility_sha256","created_epoch","expires_epoch","host_platform","identity","install_allowed","key_id","lane","manifest_sha256","name","platform","profile","release_id","schema_version","sequence","sha256","size","version"],
+  "lanes": {
+    "staff-windows": {"identity":"lfc-windows-staff","audience":"staff-only","platform":"windows-x64"},
+    "attendee-staff-android": {"identity":"lfc.android","audience":"attendee-and-staff","platform":"android-api26"},
+    "owner-windows": {"identity":"lfc-owner-windows","audience":"owner-only","platform":"windows-x64"},
+    "owner-android": {"identity":"lfc.owner.android","audience":"owner-only","platform":"android-api26"}
+  },
+  "trust": "Explicit provisioned public key; fixed app lane/channel/cohort platform; trusted local installed version and artifact digest plus minimum release sequence.",
+  "install_allowed": false,
+  "note": "Read-only signed release-signer attestation tied to full manifest and compatibility hashes. Does not replace OS package signature, identity, installation approval, or host full cohort verification."
+}

@@ -11,6 +11,7 @@ from lfc_foundation.values import new_id,format_timestamp
 from lfc_foundation.ecosystem.manifest import LANES,build_release,sign_release,verify_release,verify_artifacts,compatibility_evidence,verify_compatibility
 from lfc_foundation.ecosystem.engine import protected_dir,write_new,sync_dir
 from lfc_foundation.ecosystem.native import verify_native_offer
+from lfc_foundation.ecosystem.native_receipt import issue_receipt,verify_receipt,verify_receipt_binding,MAX_RECEIPT
 from lfc_foundation.release.artifacts import MAX_ARTIFACT,read_artifact
 
 
@@ -31,6 +32,9 @@ def _assemble(recipe,output,channel,host,sequence):
     raw=build_release(output,release_id=new_id(),sequence=sequence,channel=channel,approval_id=new_id(),created_at=format_timestamp(moment),
         expires_at=format_timestamp(moment+timedelta(days=1)),host_platform=host,public_key=public,compatibility_sha256=sha256(evidence).hexdigest(),components=components)
     signature=sign_release(raw,SecretValue(private.private_bytes_raw()),profile="test")
+    for lane in ("staff-windows","attendee-staff-android","owner-windows","owner-android"):
+        receipt,receipt_signature=issue_receipt(raw,signature,evidence,SecretValue(private.private_bytes_raw()),lane=lane,channel=channel,host_platform=host,profile="test")
+        write_new(output/(lane+".offer.json"),receipt);write_new(output/(lane+".offer.ed25519"),receipt_signature)
     write_new(output/"manifest.json",raw);write_new(output/"manifest.ed25519",signature);write_new(output/"compatibility.json",evidence);write_new(output/"test-public-key.bin",public)
     # Disposable private key is not saved. Test metadata is not actual Thor approval.
     data=verify_release(raw,signature,public,channel=channel,host_platform=host)
@@ -43,29 +47,40 @@ def assemble(recipe,output,channel,host,sequence):
     if output.exists() or output.is_symlink():raise ValueError("New output directory required.")
     with tempfile.TemporaryDirectory(prefix=".lfc-release-",dir=output.parent) as temp:
         stage=Path(temp);identity,digest=_assemble(recipe,stage,channel,host,sequence)
-        verify(stage,stage/"test-public-key.bin",channel,host)
+        verify(stage,stage/"test-public-key.bin",channel,host,require_native_receipts=True)
         sync_dir(stage);os.rename(stage,output);sync_dir(output.parent)
     print("Signed TEST-only coordinated candidate",identity,"SHA-256",digest,"; explicit public trust and no installation.")
 
 
-def verify(directory,public_key,channel,host):
+def verify(directory,public_key,channel,host,require_native_receipts=False):
     directory=directory.absolute();public=public_key.read_bytes();raw=read_artifact(directory,"manifest.json",128*1024)
     sig=read_artifact(directory,"manifest.ed25519",64);evidence=read_artifact(directory,"compatibility.json",128*1024)
     result=verify_release(raw,sig,public,channel=channel,host_platform=host)
     verify_artifacts(directory,result);verify_compatibility(evidence,result)
     from time import time
+    lanes=("staff-windows","attendee-staff-android","owner-windows","owner-android")
+    receipt_names=[lane+extension for lane in lanes for extension in (".offer.json",".offer.ed25519")]
+    found=[name for name in receipt_names if (directory/name).exists() or (directory/name).is_symlink()]
+    if len(found) not in (0,len(receipt_names)) or (require_native_receipts and not found):
+        raise ValueError("Incomplete native receipt set.")
     for lane in ("staff-windows","attendee-staff-android","owner-windows","owner-android"):
         row=next(r for r in result["artifacts"] if r["id"]==lane)
         native=verify_native_offer(directory,raw,sig,public,evidence,lane=lane,identity=row["native"]["identity"],platform=row["platform"],channel=channel,host_platform=host,clock=time)
         assert native["install_allowed"] is False
-    print("Verified signed exact seven-repository test artifact set and four noninstalling client lanes.")
+        if not found:continue
+        offer=verify_receipt(read_artifact(directory,lane+".offer.json",MAX_RECEIPT),read_artifact(directory,lane+".offer.ed25519",64),public,
+            lane=lane,identity=row["native"]["identity"],platform=row["platform"],channel=channel,host_platform=host,
+            installed_version=row["version"],installed_sha256=row["sha256"],minimum_sequence=result["sequence"])
+        verify_receipt_binding(offer["receipt"],raw,result)
+        assert offer["status"]=="current" and offer["install_allowed"] is False
+    print("Verified signed exact seven-repository test artifact set and four noninstalling client lanes; native receipts:", "verified" if found else "historical manifest-only")
 
 
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="command",required=True)
     a=sub.add_parser("assemble");a.add_argument("--recipe",type=Path,required=True);a.add_argument("--output",type=Path,required=True);a.add_argument("--sequence",type=int,required=True)
-    b=sub.add_parser("verify");b.add_argument("--directory",type=Path,required=True);b.add_argument("--trusted-test-public-key",type=Path,required=True)
+    b=sub.add_parser("verify");b.add_argument("--directory",type=Path,required=True);b.add_argument("--trusted-test-public-key",type=Path,required=True);b.add_argument("--require-native-receipts",action="store_true")
     for c in (a,b):c.add_argument("--channel",choices=("development-test","bench-fixture-test"),required=True);c.add_argument("--host-platform",choices=("linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312"),required=True)
     args=p.parse_args()
     if args.command=="assemble":assemble(args.recipe,args.output,args.channel,args.host_platform,args.sequence)
-    else:verify(args.directory,args.trusted_test_public_key,args.channel,args.host_platform)
+    else:verify(args.directory,args.trusted_test_public_key,args.channel,args.host_platform,args.require_native_receipts)

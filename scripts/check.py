@@ -41,6 +41,8 @@ def main() -> int:
     print(browser_values.stdout + browser_values.stderr, end="")
     presentation = run([sys.executable, str(ROOT / "scripts" / "check_presentation.py")], cwd=ROOT, env=env)
     print(presentation.stdout + presentation.stderr, end="")
+    receipts = run([sys.executable, str(ROOT / "scripts" / "check_native_receipts.py")], cwd=ROOT, env=env)
+    print(receipts.stdout + receipts.stderr, end="")
     with tempfile.TemporaryDirectory(prefix="lfc-check-") as temp:
         work = Path(temp)
         artifacts = []
