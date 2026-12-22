@@ -15,6 +15,7 @@ from .governance.io import RegistryInputError, read_registry
 from .contracts.cli import register as register_contracts, handle as handle_contract
 from .framework import FrameworkError
 from .framework.reference import run_reference
+from .permissions import describe_vocabulary
 
 
 def parser() -> argparse.ArgumentParser:
@@ -30,6 +31,7 @@ def parser() -> argparse.ArgumentParser:
     demo.add_argument('--config',type=Path)
     demo.add_argument('--label',default='Synthetic fixture')
     register_contracts(commands)
+    commands.add_parser('permissions',help='Print permission vocabulary and non-authorizing role templates.')
     return root
 
 
@@ -37,6 +39,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     if args.command == "version":
         print(VERSION)
+        return 0
+    if args.command == 'permissions':
+        print(json.dumps(describe_vocabulary(),sort_keys=True))
         return 0
     if args.command == 'framework-demo':
         try:
