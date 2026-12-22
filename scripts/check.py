@@ -98,7 +98,11 @@ def main() -> int:
         print(permission.stdout,end="")
         security=run([sys.executable,str(ROOT / "tests" / "packaged_security_smoke.py"),str(left)],cwd=work,env=isolated)
         print(security.stdout,end="")
-        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission and security.")
+        demo=run([sys.executable,str(left),"diagnostic-demo"],cwd=work,env=isolated)
+        data=json.loads(demo.stdout)
+        if data["event"]["correlation_id"]!=data["problem"]["correlation_id"] or "SYNTHETIC-DO-NOT-EMIT" in demo.stdout:
+            raise RuntimeError("Packaged diagnostic reference failed.")
+        print("Package checks passed: deterministic build, SHA-256, isolated CLI, inventory, values, contracts, lifecycle, communication, identity, permission, security and diagnostics.")
     return 0
 
 
