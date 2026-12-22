@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "provider": "LFC-Foundation",
-  "provider_version": "0.1.0-dev.22",
+  "provider_version": "0.1.0-dev.23",
   "release_status": "development-candidate",
   "product_acceptance": "pending-owner",
   "edges": [
