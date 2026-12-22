@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from .errors import CommunicationError, TransportError
 from .types import Request, Response
 from ..values.serialization import MAX_BYTES
+from ..security import TlsClientPolicy, SecurityError
 
 
 class HttpTransport:
@@ -17,7 +18,7 @@ class HttpTransport:
     cooperative overall monotonic budget between calls.
     """
 
-    def __init__(self,origin:str,*,local_test:bool=False):
+    def __init__(self,origin:str,*,local_test:bool=False,tls_policy:TlsClientPolicy|None=None):
         if type(origin) is not str or not origin.isascii() or any(ord(c)<33 or ord(c)==127 for c in origin):
             raise CommunicationError("INVALID_ORIGIN","Invalid fixed origin.")
         if type(local_test) is not bool:
@@ -37,10 +38,13 @@ class HttpTransport:
                 loopback=ipaddress.ip_address(host).is_loopback
             except ValueError:
                 loopback=False
-            if not local_test or not loopback:
+            if not local_test or not loopback or tls_policy is not None:
                 raise CommunicationError("TLS_REQUIRED","HTTP allowed only for explicit literal loopback test.")
         elif local_test:
             raise CommunicationError("INVALID_ORIGIN","Local cleartext test flag only applies to loopback HTTP.")
+        if tls_policy is not None and type(tls_policy) is not TlsClientPolicy:
+            raise CommunicationError('TLS_CONFIG','Invalid TLS policy.')
+        self._policy=tls_policy if tls_policy is not None else TlsClientPolicy()
         self._host,self._port,self._tls=host,port,parsed.scheme=="https"
 
     def send(self,request:Request,timeout:float)->Response:
@@ -50,7 +54,7 @@ class HttpTransport:
         end=monotonic()+timeout
         try:
             connection=(
-                http.client.HTTPSConnection(self._host,self._port,timeout=timeout,context=ssl.create_default_context())
+                http.client.HTTPSConnection(self._host,self._port,timeout=timeout,context=self._policy.context())
                 if self._tls else http.client.HTTPConnection(self._host,self._port,timeout=timeout))
             connection.request(request.method,request.path,body=request.body,headers=dict(request.headers))
             reply=connection.getresponse()
@@ -78,7 +82,7 @@ class HttpTransport:
             if request.method!='HEAD' and reply.length not in (None,0):
                 raise TransportError(transient=True)
             return Response(reply.status,headers,bytes(body))
-        except (ssl.SSLError, http.client.InvalidURL, http.client.BadStatusLine, ValueError, CommunicationError) as exc:
+        except (ssl.SSLError, http.client.InvalidURL, http.client.BadStatusLine, ValueError, CommunicationError, SecurityError) as exc:
             raise TransportError(transient=False) from exc
         except (socket.timeout, TimeoutError, OSError, http.client.HTTPException) as exc:
             raise TransportError(transient=True) from exc

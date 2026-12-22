@@ -40,14 +40,14 @@ def parse_introspection_response(response):
 
 class HttpsIntrospectionClient:
     """Verified HTTPS only; never retries credential-bearing introspection requests."""
-    def __init__(self,endpoint,credential_supplier,*,timeout=5):
+    def __init__(self,endpoint,credential_supplier,*,timeout=5,tls_policy=None):
         parsed=validate_https_uri(endpoint)
         if not callable(credential_supplier) or type(timeout) not in (int,float) or not 0<timeout<=30:
             raise IdentityError("INTROSPECTION_CONFIG","Invalid introspection configuration.")
         if parsed.path in ("","/"):
             raise IdentityError("INTROSPECTION_CONFIG","Explicit introspection path required.")
         try:
-            self._transport=HttpTransport("https://"+parsed.netloc)
+            self._transport=HttpTransport("https://"+parsed.netloc,tls_policy=tls_policy)
         except CommunicationError as exc:
             raise IdentityError("INTROSPECTION_CONFIG","Invalid introspection origin.") from exc
         self._path=parsed.path
