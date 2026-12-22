@@ -287,6 +287,49 @@
       "proof": "Local synthetic idempotency repeat/conflict, scope isolation, concurrent duplicate and rollback checks.",
       "updated_at": "2026-12-22T07:08:00Z",
       "unresolved": []
+    },
+    {
+      "id": "openssl-local-test-tool",
+      "name": "OpenSSL test certificate tool",
+      "capability": "Generate ephemeral TLS 1.3 loopback test certificate/key, not distributed",
+      "class": "audited-security",
+      "status": "selected",
+      "scope": [
+        "test",
+        "development"
+      ],
+      "owning_repo": "LFC-Foundation",
+      "responsible_party": "LFC Foundation engineering",
+      "source": "https://www.openssl-library.org/",
+      "version": "3.5.10",
+      "origin": {
+        "method": "runtime-probe",
+        "value": "OpenSSL 3.5.10 local Linux command probe; ephemeral certificate tool, never bundled in LFC package."
+      },
+      "license": {
+        "id": "Apache-2.0",
+        "evidence": "https://www.openssl-library.org/source/license/index.html",
+        "obligations": "OpenSSL 3.x upstream Apache 2.0; tool is not redistributed, review actual platform notices if bundled."
+      },
+      "bundled": false,
+      "selection_rationale": "Generate ephemeral local certificate to verify actual standard-library HTTPS transport and rejection of untrusted certificates.",
+      "alternatives": [
+        "Use operating-system vetted certificate generator for target tests"
+      ],
+      "ownership_gap": "Audited cryptography and certificate tooling; LFC must not implement private key algorithms.",
+      "integration_contract": "Local non-bundled OpenSSL command and Python SSL; only synthetic loopback certificate fixture.",
+      "consumers": [
+        "LFC-Foundation"
+      ],
+      "compatibility": "Observed local OpenSSL 3.5.10; test runs on Linux.",
+      "security_maintenance": "LFC engineering reviews runtime security patches.",
+      "update_policy": "Re-run TLS fixtures after toolchain changes.",
+      "review_trigger": "Before provisioning target runtime or redistributing any cryptographic component.",
+      "replacement": "Essential vetted security test tool; do not implement homemade crypto, reassess approved secure platform tooling.",
+      "decision_ref": "Foundation 007 TLS loopback verification",
+      "proof": "Local runtime probe and test fixture only.",
+      "updated_at": "2026-12-22T07:12:00Z",
+      "unresolved": []
     }
   ],
   "compatibility": []
