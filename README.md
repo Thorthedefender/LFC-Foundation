@@ -9,7 +9,7 @@ Upstream foundation for the Louisiana Furry Convention, LLC software ecosystem: 
 - [Operating charter](docs/LFC_DOT_OPERATING_CHARTER.md)
 - [Build and scope plan](docs/BUILD_SCOPE_PLAN.md)
 - [Transaction decisions](docs/transactions/)
-- Next: 000.10 — Authorization and permissions.
+- Next: 000.11 — Inter-system communication contracts.
 
 ## Ecosystem
 
