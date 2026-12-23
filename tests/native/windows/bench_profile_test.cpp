@@ -48,6 +48,7 @@ int main(int argc,char** argv){
         if(p.audience=="staff-windows"){
             assert(permitted(p,"console",false,"/staff"+scope+"/console/session-info","test-proof",{}));
             assert(!permitted(p,"console",false,"/staff"+scope+"/console/unknown","test-proof",{}));
+            for(auto role_command:{"hr-role-roster","hr-role-preview","hr-role-request","hr-role-review","hr-role-approve","hr-role-commit"}) assert(!permitted(p,"console",false,"/staff"+scope+"/console/"+role_command,"test-proof",{}));
             assert(permitted(p,"logistics",true,"/staff"+scope+"/logistics/dashboard","test-proof",{}));
             assert(!permitted(p,"logistics",true,"/staff"+scope+"/logistics/dashboard","test-proof","reg-proof"));
             const auto offline="/staff"+scope+"/offline-console/"+p.device+"/lease";
