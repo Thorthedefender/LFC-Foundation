@@ -73,8 +73,24 @@ def run(recipe, next_recipe=None):
                 "--trusted-key-sha256",ed_digest,"--host-platform",HOST,"migration-preview",
                 "--candidate",str(second),"--expected-current-manifest-sha256",first_sha,
                 "--expected-candidate-manifest-sha256",second_sha]
-            source=runtime_path/"staff"/"staff.sqlite3";prior=sha256(source.read_bytes()).hexdigest()
-            protected=[host/"state.json",host/"host-binding.json",runtime_path/"runtime-marker.json",source]
+            import sqlite3
+            from contextlib import closing
+            from lfc_foundation.values import new_id
+            # Nonempty independent synthetic source stores before preview.
+            org,event,page=new_id(),new_id(),new_id()
+            source=runtime_path/"staff"/"staff.sqlite3"
+            regdb=runtime_path/"reg"/"reg.sqlite3"
+            webdb=runtime_path/"website"/"website.sqlite3"
+            with closing(sqlite3.connect(source)) as conn:
+                conn.execute("INSERT INTO organizations(id,name) VALUES(?,?)",(org,"Synthetic source witness"));conn.commit()
+            with closing(sqlite3.connect(regdb)) as conn:
+                conn.execute("INSERT INTO event_refs VALUES(?,?,?,?,?,?,?,?,?)",(event,org,"Synthetic source witness",
+                    "2030-01-01T00:00:00.000Z","2030-01-02T00:00:00.000Z","published",1,"1.0.0","2026-12-23T00:00:00.000Z"));conn.commit()
+            with closing(sqlite3.connect(webdb)) as conn:
+                conn.execute("INSERT INTO editorial_pages VALUES(?,?,?,?,?,?)",(page,org,event,"synthetic-witness",1,None));conn.commit()
+            prior=sha256(source.read_bytes()).hexdigest()
+            protected=[host/"state.json",host/"host-binding.json",runtime_path/"runtime-marker.json",
+                       runtime_path/"backup-key.bin",runtime_path/"test-config.json",source,regdb,webdb]
             unchanged={path:sha256(path.read_bytes()).hexdigest() for path in protected}
             good=subprocess.run(command,check=True,capture_output=True,text=True,timeout=90)
             import json
@@ -95,6 +111,64 @@ def run(recipe, next_recipe=None):
             print("Actual local migration-preview CLI: exact manifest/key, isolated copy and digest evidence, stale and busy denial; current journal/data unchanged.")
             assert sha256(source.read_bytes()).hexdigest()==prior and (host/"state.json").read_bytes()==state1
             assert unchanged=={path:sha256(path.read_bytes()).hexdigest() for path in protected}
+            # Explicit stage requires a freshly reviewed digest of every
+            # source store; it creates only a new inert generation.
+            stage_command=command.copy()
+            stage_command[stage_command.index("migration-preview")]="migration-stage"
+            stage_command+=["--expected-source-state-sha256",result["source_state_sha256"],
+                            "--confirm-test-generation"]
+            wrong=stage_command.copy()
+            wrong[wrong.index("--expected-source-state-sha256")+1]="0"*64
+            assert subprocess.run(wrong,capture_output=True,timeout=90).returncode==2
+            assert not (host/"generations").exists()
+            # Simulate an empty destination raced between final checks and publication.
+            from unittest.mock import patch
+            from bench_update.atomic_publish import publish_no_replace
+            from bench_update.migration_preview import preview as preview_generation
+            from lfc_foundation.ecosystem.manifest import ReleaseError
+            raced=[]
+            def collision(stage,destination):
+                destination.mkdir(mode=0o700);raced.append(destination)
+                return publish_no_replace(stage,destination)
+            with patch("bench_update.migration_generation.publish_no_replace",side_effect=collision):
+                try:preview_generation(host,cache.root,public.read_bytes(),HOST,second,first_sha,second_sha,
+                                       expected_source_state=result["source_state_sha256"])
+                except ReleaseError:pass
+                else:raise AssertionError("Race overwrote an existing empty directory")
+            assert len(raced)==1 and raced[0].is_dir() and not any(raced[0].iterdir())
+            raced[0].rmdir()  # only the fixture's deliberately created empty collision
+            assert unchanged=={path:sha256(path.read_bytes()).hexdigest() for path in protected}
+            stage=json.loads(subprocess.run(stage_command,check=True,capture_output=True,text=True,timeout=120).stdout)
+            assert stage["status"]=="staged-not-activated" and not stage["activation_authorized"]
+            generation=host/"generations"/stage["staged_generation"]["generation_id"]
+            evidence=(generation/"generation-evidence.json").read_bytes()
+            assert sha256(evidence).hexdigest()==stage["staged_generation"]["generation_evidence_sha256"]
+            assert json.loads(evidence)["source_stores"]==result["source_stores"]
+            assert json.loads(evidence)["target_stores"]==stage["staged_generation"]["target_stores"]
+            assert not json.loads(evidence)["activation_authorized"]
+            gen_before={str(path.relative_to(generation)):sha256(path.read_bytes()).hexdigest()
+                        for path in generation.rglob("*") if path.is_file()}
+            assert subprocess.run(stage_command,capture_output=True,timeout=120).returncode==2
+            assert gen_before=={str(path.relative_to(generation)):sha256(path.read_bytes()).hexdigest()
+                                for path in generation.rglob("*") if path.is_file()}
+            assert unchanged=={path:sha256(path.read_bytes()).hexdigest() for path in protected}
+            # Independently reopen the copy under the exact target baseline.
+            # No HostUpdater activation/journal selection occurs.
+            generation_runtime=PersistentDiagnosticRuntime(generation,cert,key,second,
+                sha256((host/"host-binding.json").read_bytes()).hexdigest())
+            assert not generation_runtime.fresh
+            for store,query,parameter,expected in (
+                ("staff","SELECT name FROM organizations WHERE id=?",org,"Synthetic source witness"),
+                ("reg","SELECT label FROM event_refs WHERE event_id=?",event,"Synthetic source witness"),
+                ("website","SELECT slug FROM editorial_pages WHERE id=?",page,"synthetic-witness")):
+                with closing(sqlite3.connect((generation/store/(store+".sqlite3")).as_uri()+"?mode=ro",uri=True)) as conn:
+                    assert conn.execute(query,(parameter,)).fetchone()==(expected,)
+            try:
+                generation_runtime.activate(second)
+                assert generation_runtime.health(second)
+            finally:generation_runtime.stop()
+            assert unchanged=={path:sha256(path.read_bytes()).hexdigest() for path in protected}
+            print("Exact all-store stage: owning doctors and independent target-generation readiness, stale and repeat denial; source and journal preserved.")
 
         policy=encode_canonical(POLICY)
         common=(second,HOST,public.read_bytes(),ed_digest,policy,digest(policy),second_sha,second_sha,True)
@@ -162,6 +236,7 @@ def run(recipe, next_recipe=None):
             post_rollback={path:sha256(path.read_bytes()).hexdigest() for path in protected}
             consumed=json.loads(subprocess.run(command,check=True,capture_output=True,text=True,timeout=90).stdout)
             assert consumed["candidate_sequence_consumed"] and not consumed["activation_authorized"]
+            assert subprocess.run(stage_command,capture_output=True,timeout=90).returncode==2
             assert post_rollback=={path:sha256(path.read_bytes()).hexdigest() for path in protected}
             # The owning migrator operates only on a new isolated copy of the
             # synthetic test store. No implicit or real host migration.

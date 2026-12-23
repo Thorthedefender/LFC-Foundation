@@ -97,16 +97,22 @@ Both signed sequence 8 channel bench-fixture-test, all twelve artifact lanes and
   unchanged source, binding, marker and journal, and denies stale/busy inputs.
   It remains a rehearsal, not activation.
 
+- Explicit isolated migration generation staging verifies all three owning
+  synthetic store snapshots, all four owning doctors, source binding and
+  atomic no-replace publication. Independent local target runtime health
+  passes without changing the committed release or original stores.
+
 ## Outstanding operational gate: schema-changing upgrades
 
 The current signed cohort can initialize a new disposable test host only
 after the owner resumes physical testing. A persistent old Staff15 test
 database does not auto-migrate merely because a newer release is signed
-or passed reviewed CI. Safe staged generation migration and atomic
-release/data commit with interruption rollback are the next engineering
+or passed reviewed CI. Inert staging of a separately verified generation is implemented; atomic
+release/data selection with interruption rollback is the next engineering
 focus. Never delete a prior host root or bypass readiness. See
 [020.76 migration witness](transactions/020.76-CROSS_SCHEMA_UPDATE_WITNESS.md)
-and [020.77 read-only migration preview](transactions/020.77-EXACT_SCHEMA_MIGRATION_PREVIEW.md).
+and [020.77 read-only migration preview](transactions/020.77-EXACT_SCHEMA_MIGRATION_PREVIEW.md),
+plus [020.78 inert generation staging](transactions/020.78-EXACT_ISOLATED_STORE_GENERATION.md).
 
 The [Pi2 operator runbook](ROUND2_PI2_OPERATOR_RUNBOOK.md), prior
 [sequence7 handoff](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R2-DEPARTMENT.md),
