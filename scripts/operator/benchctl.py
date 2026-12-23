@@ -58,20 +58,30 @@ def main(argv=None):
     parser=ArgumentParser(description=__doc__)
     parser.add_argument("--profile",required=True,type=Path,help="Private local TEST operator profile")
     modes=parser.add_subparsers(dest="mode",required=True)
-    for name in ("profile-check","status","generation-status"):modes.add_parser(name)
+    for name in ("profile-check","status","generation-status","service-status","service-start","service-stop"):modes.add_parser(name)
+    service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
+    service_plan.add_argument("--output-dir",type=Path,required=True)
     modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
     boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
     boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
     watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
     watch.add_argument("--once",action="store_true")
+    watch.add_argument("--expected-profile-sha256",help="Exact private profile digest required by persistent TEST user service")
     session=modes.add_parser("session",help="One bounded disposable connected fixture")
     ui=session.add_mutually_exclusive_group()
     ui.add_argument("--tiles",action="store_true");ui.add_argument("--master",action="store_true")
     args=parser.parse_args(argv)
     try:
-        profile=load_profile(args.profile)
+        profile=load_profile(args.profile,expected_sha=getattr(args,"expected_profile_sha256",None))
         if probe(ROOT)["candidate_host_platform"]!=profile.host_platform:
             raise ReleaseError("Actual host architecture/ABI does not match TEST profile")
+        if args.mode.startswith("service-"):
+            from profile_service import service_command
+            print(json.dumps(service_command(args.profile,profile,args.mode,getattr(args,"output_dir",None)),sort_keys=True))
+            return 0
+        if args.mode=="watch" and args.expected_profile_sha256 is not None:
+            from profile_service import existing_host
+            existing_host(profile)
         if args.mode=="profile-check":
             print(json.dumps({"profile":"test","status":"verified-local-profile","host_platform":profile.host_platform,
                 "baseline_manifest_sha256":profile.baseline_sha,"ci_policy_configured":profile.ci_policy is not None,
