@@ -83,6 +83,23 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         end=request("windows-logistics",logroute+"dashboard","GET",proof("windows-staff"))
         assert end[0]==200 and next(row for row in end[1]["tasks"] if row["id"]==win["id"])["state"]=="completed"
         print("Actual shared Android and Windows owning workboard revision interoperability, separate proofs, stale replay denial passed.")
+        # A manager's internal notice mutation is visible to both native clients;
+        # no external announcement delivery, no extra Android mutation authority.
+        from lfc_foundation.values import new_id
+        notice_id=new_id();notice={"announcement":notice_id,"title":"Synthetic cross-native notice","body":"Test-only internal workboard information"}
+        assert request("windows-logistics",logroute+"announcement-publish","POST",proof("android-staff"),body=notice)[0]!=200
+        assert request("windows-logistics",logroute+"announcement-publish","POST",proof("windows-staff"),body=notice)==(200,{"state":"published"})
+        assert request("windows-logistics",logroute+"announcement-publish","POST",proof("windows-staff"),body=notice)==(200,{"state":"published"})
+        code,notice_view=request("android-staff",android_scope+"/console/operations-dashboard","POST",proof("android-staff"),body={})
+        assert code==200
+        current=[r for r in notice_view["announcements"] if r["id"]==notice_id]
+        assert current==[{"id":notice_id,"title":notice["title"],"body":notice["body"]}]
+        assert request("android-staff",android_scope+"/console/announcement-retract","POST",proof("android-staff"),body={"announcement":notice_id})[0]==404
+        assert request("windows-logistics",logroute+"announcement-retract","POST",proof("windows-staff"),body={"announcement":notice_id})==(200,{"state":"retracted"})
+        code,notice_view=request("android-staff",android_scope+"/console/operations-dashboard","POST",proof("android-staff"),body={})
+        assert code==200 and not any(r["id"]==notice_id for r in notice_view["announcements"])
+        print("Actual internal test notice publish / same-ID replay / withdrawal and cross-native owning view, no external delivery.")
+
         path=scope+"/offline-console/"+state["windows_device"]+"/enroll"
         assert request("windows-offline",path,"POST",proof("windows-staff"),proof("windows-reg-staff"),{})[0]==200
         assert request("windows-offline",path.replace(state["windows_device"],state["android_device"]),"POST",proof("windows-staff"),proof("windows-reg-staff"),{})[0]==404
