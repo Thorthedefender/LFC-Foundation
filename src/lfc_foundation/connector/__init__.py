@@ -6,3 +6,6 @@ __all__ = ["AccountPairing", "PairCode", "AccessSession", "LocalConnector"]
 
 from .client import ConnectionClient, SessionView
 __all__ += ["ConnectionClient", "SessionView"]
+
+from .owner_requests import OwnerRequest, OwnerRequestProof, AuthorizedOwnerRequest
+__all__ += ["OwnerRequest", "OwnerRequestProof", "AuthorizedOwnerRequest"]

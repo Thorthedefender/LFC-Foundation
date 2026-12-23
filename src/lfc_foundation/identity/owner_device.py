@@ -127,6 +127,10 @@ class OwnerDeviceGate:
         self._pending = {}
         self._lock = Lock()
 
+    @property
+    def audience(self):
+        return self._identity.trust.audience
+
     def _check(self, device_id, peer, token):
         # The identity validator rechecks owning actor binding and fresh MFA.
         if type(device_id) is not str:

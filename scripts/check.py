@@ -45,6 +45,8 @@ def main() -> int:
     print(receipts.stdout + receipts.stderr, end="")
     windows_bench = run([sys.executable, str(ROOT / "scripts" / "check_windows_bench.py")], cwd=ROOT, env=env)
     print(windows_bench.stdout + windows_bench.stderr, end="")
+    owner_proof = run([sys.executable, str(ROOT / "scripts" / "check_owner_device_proof.py")], cwd=ROOT, env=env)
+    print(owner_proof.stdout + owner_proof.stderr, end="")
     with tempfile.TemporaryDirectory(prefix="lfc-check-") as temp:
         work = Path(temp)
         artifacts = []

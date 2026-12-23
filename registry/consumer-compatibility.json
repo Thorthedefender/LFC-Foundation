@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "provider": "LFC-Foundation",
-  "provider_version": "0.1.0-dev.33",
+  "provider_version": "0.1.0-dev.52",
   "release_status": "development-candidate",
   "product_acceptance": "pending-owner",
   "edges": [
@@ -12,11 +12,12 @@
         "python-core",
         "provider-policy",
         "local-data",
-        "owner-summary-service"
+        "owner-summary-service",
+        "account-connection"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "evidence": "Foundation dev52 local connector and device request proof; independently repinned consumer integration required; historical runtime pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -28,11 +29,12 @@
         "local-data",
         "synthetic-payments",
         "offline-queue",
-        "owner-summary-service"
+        "owner-summary-service",
+        "account-connection"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "evidence": "Foundation dev52 local connector and device request proof; independently repinned consumer integration required; historical runtime pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -41,11 +43,12 @@
       "required_capabilities": [
         "python-core",
         "web-presentation",
-        "api-contracts"
+        "api-contracts",
+        "account-connection"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "evidence": "Foundation dev52 local connector and device request proof; independently repinned consumer integration required; historical runtime pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -54,11 +57,12 @@
       "required_capabilities": [
         "desktop-portable",
         "api-contracts",
-        "offline-queue"
+        "offline-queue",
+        "account-connection"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "evidence": "Foundation dev52 local connector and device request proof; independently repinned consumer integration required; historical runtime pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -66,11 +70,12 @@
       "plan_commit": "b7fb0cb145334ea4994acdd201297720e03e297b",
       "required_capabilities": [
         "mobile-portable",
-        "api-contracts"
+        "api-contracts",
+        "account-connection"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation local contract/reference/portable tests; separate consumer runtime evidence required",
+      "evidence": "Foundation dev52 local connector and device request proof; independently repinned consumer integration required; historical runtime pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -80,11 +85,12 @@
         "python-core",
         "api-contracts",
         "owner-proof",
-        "owner-summary-service"
+        "owner-summary-service",
+        "owner-device-request"
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Dedicated owner proof validation and synthetic issuer, distinct from generic staff; managed operation authority remains consumer-owned.",
+      "evidence": "Foundation dev52 local connector and device request proof; independently repinned consumer integration required; historical runtime pins remain unchanged.",
       "rollback": "retain former independently pinned artifacts; no promotion or data overwrite"
     }
   ]
