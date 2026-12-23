@@ -1,0 +1,174 @@
+"""Explicit test-only connected bench watch or bounded operator session.
+
+Watch consumes only owner-approved, signed exact CI release evidence; it never
+dispatches Actions or promotes production. Sessions use the same verified
+committed artifact set and hold a local exclusive lease until they end.
+"""
+from argparse import ArgumentParser
+from contextlib import contextmanager
+from hashlib import sha256
+from pathlib import Path
+from subprocess import run
+import fcntl
+import os
+import stat
+import sys
+
+from build import ROOT
+from bench_preflight import probe
+from lfc_foundation.ecosystem.engine import TestHostRuntime,protected_dir,write_new,sync_dir
+from lfc_foundation.ecosystem.manifest import HOSTS,MAX_MANIFEST,ReleaseError
+from lfc_foundation.release.artifacts import read_artifact
+from lfc_foundation.values import encode_canonical,decode_canonical
+from bench_update.cache import GitHubBenchCache
+from bench_update.ci_gate import ReadOnlyActions,_policy
+from bench_update.connected_runtime import ConnectedBenchRuntime,connected_arguments
+from bench_update.github_source import GitHubReleaseSource
+from bench_update.persistent_runtime import PersistentDiagnosticRuntime,private_read
+from bench_update.supervisor import BenchSupervisor
+
+
+@contextmanager
+def watcher_lock(root):
+    root=protected_dir(Path(root).absolute())
+    fd=os.open(root/"watch-process.lock",os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+    try:
+        info=os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:
+            raise ReleaseError("Private watch lock required")
+        try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise ReleaseError("Another local watcher is active") from None
+        yield
+    finally:os.close(fd)
+
+
+def exact_file(path,size,digest):
+    path=Path(path).absolute()
+    raw=read_artifact(path.parent,path.name,size)
+    if sha256(raw).hexdigest()!=digest:raise ReleaseError("Independent trust or policy hash mismatch")
+    return raw
+
+
+def host_binding(cache,host_root,*,runtime=None,baseline=None):
+    """Persist the exact synthetic host identity before any store creation.
+
+    Existing journal state without its original binding is not recoverable
+    automatically; accidental replacement directories never become current.
+    """
+    root=protected_dir(Path(host_root).absolute())
+    marker=root/"host-binding.json"
+    common={"schema_version":1,"profile":"test","host":cache.host,
+            "cache_root":str(cache.root.resolve()),"host_root":str(root.resolve()),
+            "trusted_key_sha256":sha256(cache.key).hexdigest()}
+    if (runtime is None)!=(baseline is None):raise ReleaseError("Complete bootstrap binding required")
+    expected=None
+    if runtime is not None:
+        runtime=Path(runtime).absolute()
+        baseline=Path(baseline).absolute()
+        if len({root.resolve(),cache.root.resolve(),runtime.resolve()})!=3:
+            raise ReleaseError("Separate test-only host, cache and runtime roots required")
+        expected={**common,"runtime_root":str(runtime.resolve()),"bootstrap_manifest_sha256":
+            sha256(read_artifact(baseline,"manifest.json",MAX_MANIFEST)).hexdigest()}
+    journal=root/"state.json"
+    if not marker.exists() and not marker.is_symlink():
+        releases=root/"releases"
+        if expected is None or journal.exists() or journal.is_symlink() or (releases.exists() and any(releases.iterdir())):
+            raise ReleaseError("Existing host binding unavailable")
+        raw=encode_canonical(expected);write_new(marker,raw);sync_dir(root)
+    info=marker.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:
+        raise ReleaseError("Private host binding required")
+    raw=read_artifact(root,marker.name,4096);value=decode_canonical(raw)
+    if (type(value) is not dict or set(value)!=set(common)|{"runtime_root","bootstrap_manifest_sha256"}
+        or any(value.get(k)!=v for k,v in common.items()) or (expected is not None and value!=expected)):
+        raise ReleaseError("Synthetic host binding mismatch")
+    digest=sha256(raw).hexdigest()
+    if journal.exists() or journal.is_symlink():
+        # Refuse a missing/new directory even for a read-only operator session.
+        original=Path(value["runtime_root"])
+        try:identity=decode_canonical(private_read(original,"runtime-marker.json",2048))
+        except (OSError,ValueError):raise ReleaseError("Committed runtime marker missing; manual recovery required") from None
+        if (type(identity) is not dict or identity.get("host_binding_sha256")!=digest or
+                identity.get("bootstrap_manifest_sha256")!=value["bootstrap_manifest_sha256"] or identity.get("profile")!="test"):
+            raise ReleaseError("Committed runtime identity mismatch")
+    return digest
+
+
+def session_arguments(release,args):
+    _,candidate=connected_arguments(release)
+    cmd=list(candidate);cmd.remove("--self-test")
+    master=(args.owner_bind_ipv6,args.owner_inventory)
+    promotion=(args.promotion_baseline,args.promotion_baseline_key,args.promotion_candidate,args.promotion_candidate_key,args.owner_candidate_inventory)
+    if any(master) and (not all(master) or args.tiles):
+        raise ReleaseError("Explicit Master terminal-only inventory and ULA required")
+    if any(promotion) and (not all(promotion) or not all(master)):
+        raise ReleaseError("Explicit isolated Level0 inputs required")
+    if not all(master):
+        i=cmd.index("--owner-service");del cmd[i:i+2]
+    cmd.extend(("--bind",args.bind,"--output",str(args.output),"--lifetime",str(args.lifetime)))
+    for client in args.client:cmd.extend(("--client",client))
+    if args.tiles:cmd.append("--tiles")
+    if all(master):cmd.extend(("--owner-bind-ipv6",master[0],"--owner-inventory",str(master[1])))
+    if all(promotion):
+        for name,value in zip(("--promotion-baseline","--promotion-baseline-key","--promotion-candidate","--promotion-candidate-key","--owner-candidate-inventory"),promotion):
+            cmd.extend((name,str(value)))
+    return cmd
+
+
+def execute(args):
+    if probe(Path.cwd())["candidate_host_platform"]!=args.host_platform:
+        raise ReleaseError("Actual benchmark architecture/ABI mismatch")
+    key=exact_file(args.trusted_key,32,args.trusted_key_sha256)
+    if len(key)!=32:raise ReleaseError("Independent test public key required")
+    cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
+    if args.command=="session":
+        # State verification only; the real runtime is owned by the watcher.
+        host_binding(cache,args.host_root)
+        supervisor=BenchSupervisor(cache,b"",None,args.host_root,TestHostRuntime(),None,None)
+        with supervisor.session_release(inherit_lock=True) as (release,lease_fd):
+            return run([sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*session_arguments(release,args)],
+                cwd=ROOT,pass_fds=(lease_fd,),check=False).returncode
+    policy=exact_file(args.ci_policy,MAX_MANIFEST,args.ci_policy_sha256)
+    _policy(policy) # fail closed before network reads or runtime initialization
+    baseline=args.baseline.absolute()
+    cache._verified(baseline,known_good=True)
+    with watcher_lock(args.host_root):
+        binding=host_binding(cache,args.host_root,runtime=args.runtime,baseline=baseline)
+        diagnostic=PersistentDiagnosticRuntime(args.runtime,args.cert,args.key,baseline,binding)
+        runtime=ConnectedBenchRuntime(diagnostic,key,args.host_platform)
+        try:
+            if diagnostic.fresh:runtime.setup_fresh(baseline)
+            supervisor=BenchSupervisor(cache,policy,ReadOnlyActions(),args.host_root,runtime,args.cert,args.key)
+            def report(result):print("Synthetic connected bench:",result[0],flush=True)
+            if args.once:
+                value=supervisor.tick();report(value)
+                return 0 if value[0] in ("activated","current","rollback-verified","session-active","busy") else 2
+            result=supervisor.watch(on_result=report)
+            return 2 if result and result[0]=="manual-recovery-required" else 0
+        finally:runtime.stop()
+
+
+def main():
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument("--cache",required=True,type=Path);parser.add_argument("--host-root",required=True,type=Path)
+    parser.add_argument("--trusted-key",required=True,type=Path);parser.add_argument("--trusted-key-sha256",required=True)
+    parser.add_argument("--host-platform",required=True,choices=sorted(HOSTS))
+    modes=parser.add_subparsers(dest="command",required=True)
+    watch=modes.add_parser("watch",help="Local automatic approved-CI activation monitor")
+    for name in ("runtime","baseline","cert","key","ci-policy"):watch.add_argument("--"+name,required=True,type=Path)
+    watch.add_argument("--ci-policy-sha256",required=True);watch.add_argument("--once",action="store_true")
+    session=modes.add_parser("session",help="Bounded local terminal or onsite tile test session")
+    session.add_argument("--bind",required=True);session.add_argument("--client",action="append",required=True)
+    session.add_argument("--output",required=True,type=Path);session.add_argument("--lifetime",type=int,default=900)
+    session.add_argument("--tiles",action="store_true")
+    session.add_argument("--owner-bind-ipv6");session.add_argument("--owner-inventory",type=Path)
+    for name in ("promotion-baseline","promotion-baseline-key","promotion-candidate","promotion-candidate-key","owner-candidate-inventory"):
+        session.add_argument("--"+name,type=Path)
+    try:return execute(parser.parse_args())
+    except KeyboardInterrupt:return 0
+    except (ReleaseError,OSError,ValueError):
+        print("Synthetic connected bench configuration or readiness denied.",file=sys.stderr)
+        return 2
+
+
+if __name__=="__main__":raise SystemExit(main())
