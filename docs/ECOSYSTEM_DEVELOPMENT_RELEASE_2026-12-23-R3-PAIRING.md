@@ -1,0 +1,39 @@
+# Round 3 pairing development checkpoint — 2026-12-23
+
+Owner-approved scope: [Round 3 objectives](DEVELOPMENT_ROUND_3_OBJECTIVES.md).
+Sequence8 remains the completed Round 2 physical test record, not a
+stable trust root. This is a new isolated development checkpoint. It
+does not authorize using the new disposable release on the actual Pi.
+
+| Component | Version | Exact artifact source commit |
+|---|---|---|
+| Foundation core/shared | dev65 | `d57bba659e6f349414e3659c346775a4575e848f` |
+| Historical Foundation presentation | dev18 | `b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8` |
+| Staff service | dev33 | `b3f288944c6c5954e122db0d60552b8415601e8d` |
+| Registration service | dev28 | `e47d3e0905ccf917f53dae55f57cf8b366fdb7d7` |
+| Website service | dev30 | `594873c85d6cd861152079e76be6db263d9b02ca` |
+| Owner service | dev27 | `bea8dbc5419967c81bc13496ba0802f6030f671d` |
+| Staff Windows | dev31 | `c9dca97c65d2b04c968e35ec724b8f75cc1a27ef` |
+| Attendee/staff Android | dev25 | `696023b18b93376d8633e617c3a8b6ac305d6fcd` |
+| Master Windows/Android | dev19/dev17 | `f53beb29d9f6a35758ed4139befffb50e1b72728` |
+
+The F65 artifact source and subsequent host-only Foundation PR135
+(021.04, `2e3810788a80a3926bbad0f01b03434d9da6a8c5`) are separate.
+Native source repins verified byte-identical rebuilds. See the
+[exact connected pairing and signed test witness](transactions/021.04-ROUND3_CONNECTED_PAIRING.md)
+for hashes of both manifest candidates, the tested exact cohort, and
+the full locally verified scope. All provider source/contract hashes
+remain available in the independent consuming configuration pins and
+signed manifests; no runtime is installed from this handoff.
+
+Nine-digit audience-bound one-use manual pairing and Android QR scan
+with explicit independent certificate/origin preview were verified on
+actual isolated TLS. Ordinary Android native physical scan, Windows QR
+scan, stable app signing and actual owner ULA remain gates. Stable
+disposable TEST signing with a real normal watcher accepted different
+compatible artifacts and retained databases; signed unreviewed
+candidate rollback, rejected failed CI and replay denial passed in local
+service execution using fabricated CI evidence and offline transport.
+No actual CI, official signing, user trust rotation, physical Pi
+auto-fetch or production. Existing linked migrated-generation guard
+remains unchanged.
