@@ -112,8 +112,8 @@ class CredentialScenario(Scenario):
                 assert runtime.diagnostic.active.root==self.generation
                 with closing(sqlite3.connect(self.generation/"staff"/"staff.sqlite3")) as db:
                     assert db.execute("SELECT name FROM organizations WHERE id=?",(self.org,)).fetchone()==("Synthetic committed credential write",)
-                # Even an artifact-identical, unreviewed new signed sequence
-                # cannot silently switch roots before a successor policy.
+                # A historical downgrade must not switch roots, even after
+                # reviewed same-schema successors are supported.
                 saved=runtime.diagnostic.active._state()
                 self.source.files=dict(third_payload)
                 outcome,report=supervisor.tick()
@@ -132,7 +132,7 @@ def run(old_recipe,new_recipe,scenario_filter=None):
         opts={"test_ed25519_key":ed_key,"test_ed25519_public_sha256":pins["ed25519_public_sha256"],
               "test_p256_key":p_key,"test_p256_public_sha256":pins["p256_public_sha256"]}
         first,second,third=(root/f"sequence{i}" for i in (1,2,3))
-        for seq,recipe,directory in ((1,old_recipe,first),(2,new_recipe,second),(3,new_recipe,third)):
+        for seq,recipe,directory in ((1,old_recipe,first),(2,new_recipe,second),(3,old_recipe,third)):
             assemble(recipe,directory,CHANNEL,HOST,seq,**opts)
             verify(directory,public,CHANNEL,HOST,require_native_receipts=True,p256_key=p256,require_p256=True)
         policy=encode_canonical(POLICY)

@@ -140,7 +140,7 @@ def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=N
         from bench_update.generation_runtime import GenerationDiagnosticRuntime
         return GenerationDiagnosticRuntime(diagnostic,cache,host_root,evidence_sha,clock=cache.clock)
     if baseline_args[1] in ("round2-role","round3-reviewed-pairing"):
-        from bench_update.credential_generation_runtime import CredentialGenerationRuntime,is_target
+        from bench_update.credential_generation_runtime import CredentialGenerationRuntime,is_credential_release
         from bench_update.credential_generation_validation import _source_kind
         from bench_update.operator_status import _ExistingJournal
         original=cache._verified(baseline,known_good=True)
@@ -157,7 +157,7 @@ def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=N
             state=journal.state()
             if state["current"] is not None:
                 _,current=journal._existing(state["current"])
-                if is_target(current):
+                if is_credential_release(current):
                     raise ReleaseError("Committed credential generation requires independent evidence")
     if evidence_sha is not None:
         raise ReleaseError("Generation review requires an exact supported source baseline")
