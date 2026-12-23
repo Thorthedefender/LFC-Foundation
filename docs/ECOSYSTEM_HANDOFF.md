@@ -2,6 +2,8 @@
 
 **Owner-approved next scope:** [Round 3 execution objectives and actual Round 2 physical test closure](DEVELOPMENT_ROUND_3_OBJECTIVES.md). Round 2 hardware testing concluded: physical Pi 2 sequence8 activation, Windows staff operation and private Website HTTPS GET passed; Android manual pairing and Master ULA setup deferred. Actual continuous hands-off test-bench updates and browser/native remaining gates carry forward. Artifact pins below are unchanged.
 
+**Credential generation selected by journal:** [021.16 exact local activation, restart and rollback evidence](transactions/021.16-CREDENTIAL_GENERATION_ACTIVATION.md) demonstrates synthetic signed and simulated-CI review with independent generation evidence; originals retained, missing review and interrupted activation fail closed. Further compatible successor continuity, actual Pi trust and physical acceptance remain separate.
+
 **Credential schema inert generation:** [021.15 exact stage and verify commands](transactions/021.15-CREDENTIAL_GENERATION_STAGE.md) stage only independently reviewed copies for either source cohort, new independent backup custody and exact v2 evidence; original stores/journal preserved, no selection or activation.
 
 **Credential schema operator review:** [021.14 exact copy-only command](transactions/021.14-CREDENTIAL_SCHEMA_OPERATOR_PREVIEW.md) supports both the exact historical role source (Staff16/Reg12) and the reviewed F65 source (Staff16/Reg13), local signed candidate and preserved original stores. No staging, activation, actual Pi trust change or physical update.

@@ -31,9 +31,19 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,clock=time):
         digest,args=connected_arguments(release)
         binding_raw=private_read(root,"host-binding.json",4096)
         binding=decode_canonical(binding_raw)
-        initial,_=_retained_source(journal,binding["bootstrap_manifest_sha256"])
+        initial,initial_manifest=_retained_source(journal,binding["bootstrap_manifest_sha256"])
         _,initial_args=connected_arguments(initial)
-        if initial_args[1]=="round2-department" and args[1]=="round2-role":
+        from .credential_generation_runtime import is_target
+        from .credential_generation_validation import _source_kind,verify_committed
+        credential_source=False
+        if initial_args[1] in ("round2-role","round3-reviewed-pairing"):
+            try:_source_kind(initial,initial_manifest);credential_source=True
+            except (ValueError,ReleaseError):pass
+        if credential_source and is_target(manifest):
+            if evidence_sha256 is None:raise ReleaseError("Reviewed credential generation digest required")
+            proof=verify_committed(root,cache,key,host,release,evidence_sha256,clock=clock)
+            anchor=proof["target_manifest_sha256"];fingerprint=proof["selected_continuity"];migration=True
+        elif initial_args[1]=="round2-department" and args[1]=="round2-role":
             if evidence_sha256 is None:
                 raise ReleaseError("Reviewed generation digest required")
             proof=verify_committed_generation(root,cache,key,host,release,evidence_sha256,clock=clock)
