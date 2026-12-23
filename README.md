@@ -342,3 +342,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **021.11 — separate Master TEST status user service:** [Review and evidence](docs/transactions/021.11-INDEPENDENT_OWNER_STATUS_USER_UNIT.md). Exact configuration-pinned service export and typed status/start/stop with real parser and manager fixture; no service installation or physical acceptance. Registered Android18/Windows20 status-only clients verified separately.
 
 **021.12 — independent local Staff account candidate handoff:** [Exact pins and boundaries](docs/transactions/021.12-LOCAL_STAFF_ACCOUNT_CANDIDATE.md). Staff36/schema18 local invited MFA and private account/password management verified; no existing signed host or consumer adopted these pins yet.
+
+**021.13 — Staff schema18 signed connected boundary:** [Host-only exact pins and evidence](docs/transactions/021.13-STAFF_SCHEMA18_CONNECTED_BOUNDARY.md). Fresh signed F65/Staff36/Reg30/Website33/Owner31 healthy; existing schema16 update denied with healthy rollback/replay denial. Explicit owning copy migration [17,18] preserved source stores. No actual deployment or native update.
