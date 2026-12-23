@@ -41,3 +41,17 @@ Proposed next round after Round 2 engineering and hardware acceptance:
 6. **Acceptance and hardening:** real device/peripheral/accessibility tests, network/security and identity configuration, signed Windows/Android release process, documented compatibility and restoration exercises; prioritize fixes from Round 2 product testing.
 
 Round 3 remains a draft. Thor may reorder, expand or reject any item. No production rollout, live payments, real credentials or destructive operations are implied by the draft.
+
+## December 23 engineering handoff — current Round 2 scope
+
+See the [exact sequence 7 local development handoff](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R2-DEPARTMENT.md) and [Pi 2 operator runbook](ROUND2_PI2_OPERATOR_RUNBOOK.md). Round 2 local engineering scope has working synthetic implementations and coordinated signed development evidence; product/physical/production acceptance is explicitly separate.
+
+| Workstream | Verified local engineering | Remaining acceptance / owner gate |
+|---|---|---|
+| Test bench / release | Explicit signed offline first baseline, protected host/runtime, actual connected account and diagnostic readiness, stable TEST key sequence, CI signature and required-job denial, exact rollback/continuity, read-only status/wake history and timestamped redacted error reports. | Actual Pi 2 ARM313 runtime and private LAN/device acceptance, owner-local reusable test signing custody, approved exact CI policy/run and publication. No Actions without prior explicit approval. |
+| Master native Level 0 | Both native builds and actual portable TLS bound owner/device update requests, database/server/app status, registered owner-device enrollment/revocation, independent typed simulated Website/ordinary Android/Staff Windows/main-server promotions and rollback. | Physical Windows/Android/IPv6/key storage, owner review of real target inventory and separate manual authorization for every production destination. Ordinary account authority remains separate. |
+| Staff Windows HR | Named roster, invitations with second reviewer, offboard, scoped role and shift staffing review, attendance workflow, reviewed primary department assign/clear, actual C++/Staff TLS and stale/foreign denial. | Native device/UI/peripheral and owner HR workflow acceptance; no real personnel records or payroll scope. |
+| Ordinary Android | Dev23 replacement-clock regression only; protected existing attendee/staff compatibility and paired TLS checked. | Physical native and OS signature continuity; no feature expansion in Round 2. |
+| Website | Website28 actual current public and protected desktop/mobile Chrome and TLS, corrected strict editorial grant receipt/final-time readiness race. | Test-bench hardware/LAN presentation; canonical production DNS/TLS only with separate approval. |
+| Test DB lifecycle | Typed create/migrate/update/reset/delete, guarded disposable state, backup/isolated restore and continuity using both Master client contracts. | Existing bench/real data destructive operations require explicit separate owner approval. |
+| Round 3 | Draft above is ready for Thor's review. | No Round 3 scope is treated as accepted merely by completing the Round 2 local implementation. |
