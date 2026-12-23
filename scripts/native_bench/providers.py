@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -40,6 +40,7 @@ def build_providers(root:Path, candidate:Path, lifetime:int):
         from reg_system.integration import StaffEventClient
         from reg_system.webapi import RegistrationProvider,RegistrationServer
         from reg_system.identity.session import ANDROID_CLIENT,ANDROID_AUDIENCE
+        from reg_system.identity import AttendeeAuthority
         from reg_system.desk import DeskProvider,DeskServer
         from reg_system.offline.transport import OfflineProvider,OfflineServer
         from reg_system.payments import SyntheticRail
@@ -147,11 +148,13 @@ def build_providers(root:Path, candidate:Path, lifetime:int):
             admin.fee_policy(rt,scope,1,0,0)
         attendee_trust=TrustPolicy("https://attendee.synthetic.invalid",ANDROID_AUDIENCE,"attendee",max_access_seconds=1800)
         ai=SyntheticAuthority(Config(profile="test"),attendee_trust,clock=clock)
-        ap=ai.issue(new_id(),"reg.attendee.read-self reg.order.read-self").access
+        attendee_subject=new_id()
+        ap=ai.issue(attendee_subject,"reg.attendee.read-self reg.order.read-self").access
         class AttendeeProof:
             def inspect(self,token):
                 claims=ai.inspect(token);claims["lfc_account_verified"]=claims.get("active") is True;return claims
-        android_reg=serve(RegistrationServer(RegistrationProvider(regroot,attendee_trust,AttendeeProof(),staff_client,profile="test",clock=clock,rail=rail,settlement_key=signing.public_key().public_bytes_raw(),badge_credential=credential,client=ANDROID_CLIENT),tls,profile="test"))
+        attendee_proof=AttendeeProof()
+        android_reg=serve(RegistrationServer(RegistrationProvider(regroot,attendee_trust,attendee_proof,staff_client,profile="test",clock=clock,rail=rail,settlement_key=signing.public_key().public_bytes_raw(),badge_credential=credential,client=ANDROID_CLIENT),tls,profile="test"))
         endpoints={"android-attendee":android_reg}
         for native,s_trust,r_trust,s_issuer,r_issuer,tag in ((True,staff_trust,reg_trust,si,ri,"android"),(False,legacy_trust,legacy_reg,li,lri,"windows")):
             desk=serve(DeskServer(DeskProvider(regroot,r_trust,r_issuer,Directory(),grants,staff_client,credential,rail,signing.public_key().public_bytes_raw(),profile="test",clock=clock),tls,profile="test"))
@@ -175,11 +178,29 @@ def build_providers(root:Path, candidate:Path, lifetime:int):
         public_client=PublicStaffClient(public,client_tls,profile="test",scopes=(Scope(org,event),))
         endpoints["website-public"]=serve(LocalServer(0,runtime,tls,assets,webroot,staff_public=public_client))
 
-        proof_dir=root/"proofs";proof_dir.mkdir(mode=0o700)
-        proofs={"android-attendee":ap,"android-staff":st,"android-reg-staff":rt,"windows-staff":wt,"windows-reg-staff":wrt}
-        for name,token in proofs.items():
-            fd=os.open(proof_dir/(name+".txt"),os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
-            with os.fdopen(fd,"w") as f:f.write(token+"\n")
         state={"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
                "badge_public_key":badge_key.public_key().public_bytes_raw().hex(),"ports":{k:int(v.rsplit(":",1)[1]) for k,v in endpoints.items()}}
+        if account_binding is None:
+            # Historical explicitly signed kit only; new account mode never creates these files.
+            proof_dir=root/"proofs";proof_dir.mkdir(mode=0o700)
+            proofs={"android-attendee":ap,"android-staff":st,"android-reg-staff":rt,"windows-staff":wt,"windows-reg-staff":wrt}
+            for name,token in proofs.items():
+                fd=os.open(proof_dir/(name+".txt"),os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+                with os.fdopen(fd,"w") as f:f.write(token+"\n")
+        else:
+            from lfc_foundation.identity import IdentityValidator
+            from .account_gateway import start_account_gateway
+            with LocalStore(StoreConfig(regroot,"LFC-Reg-System","test")) as store:
+                attendee_actor=AttendeeAuthority(store,attendee_trust,attendee_proof,clock=clock).onboard(ap)
+            class AttendeeDirectory:
+                def resolve(self,seen,subject):
+                    return SubjectBinding(attendee_actor,"attendee",True) if (seen,subject)==(attendee_trust.issuer,attendee_subject) else None
+            verified=lambda proof,trust,authority,directory: (SecretValue(proof.encode()),IdentityValidator(trust,authority,directory,clock=clock))
+            staff_directory=Directory()
+            credentials={
+                "android-attendee":(attendee_actor,verified(ap,attendee_trust,attendee_proof,AttendeeDirectory()),None),
+                "android-staff":(staff_actor,verified(st,staff_trust,si,staff_directory),verified(rt,reg_trust,ri,staff_directory)),
+                "windows-staff":(staff_actor,verified(wt,legacy_trust,li,staff_directory),verified(wrt,legacy_reg,lri,staff_directory)),
+            }
+            state["gateway"]=cleanup.enter_context(start_account_gateway(root,state,account_binding,client_tls,credentials,clock))
         yield state
