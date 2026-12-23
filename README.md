@@ -300,3 +300,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.72 — local supervisor status:** [Evidence](docs/transactions/020.72-LOCAL_SUPERVISOR_STATUS.md). The host-only `status` CLI reads the existing verified, redacted journal and bounded wake history (including informational queued expiration); it cannot initialize, fetch, recover, activate or claim live health.
 
 **020.74 — scoped Windows role-adjustment routes:** Foundation dev.62 adds six exact Staff single-proof console commands for reviewed ordinary staff role transitions. No generic routing, Android/website/owner lane extension, or actual grant authority. Current signed sequence7 remains F61. See [transaction evidence](docs/transactions/020.74-WINDOWS_ROLE_ROUTES.md).
+
+**020.75 — exact role cohort:** F62/Staff32/Reg27/Website29/Owner26, independent role review/request route, preserved historical selectors. [Evidence](docs/transactions/020.75-ROLE_COHORT.md). No physical acceptance or Actions.
