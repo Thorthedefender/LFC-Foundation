@@ -37,10 +37,16 @@ class WakeMailbox:
         finally:os.close(fd)
 
     def _read(self):
-        if not self.path.exists() and not self.path.is_symlink():return []
-        info=self.path.lstat()
+        return self.read_records(self.root)
+
+    @staticmethod
+    def read_records(root):
+        """Validate a bounded snapshot under the caller's mailbox lock."""
+        path=root/"wake-request.json"
+        if not path.exists() and not path.is_symlink():return []
+        info=path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.geteuid() or info.st_mode&0o077:raise ValueError("Invalid wake record")
-        value=decode_canonical(read_artifact(self.root,self.path.name,128*1024))
+        value=decode_canonical(read_artifact(root,path.name,128*1024))
         if (type(value) is not dict or set(value)!={"schema_version","profile","requests"}
             or type(value["schema_version"]) is not int or value["schema_version"]!=1 or value["profile"]!="test"
             or type(value["requests"]) is not list or len(value["requests"])>LIMIT):
