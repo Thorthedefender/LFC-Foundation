@@ -47,6 +47,7 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
         self.host_binding=host_binding
         marker={"schema_version":1,"profile":"test","bootstrap_manifest_sha256":digest,"host_binding_sha256":host_binding}
         self.bootstrap_digest=digest
+        self.last_readiness_failure=None
         self.fresh=not any(root.iterdir())
         if self.fresh:
             super().__init__(root,cert,key)
@@ -96,6 +97,7 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
 
     def activate(self,release):
         """Exact local diagnostics with bounded complete-line startup readiness."""
+        self.last_readiness_failure=None
         self._verify_runtime(release)
         self.stop()
         try:
@@ -103,6 +105,7 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
                 row=self._row(release,lane)
                 foundation=self._row(release,self._foundation_lane(release,lane))["version"]
                 args=self._args(release,lane)
+                self.last_readiness_failure=lane+"-doctor-denied"
                 doctor=subprocess.run([*args,"doctor"],cwd=self.root,capture_output=True,
                     text=True,check=True,timeout=DOCTOR_SECONDS)
                 status=json.loads(doctor.stdout)
@@ -112,11 +115,13 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
                 tls=lane in ("website-service","owner-service")
                 if lane=="website-service":args+=["--cert",str(self.cert),"--key",str(self.key)]
                 if lane=="owner-service":args+=["--test-tls-cert",str(self.cert),"--test-tls-key",str(self.key)]
+                self.last_readiness_failure=lane+"-startup-denied"
                 process=subprocess.Popen([*args,"serve"],cwd=self.root,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
                 self.processes[lane]=(process,None)
                 port=read_startup(process,deadline=monotonic()+STARTUP_SECONDS)
                 self.processes[lane]=(process,("https" if tls else "http")+"://127.0.0.1:"+str(port))
             if not self.health(release):raise ReleaseError("Bounded diagnostic health failed")
+            self.last_readiness_failure=None
         except Exception:
             self.stop()
             raise
@@ -126,15 +131,20 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
         def probe(deadline):
             if set(self.processes)!=set(SERVICES):raise ReleaseError("Missing diagnostic service")
             for lane,(process,url) in self.processes.items():
+                self.last_readiness_failure=lane+"-process-denied"
                 if process.poll() is not None or url is None:raise ReleaseError("Diagnostic process unavailable")
                 owner,_,_=SERVICES[lane]
                 expected=(owner,self._row(release,lane)["version"],self._row(release,self._foundation_lane(release,lane))["version"])
                 opener=self.https if url.startswith("https:") else self.http
                 for route in ("/healthz","/readyz"):
+                    self.last_readiness_failure=lane+"-endpoint-denied"
                     remaining=deadline-monotonic()
                     if remaining<=0:raise ReleaseError("Diagnostic readiness deadline")
                     verify_endpoint(opener,url+route,expected,min(3,remaining))
-        return bounded_health(probe,seconds=HEALTH_SECONDS)
+        self.last_readiness_failure=None
+        result=bounded_health(probe,seconds=HEALTH_SECONDS)
+        if result:self.last_readiness_failure=None
+        return result
 
     def setup_fresh(self,release):
         if not self.fresh:raise ReleaseError("Existing synthetic runtime cannot be initialized again")

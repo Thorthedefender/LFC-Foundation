@@ -25,6 +25,7 @@ from lfc_foundation.values import new_id,format_timestamp,encode_canonical
 from bench_update.cache import GitHubBenchCache,CHANNEL
 from bench_update.automatic import auto_once
 from bench_update.connected_runtime import ConnectedBenchRuntime,connected_arguments
+from bench_update.reports import BenchReportLog, record_safely
 from test_ci_gate import Reader,POLICY,proof
 from test_github_bench_release import Source
 
@@ -68,7 +69,8 @@ def execute(cohort,public_key):
             ci,sig=proof(policy,manifest,signer);files.update({"ci-evidence.json":ci,"ci-evidence.ed25519":sig})
             return files
         source=Source(candidate(1));cache=GitHubBenchCache(root/"cache",source,public,host)
-        runtime=ConnectedBenchRuntime(DiagnosticBenchRuntime(root/"runtime",cert,key),public,host)
+        runtime=ConnectedBenchRuntime(DiagnosticBenchRuntime(root/"runtime",cert,key),public,host,
+            report_failure=lambda phase,release:record_safely(cache.root/"reports","connected-readiness",host,phase,release))
         # Initial migration must see the independently signed staged bootstrap,
         # not the original manifest signed with a different key.
         stage=root/"bootstrap";stage.mkdir(mode=0o700)
@@ -94,6 +96,10 @@ def execute(cohort,public_key):
             source.files=candidate(2,unreviewed=True)
             result,report=tick(Reader());assert result=="rollback-verified",result
             assert report["current"]["sequence"]==1
+            reports=[row[3] for row in BenchReportLog(cache.root/"reports")._records()]
+            assert any(r["component"]=="connected-readiness" and r["result"]=="cohort-denied"
+                       and r["release"] is None for r in reports)
+            assert any(r["component"]=="host-updater" and r["result"]=="rollback-verified" for r in reports)
             assert tick(Reader())[0]=="replay-denied"
             source.files=candidate(3)
             result,report=tick(Reader());assert result=="activated",result

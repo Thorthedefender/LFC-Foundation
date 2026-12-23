@@ -7,7 +7,7 @@ a replacement for the persistent diagnostic stores or their continuity check.
 from hashlib import sha256
 from pathlib import Path
 from time import time
-from subprocess import DEVNULL, run
+from subprocess import DEVNULL, TimeoutExpired, run
 import sys
 
 from lfc_foundation.ecosystem.engine import TestHostRuntime
@@ -16,6 +16,7 @@ from lfc_foundation.ecosystem.manifest import (MAX_MANIFEST, ReleaseError, parse
 from lfc_foundation.release.artifacts import read_artifact
 from native_bench import identity_cohort, round2_cohort, attendance_cohort, wake_cohort, department_cohort
 from .cache import CHANNEL
+from .reports import RESULTS,release_details
 from account_bench import FOUNDATION, PINNED, OWNER_SERVICE, WEBSITE_ROUND2
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -60,54 +61,102 @@ def connected_arguments(release):
 class ConnectedBenchRuntime(TestHostRuntime):
     """Host-local adapter that requires both account and diagnostic readiness."""
 
-    def __init__(self,diagnostic,public_key,host,*,clock=time):
+    def __init__(self,diagnostic,public_key,host,*,clock=time,report_failure=None):
         if not isinstance(diagnostic,TestHostRuntime):raise ReleaseError("Synthetic diagnostic runtime required")
         if type(public_key) is not bytes or len(public_key)!=32:raise ReleaseError("Independent signed test release trust required")
         self.diagnostic=diagnostic
         self.public_key,self.host,self.clock=public_key,host,clock
+        if report_failure is not None and not callable(report_failure):
+            raise ReleaseError("Invalid readiness reporter")
+        self._report_failure=report_failure
         self._approved_manifest=None
+        self._active_details=None
+
+    def _emit(self,result,details=None):
+        # Only an allowlisted phase and verified release projection leave the
+        # adapter. No subprocess text, path, traceback, key or proof.
+        if self._report_failure is None or result not in RESULTS["connected-readiness"]:return
+        try:self._report_failure(result,details)
+        except Exception:pass
+
+    def _diagnostic_result(self,fallback):
+        value=getattr(self.diagnostic,"last_readiness_failure",None)
+        return value if type(value) is str and value in RESULTS["connected-readiness"] else fallback
 
     def _verified_arguments(self,release,*,known_good=True):
         release=Path(release).absolute()
         manifest=read_artifact(release,"manifest.json",MAX_MANIFEST)
-        verify_release(manifest,read_artifact(release,"manifest.ed25519",64),self.public_key,
+        verified=verify_release(manifest,read_artifact(release,"manifest.ed25519",64),self.public_key,
             channel=CHANNEL,host_platform=self.host,clock=self.clock,known_good=known_good)
         digest,args=connected_arguments(release)
         if digest!=sha256(manifest).hexdigest():raise ReleaseError("Signed connected manifest changed during validation")
-        return digest,args
+        # Projection is from the just verified bytes, never a reporting-only
+        # read or a second authenticity decision.
+        details=None
+        if self._report_failure is not None:
+            try:details=release_details(verified)
+            except Exception:pass
+        return digest,args,details
 
     def prepare(self,current):
-        return self.diagnostic.prepare(current)
+        try:return self.diagnostic.prepare(current)
+        except Exception:
+            self._emit("backup-preflight-denied",self._active_details)
+            raise
 
     def continuity(self,expected):
-        return self.diagnostic.continuity(expected)
+        try:
+            result=self.diagnostic.continuity(expected)
+            if not result:self._emit("continuity-denied",self._active_details)
+            return result
+        except Exception:
+            self._emit("continuity-denied",self._active_details)
+            raise
 
     def setup_fresh(self,release):
         self._verified_arguments(release,known_good=False)
         self.diagnostic.setup_fresh(release)
 
     def activate(self,release):
-        digest,args=self._verified_arguments(release)
+        try:
+            digest,args,details=self._verified_arguments(release)
+        except Exception:
+            self._emit("cohort-denied")
+            raise
         self.stop()
+        phase="account-probe-denied"
         try:
             # Run serially instead of loading two complete stacks concurrently
             # on a memory-constrained bench. All fixture state is disposable.
-            run([sys.executable,"-E",str(ROOT/"account_bench.py"),*args],cwd=ROOT,
-                stdin=DEVNULL,stdout=DEVNULL,stderr=DEVNULL,check=True,timeout=300)
+            try:
+                run([sys.executable,"-E",str(ROOT/"account_bench.py"),*args],cwd=ROOT,
+                    stdin=DEVNULL,stdout=DEVNULL,stderr=DEVNULL,check=True,timeout=300)
+            except TimeoutExpired:
+                phase="account-probe-timeout"
+                raise
+            phase="diagnostic-activation-denied"
             self.diagnostic.activate(release)
+            phase="diagnostic-health-denied"
             if not self.diagnostic.health(release):raise ReleaseError("Diagnostic readiness denied")
             self._approved_manifest=digest
+            self._active_details=details
         except Exception:
+            if phase.startswith("diagnostic-"):phase=self._diagnostic_result(phase)
+            self._emit(phase,details)
             self.stop()
             raise ReleaseError("Connected runtime readiness denied") from None
 
     def health(self,release):
         if release is None:return self._approved_manifest is None and self.diagnostic.health(None)
         try:
-            digest,_=self._verified_arguments(release)
-            return self._approved_manifest==digest and self.diagnostic.health(release)
+            digest,_,_=self._verified_arguments(release)
+            if self._approved_manifest!=digest:return False
+            healthy=self.diagnostic.health(release)
+            if not healthy:self._emit(self._diagnostic_result("diagnostic-health-denied"),self._active_details)
+            return healthy
         except (OSError,ValueError,ReleaseError):return False
 
     def stop(self):
         self._approved_manifest=None
+        self._active_details=None
         self.diagnostic.stop()

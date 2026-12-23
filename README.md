@@ -280,3 +280,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.65 — Android23 paired regression only:** [Evidence](docs/transactions/020.65-ANDROID23_PAIRED_REGRESSION.md). Exact signed replacement clock-boundary repair, current explicit Android23 paired test allowance and signed local sequence6; older selectors retain their exact original probe.
 
 **020.66 — exact connected department affiliation cohort:** [Evidence](docs/transactions/020.66-DEPARTMENT_CONNECTED_COHORT.md). Explicit F61/Staff31/Reg26/Website28/Owner25 selector, reviewed Windows department operations with Android/browser isolation, actual same-event TLS and existing bound Master wake/owner authority.
+
+**020.67 — connected readiness diagnostics:** [Evidence](docs/transactions/020.67-CONNECTED_READINESS_REPORTS.md). Bounded UTC-stamped local gate failures distinguish account probe, owning diagnostic lane and continuity without raw error text or new authority.

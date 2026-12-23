@@ -23,6 +23,7 @@ from lfc_foundation.values import encode_canonical,decode_canonical
 from bench_update.cache import GitHubBenchCache
 from bench_update.ci_gate import ReadOnlyActions,_policy
 from bench_update.connected_runtime import ConnectedBenchRuntime,connected_arguments
+from bench_update.reports import record_safely
 from bench_update.github_source import GitHubReleaseSource
 from bench_update.persistent_runtime import PersistentDiagnosticRuntime,private_read
 from bench_update.supervisor import BenchSupervisor
@@ -157,7 +158,8 @@ def execute(args):
     with watcher_lock(args.host_root):
         binding=host_binding(cache,args.host_root,runtime=args.runtime,baseline=baseline)
         diagnostic=PersistentDiagnosticRuntime(args.runtime,args.cert,args.key,baseline,binding)
-        runtime=ConnectedBenchRuntime(diagnostic,key,args.host_platform)
+        runtime=ConnectedBenchRuntime(diagnostic,key,args.host_platform,
+            report_failure=lambda phase,release:record_safely(cache.root/"reports","connected-readiness",cache.host,phase,release))
         try:
             if diagnostic.fresh:runtime.setup_fresh(baseline)
             supervisor=BenchSupervisor(cache,policy,ReadOnlyActions(),args.host_root,runtime,args.cert,args.key)
