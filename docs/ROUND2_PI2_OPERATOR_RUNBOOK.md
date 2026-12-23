@@ -38,8 +38,9 @@ adds Staff migration16. An already initialized sequence7 Staff15 test
 store cannot be upgraded implicitly: the stable-key normal watcher refuses
 the transition and restores the previous healthy release. The local
 [copy-only migration preview](transactions/020.77-EXACT_SCHEMA_MIGRATION_PREVIEW.md)
-is available under the same reusable test key, but never authorizes
-activation. A new disposable test root remains the safe path for current
+is available under the same reusable test key, and explicit
+[inert generation staging](transactions/020.78-EXACT_ISOLATED_STORE_GENERATION.md)
+can prepare a new verified copy. Neither authorizes activation. A new disposable test root remains the safe path for current
 cohorts once physical testing resumes; keep old roots intact.
 
 ## 2. First test bench initialization (one time only)

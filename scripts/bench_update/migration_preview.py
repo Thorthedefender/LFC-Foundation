@@ -15,6 +15,7 @@ from lfc_foundation.ecosystem.manifest import (MAX_MANIFEST, ReleaseError, verif
     verify_artifacts, verify_compatibility)
 from lfc_foundation.ecosystem.compatibility import verify_service_runtime_pins
 from lfc_foundation.ecosystem.engine import write_new
+from lfc_foundation.ecosystem.bench import SERVICES
 from lfc_foundation.recovery.health import verify_connection, schema_digest
 from lfc_foundation.release.artifacts import read_artifact
 from lfc_foundation.values import decode_canonical, encode_canonical
@@ -23,6 +24,7 @@ from .connected_runtime import connected_arguments
 from .local_bootstrap import require_no_local_bootstrap
 from .operator_status import _binding, _ExistingJournal, _locked, _private, _root
 from .persistent_runtime import CONFIG, private_read
+from .migration_generation import stage_generation, store_state
 
 LIMIT = 16 * 1024 * 1024
 NAME = re.compile(r"[a-z][a-z0-9_]{0,79}")
@@ -90,7 +92,15 @@ def _candidate(path,key,host,expected):
     return data
 
 
-def preview(root,cache,key,host,candidate,expected_current,expected_candidate):
+def _snapshot(root,store,owner,schema):
+    db=_root(root/store)/(store+".sqlite3")
+    _check(_private(db,stat.S_ISREG).st_size<=LIMIT)
+    with _connect(db) as conn:
+        verify_connection(conn,owner,schema)
+        return _image(conn)
+
+
+def preview(root,cache,key,host,candidate,expected_current,expected_candidate,*,expected_source_state=None):
     """Read a bound test host under existing locks; run migration on a disposable copy."""
     _check(type(key) is bytes and len(key)==32)
     require_no_local_bootstrap(root)
@@ -116,12 +126,21 @@ def preview(root,cache,key,host,candidate,expected_current,expected_candidate):
         runtime=_root(binding["runtime_root"])
         _check(candidate!=runtime and candidate not in runtime.parents and runtime not in candidate.parents)
         marker=private_read(runtime,"runtime-marker.json",2048)
-        old_schema=decode_canonical(marker)["schemas"]["staff"]
+        schemas=decode_canonical(marker)["schemas"]
+        old_schema=schemas["staff"]
+        originals={store:_snapshot(runtime,store,owner,schemas[store])
+                   for owner,_,store in SERVICES.values() if store}
+        source_state=store_state(originals,schemas)
+        state_sha=_digest(encode_canonical(source_state))
+        staging=expected_source_state is not None
+        if staging:
+            _check(state_sha==expected_source_state and target["sequence"]>state["highwater"])
         db=_root(runtime/"staff")/"staff.sqlite3"
         _check(_private(db,stat.S_ISREG).st_size<=LIMIT)
         with _connect(db) as conn:
             verify_connection(conn,"LFC-Staff-System",old_schema)
             original=_image(conn)
+            _check(original==originals["staff"])
             before=_rows(conn)
             schema_before=_schema_rows(conn)
             migrations=conn.execute("SELECT number,checksum,applied_at FROM lfc_schema_migrations ORDER BY number").fetchall()
@@ -134,7 +153,9 @@ def preview(root,cache,key,host,candidate,expected_current,expected_candidate):
             rows={r["id"]:r for r in target["artifacts"]}
             _check(rows["staff-service"]["version"]=="0.1.0-dev.32")
             _check(next(r for r in old["artifacts"] if r["id"]=="staff-service")["version"]=="0.1.0-dev.31")
-            for lane in ("foundation-core","foundation-shared","staff-service"):
+            lanes=("foundation-core","foundation-shared","staff-service")
+            if staging:lanes+=("foundation-legacy-core","foundation-legacy-shared","registration-service","website-service","owner-service")
+            for lane in lanes:
                 row=rows[lane];raw=read_artifact(candidate,row["name"],row["size"])
                 _check(len(raw)==row["size"] and _digest(raw)==row["sha256"])
                 write_new(release/row["name"],raw)
@@ -148,7 +169,7 @@ def preview(root,cache,key,host,candidate,expected_current,expected_candidate):
             _check(doctor.returncode==0 and json.loads(doctor.stdout)["ready"] is True)
             with _connect(copydb) as conn:
                 new_schema=schema_digest(conn);verify_connection(conn,"LFC-Staff-System",new_schema)
-                target_image_sha=_digest(_image(conn))
+                migrated=_image(conn);target_image_sha=_digest(migrated)
                 after=_rows(conn)
                 _check(set(after)-set(before)==NEW_TABLES and all(after[t]==v for t,v in before.items()))
                 _check(all(after[t][1]==0 for t in NEW_TABLES))
@@ -160,18 +181,28 @@ def preview(root,cache,key,host,candidate,expected_current,expected_candidate):
                               ("index","staff_role_requests_scope","staff_role_change_requests")})
                 changed=conn.execute("SELECT number,checksum,applied_at FROM lfc_schema_migrations ORDER BY number").fetchall()
                 _check(changed[:-1]==migrations and changed[-1][0]==16)
-        # Neither previous data nor current journal nor binding changed.
-        with _connect(db) as conn:
-            verify_connection(conn,"LFC-Staff-System",old_schema)
-            _check(_image(conn)==original)
-        _check(private_read(root,"state.json",8192)==state_bytes and
-               private_read(runtime,"runtime-marker.json",2048)==marker and
-               private_read(root,"host-binding.json",4096)==binding_bytes)
-        _check(_candidate(candidate,key,host,expected_candidate)==target)
-        return {"profile":"test","operation":"isolated-staff-migration-preview","status":"verified-copy-only",
+            # Verify every source store and all bound state again, while locked.
+            def recheck():
+                _check(all(_snapshot(runtime,store,owner,schemas[store])==originals[store]
+                           for owner,_,store in SERVICES.values() if store))
+                _check(private_read(root,"state.json",8192)==state_bytes and
+                       private_read(runtime,"runtime-marker.json",2048)==marker and
+                       private_read(root,"host-binding.json",4096)==binding_bytes)
+                _check(private_read(runtime,"test-config.json",1024)==config_raw)
+                _check(journal._existing(state["current"])==(previous,old))
+                _check(_candidate(candidate,key,host,expected_candidate)==target)
+            recheck()
+            stage=None
+            if staging:
+                stage=stage_generation(root,target,release,expected_current,expected_candidate,
+                                       _digest(binding_bytes),originals,schemas,migrated,new_schema,
+                                       _snapshot,recheck)
+        return {"profile":"test","operation":"isolated-staff-migration-preview" if stage is None else "isolated-store-generation-stage","status":"verified-copy-only" if stage is None else "staged-not-activated",
                 "current_manifest_sha256":expected_current,"candidate_manifest_sha256":expected_candidate,
                 "migration":16,"previous_schema_sha256":old_schema,"target_schema_sha256":new_schema,
                 "source_store_sha256":_digest(original),"target_store_sha256":target_image_sha,
                 "original_store_preserved":True,"old_rows_preserved":True,"added_tables_empty":True,
                 "candidate_sequence_consumed":target["sequence"]<=state["highwater"],
+                "source_stores":source_state,"source_state_sha256":state_sha,
+                "staged_generation":stage,
                 "activation_authorized":False,"github_actions_authorized":False}

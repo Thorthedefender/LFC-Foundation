@@ -138,11 +138,12 @@ def execute(args):
         except (TypeError,RuntimeError):raise ReleaseError("Invalid existing status input") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
-    if args.command=="migration-preview":
+    if args.command in ("migration-preview","migration-stage"):
         from bench_update.migration_preview import preview
         try:
             result=preview(args.host_root,args.cache,key,args.host_platform,args.candidate,
-                           args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256)
+                           args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,
+                           expected_source_state=getattr(args,"expected_source_state_sha256",None))
         except Exception:raise ReleaseError("Local migration rehearsal denied") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
@@ -213,6 +214,12 @@ def main():
     migration.add_argument("--candidate",required=True,type=Path)
     migration.add_argument("--expected-current-manifest-sha256",required=True)
     migration.add_argument("--expected-candidate-manifest-sha256",required=True)
+    stage=modes.add_parser("migration-stage",help="Stage exact reviewed isolated TEST stores; never activate.")
+    stage.add_argument("--candidate",required=True,type=Path)
+    stage.add_argument("--expected-current-manifest-sha256",required=True)
+    stage.add_argument("--expected-candidate-manifest-sha256",required=True)
+    stage.add_argument("--expected-source-state-sha256",required=True)
+    stage.add_argument("--confirm-test-generation",action="store_true",required=True)
     modes.add_parser("wake-plan",help="Read current exact committed review for a local test-only check request.")
     wake=modes.add_parser("request-check",help="Queue an earlier normal CI check, not approval or activation.")
     wake.add_argument("--request-id",required=True);wake.add_argument("--expected-manifest-sha256",required=True)
