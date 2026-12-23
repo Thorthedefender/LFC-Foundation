@@ -126,6 +126,9 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
                 {"X-LFC-Reg-Proof":"not-allowed"})[0]==403
     assert offline("android-staff",s,sp["device"],"revoke",{})=={"state":"revoked"}
     assert offline("windows-staff",w,wp["device"],"revoke",{})=={"state":"revoked"}
+    if state.get("hr_identity"):
+        from .identity_hr_selftest import verify_identity_hr
+        verify_identity_hr(console,call,route,scope,w,s,new_id,state["fixture_epoch_base"])
     assert reg("session-close")=={"state":"closed"}
     for client,token in (("android-attendee",a),("windows-staff",w),("android-staff",s)):
         assert ok("POST",client+"/logout",{},token)=={"status":"logged-out"}

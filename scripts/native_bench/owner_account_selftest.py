@@ -28,8 +28,8 @@ def verify_owner(state):
         status,report=invoke(c,"summary-status",{"session":sessions[c]})
         assert status==200 and report["status"]=="ready" and report["reference_aligned"] is True
         staff=report["providers"]["LFC-Staff-System"]["data"];reg=report["providers"]["LFC-Reg-System"]["data"]
-        assert staff["provider_version"]==("0.1.0-dev.25" if state["round2_hr"] else "0.1.0-dev.23") and staff["active_staff"]>=2
-        assert reg["provider_version"]==("0.1.0-dev.22" if state["round2_hr"] else "0.1.0-dev.21") and (reg["confirmed_orders"],reg["badge_count"],reg["checked_in"])==(1,2,2)
+        assert staff["provider_version"]==("0.1.0-dev.26" if state.get("hr_identity") else "0.1.0-dev.25" if state["round2_hr"] else "0.1.0-dev.23") and staff["active_staff"]>=2
+        assert reg["provider_version"]==("0.1.0-dev.23" if state.get("hr_identity") else "0.1.0-dev.22" if state["round2_hr"] else "0.1.0-dev.21") and (reg["confirmed_orders"],reg["badge_count"],reg["checked_in"])==(1,2,2)
         assert reg["finance"]["captured_minor"]==2000 and reg["synthetic_only"] is True
         assert "Synthetic connected attendee" not in json.dumps(report)
     assert invoke("android","summary-status",{"session":sessions["windows"]})[0]==403
@@ -75,5 +75,8 @@ def verify_owner(state):
         assert code==200 and report["status"]=="ready" and report["reference_aligned"] is True
         reg=report["providers"]["LFC-Reg-System"]["data"]
         assert (reg["confirmed_orders"],reg["badge_count"],reg["checked_in"])==(1,2,2)
+    if owner.fixture_level0_key is not None:
+        from .level0_selftest import verify_level0
+        verify_level0(owner,invoke,sessions)
     for c in devices:assert invoke(c,"revoke",{"session":sessions[c]})==(200,{"state":"revoked"})
     print("Actual same-event Master summary: current owning counts/finance and privacy, ordinary account isolation, registered-key simulated ULA proof, actual IPv6 TLS spoof denial and isolated synthetic worker approval/execution/revocation passed.")

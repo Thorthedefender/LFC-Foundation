@@ -22,6 +22,7 @@ class OwnerGateway:
     ordinary:object=field(repr=False)
     fixture_keys:dict|None=field(repr=False,default=None)
     cert_path:Path|None=field(repr=False,default=None)
+    fixture_level0_key:object|None=field(repr=False,default=None)
     def proof(self,client):
         if not self.ordinary.active() or client not in ("windows","android"):raise ValueError("Current local synthetic owner required.")
         # This is a private fixture credential, never part of a public profile or browser tile.
@@ -30,7 +31,8 @@ class OwnerGateway:
         if self.fixture_keys is not None or not self.ordinary.active():raise ValueError("Approved active ULA test owner required.")
         output.mkdir(mode=0o700)
         from lfc_owner.identity.sessions import CLIENTS
-        for row in self.inventory:
+        rows=tuple(self.bound.inventory.copy().values()) if hasattr(self.bound,"inventory") else self.inventory
+        for row in rows:
             client=next(c for c,a in CLIENTS.items() if a==row.audience)
             now=int(time());remaining=self.ordinary.remaining()
             if remaining<=0:raise ValueError("Owner test bench expired.")
@@ -43,7 +45,7 @@ class OwnerGateway:
             with os.fdopen(fd,"w") as out:json.dump(public,out,separators=(",",":"),sort_keys=True)
 
 @contextmanager
-def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,regroot,rail,rail_public):
+def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,regroot,rail,rail_public,*,level0_config=None):
     # All imports occur after the exact shared Foundation and signed-candidate pin verification.
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes,serialization
@@ -112,5 +114,26 @@ def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,reg
         provider,metadata=cleanup.enter_context(owner_fixture(config,internal_tls,summary=summary,proof_directory=proof_directory))
         inventory=load_inventory(inventory_path,provider,metadata)
         bound=BoundOwnerProvider(config,provider,inventory)
+        fixture_level0_key=None
+        if level0_config is not None:
+            # Explicit TEST release trust inputs, never an arbitrary network destination.
+            from lfc_foundation.release.artifacts import read_artifact
+            from lfc_owner.identity.device_admin import DeviceAdministration
+            from lfc_owner.identity.sessions import CLIENTS
+            from lfc_owner.level0.releases import VerifiedRelease
+            from lfc_owner.level0.promotion import PromotionActions
+            from lfc_foundation.identity.owner_device import OwnerDevice
+            baseline,baseline_key,candidate,candidate_key,candidate_inventory=level0_config
+            old=VerifiedRelease(baseline,read_artifact(baseline_key.parent,baseline_key.name,32),"linux-x86_64-cpython312",clock=time,known_good=True)
+            new=VerifiedRelease(candidate,read_artifact(candidate_key.parent,candidate_key.name,32),"linux-x86_64-cpython312",clock=time)
+            if probe:
+                fixture_level0_key=ec.generate_private_key(ec.SECP256R1())
+                actor=next(row.actor_id for row in inventory if row.audience==CLIENTS["windows"])
+                candidates=(OwnerDevice(new_id(),actor,CLIENTS["windows"],"fd12::12",fixture_level0_key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)),)
+            else:
+                candidates=load_inventory(candidate_inventory,provider,metadata,candidates=True)
+            admin=DeviceAdministration(bound,directory/"device-admin",candidates);cleanup.callback(admin.close)
+            promotions=PromotionActions(config,directory/"promotion",org,event,old,new);cleanup.callback(promotions.close)
+            bound.configure_level0(devices=admin,promotions=promotions)
         server=serve(BoundOwnerServer(config,str(address),0,TlsServerPolicy(pem,private),bound))
-        yield OwnerGateway("https://"+server.authority,cert.public_bytes(serialization.Encoding.DER),inventory,metadata,bound,state["gateway"],fixture_keys,pem)
+        yield OwnerGateway("https://"+server.authority,cert.public_bytes(serialization.Encoding.DER),inventory,metadata,bound,state["gateway"],fixture_keys,pem,fixture_level0_key)
