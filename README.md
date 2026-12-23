@@ -284,3 +284,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.67 — connected readiness diagnostics:** [Evidence](docs/transactions/020.67-CONNECTED_READINESS_REPORTS.md). Bounded UTC-stamped local gate failures distinguish account probe, owning diagnostic lane and continuity without raw error text or new authority.
 
 **020.68 — one-time offline signed test baseline:** [Evidence](docs/transactions/020.68-LOCAL_SIGNED_BOOTSTRAP.md). Explicit `bootstrap-local` requires new private roots, independent signed manifest and key hash, exact ABI, connected health and continuity. Incomplete roots stay blocked; subsequent updates still require approved CI.
+
+**020.69 — ARM313 original signed input / x64 semantic CI only:** [Evidence](docs/transactions/020.69-ARM313_SIGNED_SEMANTIC_CI.md). Distinct read-only manual workflow verifies exact ARM313 release bytes and runs isolated x64 semantic simulations, not ARM execution, ABI or physical Pi acceptance. The existing signed owner CI evidence gate remains independent; no workflow dispatched.

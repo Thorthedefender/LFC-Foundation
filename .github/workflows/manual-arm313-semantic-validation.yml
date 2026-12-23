@@ -1,0 +1,47 @@
+name: Manual ARM313 signed input - x64 semantic simulation only
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_sha256:
+        description: Independently reviewed original signed ARM313 manifest SHA-256
+        required: true
+        type: string
+      test_public_key_hex:
+        description: Independently approved test Ed25519 public key (64 lowercase hex characters)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  arm313-semantic-only:
+    name: ARM313 signed input / x64 semantic checks only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Fetch exact Foundation source
+        shell: bash
+        run: |
+          set -eu
+          git init "$RUNNER_TEMP/lfc-foundation-arm313-semantic"
+          git -C "$RUNNER_TEMP/lfc-foundation-arm313-semantic" remote add origin https://github.com/Thorthedefender/LFC-Foundation.git
+          git -C "$RUNNER_TEMP/lfc-foundation-arm313-semantic" fetch --depth 1 origin "$GITHUB_SHA"
+          git -C "$RUNNER_TEMP/lfc-foundation-arm313-semantic" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/lfc-foundation-arm313-semantic" rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install pinned Linux test dependencies
+        shell: bash
+        working-directory: ${{ runner.temp }}/lfc-foundation-arm313-semantic
+        run: |
+          set -eu
+          python3.12 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-offline-linux-x64.lock
+      - name: Verify original ARM313 bytes and isolated x64 semantic supervisor
+        shell: bash
+        working-directory: ${{ runner.temp }}/lfc-foundation-arm313-semantic
+        env:
+          EXPECTED_MANIFEST_SHA: ${{ inputs.manifest_sha256 }}
+          PUBLIC_TEST_KEY: ${{ inputs.test_public_key_hex }}
+        run: |
+          set -eu
+          .venv/bin/python -E scripts/ci_verify_arm313_semantic.py --manifest-sha256 "$EXPECTED_MANIFEST_SHA" --test-public-key-hex "$PUBLIC_TEST_KEY"
