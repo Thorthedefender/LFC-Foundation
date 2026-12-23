@@ -40,8 +40,12 @@ the transition and restores the previous healthy release. The local
 [copy-only migration preview](transactions/020.77-EXACT_SCHEMA_MIGRATION_PREVIEW.md)
 is available under the same reusable test key, and explicit
 [inert generation staging](transactions/020.78-EXACT_ISOLATED_STORE_GENERATION.md)
-can prepare a new verified copy. Neither authorizes activation. A new disposable test root remains the safe path for current
-cohorts once physical testing resumes; keep old roots intact.
+can prepare a new verified copy. Neither authorizes activation.
+[Journal-selected TEST generation](transactions/020.80-JOURNAL_SELECTED_TEST_GENERATION.md)
+uses the normal signed CI gate plus an independently reviewed local generation
+evidence digest. Keep the original runtime and baseline, and retain the same
+digest on every watcher restart. No changes to actual bench are authorized
+while physical testing is paused.
 
 ## 2. First test bench initialization (one time only)
 
@@ -182,6 +186,14 @@ Watch uses the same host identity, baseline and TLS configuration. It cannot
 activate an unreviewed candidate or update during a bounded account session;
 known-good health/continuity and interrupted rollback precede a new check.
 No policy or signed approval evidence means no automatic activation.
+For the exact department→role copied TEST store transition only, add
+`--migration-evidence-sha256 REVIEWED_GENERATION_EVIDENCE_SHA256` to the
+watch command, using the independently reviewed digest returned by the
+inert stage. The existing journal controls selection; missing or wrong
+digest after commit is a fail-closed error, not permission to recreate
+the original runtime. Later distinct release generations need separate
+engineering review. The connected account session is a bounded disposable
+fixture; it does not expose or prove the persistent diagnostic store.
 There is no GitHub Actions dispatch command. A local bench-check request from
 an approved Master client only schedules an earlier ordinary CI-approved
 check. Actual Website, ordinary Android, Staff Windows and main-server

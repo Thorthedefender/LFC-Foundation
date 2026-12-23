@@ -127,6 +127,17 @@ def supervised_wake_enabled(cmd):
     return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1] in ("round2-wake","round2-department","round2-role")
 
 
+def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=None):
+    """Exact same host-only selection used by watch and local regression."""
+    _,baseline_args=connected_arguments(baseline)
+    if baseline_args[1]=="round2-department":
+        from bench_update.generation_runtime import GenerationDiagnosticRuntime
+        return GenerationDiagnosticRuntime(diagnostic,cache,host_root,evidence_sha,clock=cache.clock)
+    if evidence_sha is not None:
+        raise ReleaseError("Generation review is only for the exact department baseline")
+    return diagnostic
+
+
 def execute(args):
     if probe(Path.cwd())["candidate_host_platform"]!=args.host_platform:
         raise ReleaseError("Actual benchmark architecture/ABI mismatch")
@@ -182,8 +193,18 @@ def execute(args):
     with watcher_lock(args.host_root):
         require_no_local_bootstrap(args.host_root)
         binding=host_binding(cache,args.host_root,runtime=args.runtime,baseline=baseline)
-        diagnostic=PersistentDiagnosticRuntime(args.runtime,args.cert,args.key,baseline,binding)
-        runtime=ConnectedBenchRuntime(diagnostic,key,args.host_platform,
+        state_file=args.host_root/"state.json"
+        release_root=args.host_root/"releases"
+        # A missing journal beside recorded releases is not a new install.
+        existing=state_file.exists() or state_file.is_symlink()
+        if not existing and (release_root.is_symlink() or
+                             (release_root.exists() and any(release_root.iterdir()))):
+            raise ReleaseError("Existing release journal unavailable; manual recovery required")
+        diagnostic=PersistentDiagnosticRuntime(args.runtime,args.cert,args.key,baseline,binding,
+                                               allow_fresh=not existing)
+        selected=select_diagnostic_runtime(diagnostic,cache,args.host_root,baseline,
+                                           getattr(args,"migration_evidence_sha256",None))
+        runtime=ConnectedBenchRuntime(selected,key,args.host_platform,
             report_failure=lambda phase,release:record_safely(cache.root/"reports","connected-readiness",cache.host,phase,release))
         try:
             if diagnostic.fresh:runtime.setup_fresh(baseline)
@@ -206,6 +227,7 @@ def main():
     watch=modes.add_parser("watch",help="Local automatic approved-CI activation monitor")
     for name in ("runtime","baseline","cert","key","ci-policy"):watch.add_argument("--"+name,required=True,type=Path)
     watch.add_argument("--ci-policy-sha256",required=True);watch.add_argument("--once",action="store_true")
+    watch.add_argument("--migration-evidence-sha256",help="Independently reviewed isolated TEST generation digest; retain on every restart.")
     local=modes.add_parser("bootstrap-local",help="One-time offline exact signed synthetic baseline initialization (new private roots only).")
     for name in ("runtime","baseline","cert","key"):local.add_argument("--"+name,required=True,type=Path)
     local.add_argument("--expected-manifest-sha256",required=True)
