@@ -65,6 +65,37 @@ def run(recipe, next_recipe=None):
         assert result=="activated" and status["current"]["sequence"]==1 and status["current"]["release_id"]==first_manifest["release_id"]
         assert cache.state() is None and not any(cache.releases.iterdir())
         state1=(host/"state.json").read_bytes()
+        if next_recipe is not None:
+            # Actual terminal preview must authenticate the exact two manifests,
+            # never alter existing roots, and return a copy-only redacted report.
+            command=[sys.executable,str(ROOT/"scripts/connected_bench_supervisor.py"),
+                "--cache",str(cache.root),"--host-root",str(host),"--trusted-key",str(public),
+                "--trusted-key-sha256",ed_digest,"--host-platform",HOST,"migration-preview",
+                "--candidate",str(second),"--expected-current-manifest-sha256",first_sha,
+                "--expected-candidate-manifest-sha256",second_sha]
+            source=runtime_path/"staff"/"staff.sqlite3";prior=sha256(source.read_bytes()).hexdigest()
+            protected=[host/"state.json",host/"host-binding.json",runtime_path/"runtime-marker.json",source]
+            unchanged={path:sha256(path.read_bytes()).hexdigest() for path in protected}
+            good=subprocess.run(command,check=True,capture_output=True,text=True,timeout=90)
+            import json
+            result=json.loads(good.stdout)
+            assert result["status"]=="verified-copy-only" and result["migration"]==16
+            assert result["original_store_preserved"] and result["old_rows_preserved"] and result["added_tables_empty"]
+            assert len(result["source_store_sha256"])==len(result["target_store_sha256"])==64 and result["source_store_sha256"]!=result["target_store_sha256"]
+            assert not result["activation_authorized"] and not result["github_actions_authorized"]
+            assert not result["candidate_sequence_consumed"]
+            assert result["current_manifest_sha256"]==first_sha and result["candidate_manifest_sha256"]==second_sha
+            assert str(root) not in good.stdout and "Synthetic migration" not in good.stdout
+            assert subprocess.run([*command[:-1],"0"*64],capture_output=True,timeout=90).returncode==2
+            stale=command.copy();stale[stale.index("--expected-current-manifest-sha256")+1]="0"*64
+            assert subprocess.run(stale,capture_output=True,timeout=90).returncode==2
+            from bench_update.operator_status import _locked
+            with _locked(host/"connected-session.lock"):
+                assert subprocess.run(command,capture_output=True,timeout=90).returncode==2
+            print("Actual local migration-preview CLI: exact manifest/key, isolated copy and digest evidence, stale and busy denial; current journal/data unchanged.")
+            assert sha256(source.read_bytes()).hexdigest()==prior and (host/"state.json").read_bytes()==state1
+            assert unchanged=={path:sha256(path.read_bytes()).hexdigest() for path in protected}
+
         policy=encode_canonical(POLICY)
         common=(second,HOST,public.read_bytes(),ed_digest,policy,digest(policy),second_sha,second_sha,True)
         preview=root/"review";signed=root/"signed";runs=[{"workflow_id":42,"run_id":200,"attempt":1}]
@@ -127,6 +158,11 @@ def run(recipe, next_recipe=None):
             finally:
                 runtime.stop()
         if next_recipe is not None:
+            # Even a consumed sequence may be rehearsed, never activated.
+            post_rollback={path:sha256(path.read_bytes()).hexdigest() for path in protected}
+            consumed=json.loads(subprocess.run(command,check=True,capture_output=True,text=True,timeout=90).stdout)
+            assert consumed["candidate_sequence_consumed"] and not consumed["activation_authorized"]
+            assert post_rollback=={path:sha256(path.read_bytes()).hexdigest() for path in protected}
             # The owning migrator operates only on a new isolated copy of the
             # synthetic test store. No implicit or real host migration.
             import sqlite3
