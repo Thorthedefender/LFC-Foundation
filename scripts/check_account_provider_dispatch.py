@@ -1,4 +1,4 @@
-"""Actual independent Staff/Reg R14 artifacts through one account HTTPS origin."""
+"""Actual independent Staff/Reg reviewed artifacts through one account HTTPS origin."""
 from contextlib import ExitStack
 from hashlib import sha256
 from pathlib import Path
@@ -21,6 +21,8 @@ from datetime import datetime,timezone
 
 STAFF_SHA="af23e8cd5dd9e45fb7daffb503c86e2bd55618427701b3b048e8988e3fe71abb"
 REG_SHA="6de9cac8d8c28f7bb42d3f1a2ea5f48f19fe0ddda49ebf0af91d0c1ad99ed08b"
+CURRENT_STAFF="0daaa0a75f244d82ba0ea52dadb724f265783fd503d97b5ab4174f9ca3b9c394"
+CURRENT_REG="89d863b0a98a5085cebd114c2ba5f95faf765045cf39dcdf6701ff8b8af7112e"
 
 
 class Directory:
@@ -33,14 +35,17 @@ class Directory:
 
 
 def main(staff,reg,android_jar=None,android_probe=None):
-    assert sha256(staff.read_bytes()).hexdigest()==STAFF_SHA
-    assert sha256(reg.read_bytes()).hexdigest()==REG_SHA
+    cohort=(sha256(staff.read_bytes()).hexdigest(),sha256(reg.read_bytes()).hexdigest())
+    assert cohort in ((STAFF_SHA,REG_SHA),(CURRENT_STAFF,CURRENT_REG))
+    cohort_name="Staff23/Reg21" if cohort==(CURRENT_STAFF,CURRENT_REG) else "Staff22/Reg20"
     sys.path.insert(0,str(staff));sys.path.insert(0,str(reg))
     from staff_system.domain import StaffRepository,EventScope as StaffScope,migrate as staff_migrate
     from staff_system.identity import seed_test_operator
     from staff_system.identity.directory import ADMIN_ACTIONS
     from staff_system.integration import EventReferenceProvider,ServiceDirectory,ReferenceServer
     from staff_system.console import ConsoleProvider,ConsoleServer
+    from staff_system.logistics.provider import LogisticsProvider
+    from staff_system.logistics.server import LogisticsServer
     from reg_system.domain import RegRepository,EventScope,migrate as reg_migrate
     from reg_system.integration import StaffEventClient
     from reg_system.identity import AttendeeAuthority
@@ -73,6 +78,10 @@ def main(staff,reg,android_jar=None,android_probe=None):
             s.transition(sscope,0,"published")
             seed_test_operator(store,staff_trust,sscope,staff_subject,staff_actor,int(time())+1800)
         staffport=start(ConsoleServer(ConsoleProvider(staffroot,staff_trust,staff_auth,profile="test"),tls,profile="test"))
+        win_trust=TrustPolicy(staff_issuer,"lfc-staff-api","staff",staff_acr="urn:lfc:test:mfa",max_access_seconds=1800)
+        win_auth=SyntheticAuthority(config,win_trust);wt=win_auth.issue(staff_subject," ".join(ADMIN_ACTIONS)).access
+        winport=start(ConsoleServer(ConsoleProvider(staffroot,win_trust,win_auth,profile="test"),tls,profile="test"))
+        winlogistics=start(LogisticsServer(LogisticsProvider(staffroot,win_trust,win_auth,profile="test"),tls,profile="test"))
         ref_trust=TrustPolicy("https://ref.synthetic.invalid","lfc-staff-api","service",max_access_seconds=1800)
         ref_auth=SyntheticAuthority(config,ref_trust);ref_token=ref_auth.issue(ref_sub,"staff.event.reference").access
         ref=EventReferenceProvider(staffroot,ref_trust,ref_auth,ServiceDirectory(ref_trust.issuer,ref_sub,ref_actor),
@@ -100,12 +109,17 @@ def main(staff,reg,android_jar=None,android_probe=None):
         cd_staff=Directory(ci,cs,staff_actor,"staff");cd_att=Directory(ci,ca,att_actor,"attendee")
         a=AccountPairing(config,"android-attendee",ci,"lfc-connector-android-attendee","attendee",cd_att,clock=lambda:now[0])
         s=AccountPairing(config,"android-staff",ci,"lfc-connector-android-staff","staff",cd_staff,staff_acr="urn:lfc:test:mfa",clock=lambda:now[0])
+        cw=new_id();cd_win=Directory(ci,cw,staff_actor,"staff")
+        w=AccountPairing(config,"windows-staff",ci,"lfc-connector-windows-staff","staff",cd_win,staff_acr="urn:lfc:test:mfa",clock=lambda:now[0])
         targets=[ProviderTarget(BenchLane("android-attendee",org,event),regport,client_tls),
-                 ProviderTarget(BenchLane("android-staff",org,event),staffport,client_tls)]
+                 ProviderTarget(BenchLane("android-staff",org,event),staffport,client_tls),
+                 ProviderTarget(BenchLane("windows-staff",org,event),winport,client_tls),
+                 ProviderTarget(BenchLane("windows-logistics",org,event),winlogistics,client_tls)]
         links=[AccountLink("android-attendee",att_actor,ProviderCredential(SecretValue(at.encode()),IdentityValidator(att_trust,attendee_proof,adir))),
-               AccountLink("android-staff",staff_actor,ProviderCredential(SecretValue(st.encode()),IdentityValidator(staff_trust,staff_auth,sdir)))]
-        gateway=AccountProviderDispatch(config,[a,s],targets,links,badge_public_key=badge)
-        server=LocalConnector(config,tls,[a,s],dispatch=gateway);port=start(server)
+               AccountLink("android-staff",staff_actor,ProviderCredential(SecretValue(st.encode()),IdentityValidator(staff_trust,staff_auth,sdir))),
+               AccountLink("windows-staff",staff_actor,ProviderCredential(SecretValue(wt.encode()),IdentityValidator(win_trust,win_auth,sdir)))]
+        gateway=AccountProviderDispatch(config,[a,s,w],targets,links,badge_public_key=badge)
+        server=LocalConnector(config,tls,[a,s,w],dispatch=gateway);port=start(server)
         def call(method,path,body=None,token=None,headers=None):
             h=dict(headers or {});data=encode_canonical(body) if body is not None else None
             if data is not None:h["Content-Type"]="application/json"
@@ -117,6 +131,18 @@ def main(staff,reg,android_jar=None,android_probe=None):
             finally:conn.close()
         atoken=call("POST","android-attendee/exchange",{"code":a.create_local_code(ca).code})[1]["access_token"]
         stoken=call("POST","android-staff/exchange",{"code":s.create_local_code(cs).code})[1]["access_token"]
+        wtoken=call("POST","windows-staff/exchange",{"code":w.create_local_code(cw).code})[1]["access_token"]
+        status,wprofile=call("GET","windows-staff/profile",token=wtoken)
+        assert status==200 and wprofile["lanes"]==["android-attendee","windows-logistics","windows-staff"]
+        wp=f"windows-staff/provider/windows-staff/staff/v1/orgs/{org}/events/{event}/console/"
+        status,windows_context=call("POST",wp+"session-info",{},wtoken)
+        assert status==200 and windows_context["actor_id"]==staff_actor,windows_context
+        status,dashboard=call("GET",f"windows-staff/provider/windows-logistics/staff/v1/orgs/{org}/events/{event}/logistics/dashboard",token=wtoken)
+        assert status==200,dashboard
+        assert call("GET","windows-staff/profile",token=stoken)[0]==403
+        assert call("POST",wp+"session-info",{},stoken)[0]==403
+        assert call("POST","windows-staff/logout",{},wtoken)==(200,{"status":"logged-out"})
+        assert call("POST",wp+"session-info",{},wtoken)[0]==403
         status,aprof=call("GET","android-attendee/profile",token=atoken)
         assert status==200 and aprof["org"]==org and aprof["event"]==event and aprof["badge_key"]==badge.hex()
         assert aprof["lanes"]==["android-attendee"] and "token" not in json.dumps(aprof)
@@ -153,7 +179,7 @@ def main(staff,reg,android_jar=None,android_probe=None):
         assert call("POST",sp+"session-info",{},stoken)[0]==403
         now[0]+=1600
         assert call("POST",ap+"history",{"session":opened["session"]},atoken)[0]==403
-        print("Exact Staff22 and Reg20 actual owning providers: one verified TLS account origin, attendee session and history, scoped staff current context, public catalog, cross-client/event/owner/proof-header denial, revoke/expiry passed.")
+        print(f"Exact {cohort_name} actual owning providers: one verified TLS account origin, attendee session and history, scoped Android/Windows staff current context, Windows logistics and logout, public catalog, cross-client/event/owner/proof-header denial, revoke/expiry passed.")
     return 0
 
 
