@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from lfc_foundation.ecosystem.manifest import (MAX_MANIFEST,verify_release,verify_artifacts,
     verify_compatibility,sign_release,ReleaseError)
 from lfc_foundation.release.artifacts import read_artifact
-from lfc_foundation.values import encode_canonical,new_id,format_timestamp
+from lfc_foundation.values import decode_canonical,encode_canonical,new_id,format_timestamp
 from lfc_foundation.security import SecretValue
 from bench_update.cache import GitHubBenchCache,CHANNEL
 from bench_update.connected_runtime import ConnectedBenchRuntime
@@ -107,7 +107,7 @@ def run(cohort,public_key):
                 assert supervisor.tick()==("session-active",None)
         r=runtime();s=BenchSupervisor(cache,policy,Reader(),root/"host",r,cert,key)
         try:
-            assert s.tick()[0]=="activated"
+            first_result=s.tick();assert first_result[0]=="activated",first_result[0]
             supervised_probe(s)
             try:host_binding(cache,root/"host",runtime=root/"wrong-runtime",baseline=baseline);raise AssertionError("Wrong runtime accepted")
             except ReleaseError:pass
@@ -123,7 +123,26 @@ def run(cohort,public_key):
                 try:session_arguments(active,arguments);raise AssertionError("Incomplete Master config accepted")
                 except ReleaseError:pass
                 src.files=candidate(2);downloads=src.downloads
-                assert s.tick()==("session-active",None) and src.downloads==downloads
+                # Actual separate local CLI process, same pinned host/cache/ABI,
+                # while the bounded synthetic session owns its exclusive lease.
+                public_file=root/"wake-public.bin";public_file.write_bytes(public)
+                cmd=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
+                     "--cache",str(root/"cache"),"--host-root",str(root/"host"),
+                     "--trusted-key",str(public_file),"--trusted-key-sha256",sha256(public).hexdigest(),
+                     "--host-platform",host]
+                def local_command(*args):
+                    return subprocess.run([*cmd,*args],cwd=ROOT,timeout=30,capture_output=True)
+                reply=local_command("wake-plan")
+                assert reply.returncode==0,reply.stderr
+                plan=decode_canonical(reply.stdout.rstrip(b"\n"));request_id=new_id()
+                assert plan==s.wake_plan()
+                bad=local_command("request-check","--request-id",new_id(),"--expected-manifest-sha256","0"*64)
+                assert bad.returncode==2 and s.mailbox.pending() is None
+                reply=local_command("request-check","--request-id",request_id,"--expected-manifest-sha256",plan["manifest_sha256"])
+                assert reply.returncode==0,reply.stderr
+                queued=decode_canonical(reply.stdout.rstrip(b"\n"))
+                assert queued["status"]=="queued" and s.request_check(request_id,plan["manifest_sha256"])==queued
+                assert s.tick(wake_only=True)==("session-active",None) and src.downloads==downloads
                 try:
                     with s.session_release():raise AssertionError("Concurrent independent session admitted")
                 except ReleaseError:pass
@@ -131,7 +150,10 @@ def run(cohort,public_key):
                 child=subprocess.Popen([sys.executable,"-c","import time;time.sleep(15)"],pass_fds=(fd,))
             try:assert s.tick()==("session-active",None)
             finally:child.terminate();child.wait(timeout=3)
-            assert s.tick()[0]=="activated"
+            wake_result=s.tick(wake_only=True);assert wake_result[0]=="activated",wake_result[0]
+            assert s.mailbox.pending() is None
+            downloaded=src.downloads
+            assert s.tick(wake_only=True)==("wake-not-current",None) and src.downloads==downloaded
             assert r.continuity(state)
         finally:r.stop()
         # Recreate the supervisor in the same protected owned root, restore only
@@ -158,7 +180,7 @@ def run(cohort,public_key):
         def offline():raise SourceError("network unavailable")
         src.release=offline
         try:
-            result,status=s.tick();assert result=="rollback-verified" and status["current"]["sequence"]==2
+            result,status=s.tick();assert result=="rollback-verified" and status["current"]["sequence"]==2,result
             assert r.continuity(state)
             print("Actual local supervisor activation, session and watcher exclusion, automatic next sequence, durable restart continuity, and offline interrupted rollback passed.")
         finally:r.stop()

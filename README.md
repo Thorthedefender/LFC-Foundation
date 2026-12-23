@@ -267,3 +267,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.59.01 — development matrix alignment:** dev.59 compatibility metadata now matches the core version for signed consumer pin export. No change to historical pins, core routes or product-acceptance status.
 
 **020.60 — exact attendance cohort selector:** [Evidence](docs/transactions/020.60-EXACT_ATTENDANCE_COHORT.md). Foundation59 / Staff28 / Reg24 / Website25 / Owner23; actual reviewed Windows attendance gateway and unchanged legacy selectors.
+
+**020.61 — local reviewed early CI check:** [Evidence](docs/transactions/020.61-LOCAL_REVIEWED_CI_CHECK_WAKE.md). Local trusted operator `wake-plan` and exact-manifest `request-check` enqueue an earlier normal approved CI check for the supervisor; durable replay protection, exclusive session deferral and recovery-first behavior. No Action dispatch, native remote command or production activation.

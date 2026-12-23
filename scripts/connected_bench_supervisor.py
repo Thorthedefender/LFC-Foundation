@@ -126,6 +126,12 @@ def execute(args):
     key=exact_file(args.trusted_key,32,args.trusted_key_sha256)
     if len(key)!=32:raise ReleaseError("Independent test public key required")
     cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
+    if args.command in ("wake-plan","request-check"):
+        host_binding(cache,args.host_root)
+        supervisor=BenchSupervisor(cache,b"",None,args.host_root,TestHostRuntime(),None,None)
+        result=supervisor.wake_plan() if args.command=="wake-plan" else supervisor.request_check(args.request_id,args.expected_manifest_sha256)
+        print(encode_canonical(result).decode(),flush=True)
+        return 0
     if args.command=="session":
         # State verification only; the real runtime is owned by the watcher.
         binding=host_binding(cache,args.host_root)
@@ -165,6 +171,9 @@ def main():
     watch=modes.add_parser("watch",help="Local automatic approved-CI activation monitor")
     for name in ("runtime","baseline","cert","key","ci-policy"):watch.add_argument("--"+name,required=True,type=Path)
     watch.add_argument("--ci-policy-sha256",required=True);watch.add_argument("--once",action="store_true")
+    modes.add_parser("wake-plan",help="Read current exact committed review for a local test-only check request.")
+    wake=modes.add_parser("request-check",help="Queue an earlier normal CI check, not approval or activation.")
+    wake.add_argument("--request-id",required=True);wake.add_argument("--expected-manifest-sha256",required=True)
     session=modes.add_parser("session",help="Bounded local terminal or onsite tile test session")
     session.add_argument("--bind",required=True);session.add_argument("--client",action="append",required=True)
     session.add_argument("--output",required=True,type=Path);session.add_argument("--lifetime",type=int,default=900)
