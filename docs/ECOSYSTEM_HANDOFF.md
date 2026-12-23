@@ -1,10 +1,10 @@
 # LFC ecosystem — coordinated development handoff
-**Current checkpoint:** [R14 reviewed internal notices and native workspaces](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R14.md) contains the exact seven-repository artifact pins, current connected native test paths, signed ARM313 candidate and physical acceptance limits. The earlier R13/R12/R11/R10/R9/R8/R7/R6/R5/R4/R3/R2 and original six-repository sections below are historical evidence, not current client/service status.
+**Current checkpoint:** [Round 2 exact Foundation61/Staff31/Reg26/Website28/Owner25 department and connected release handoff](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R2-DEPARTMENT.md) contains the exact seven-repository sequence7 local signed development artifact pins, native Windows29/Android23 and Master Windows19/Android17, separate x64 and ARM313 semantic evidence, owner-local signing/CI review, and [Pi 2 operator runbook](ROUND2_PI2_OPERATOR_RUNBOOK.md). All earlier checkpoints/initial six-repository sections below are historical evidence, not current artifact status or physical/production acceptance.
 
 **Development review, not official release.** Thor approved Foundation Transactions 000 through 004. All later transactions described here are development-validated, not final owner/product acceptance. The operating charter remains amended by Thor: routine scoped engineering, local validation and reviewed merges proceed without individual transaction sign-off; Thor retains scope/design changes and final acceptance. No GitHub Actions without his explicit prior approval.
 
-## Independent artifact matrix
-The current Foundation **exact signed development candidate** remains from source b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8. This coordination document changes no upstream candidate pin. Reproduce the artifact from that exact Git commit rather than a later documentation-only main HEAD. Each consumer verifies the independently built candidate before use. All source repositories are public; no real secrets, data, private certificates, device caches or payment records in Git.
+## Historical original artifact matrix
+The original Foundation **historical signed development candidate** was from source b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8. This coordination document changes no upstream candidate pin. Reproduce the artifact from that exact Git commit rather than a later documentation-only main HEAD. Each consumer verifies the independently built candidate before use. All source repositories are public; no real secrets, data, private certificates, device caches or payment records in Git.
 
 | Repository | Development artifact and reviewed source | SHA-256 |
 |---|---|---|
