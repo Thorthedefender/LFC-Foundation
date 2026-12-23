@@ -43,7 +43,27 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
             assert request("android-staff",android_scope+"/console/"+read,"POST",proof("android-staff"),proof("android-reg-staff"),{})[0]==400
         for denied in ("vendor-review","task-create","equipment-checkout","announcement-publish"):
             assert request("android-staff",android_scope+"/console/"+denied,"POST",proof("android-staff"),body={})[0]==404
-        assert request("windows-logistics",scope+"/logistics/dashboard","GET",proof("windows-staff"))[0]==200
+        # The two native lanes must see the same owning task state while keeping proofs separate.
+        logroute=scope+"/logistics/"
+        windows_dashboard=request("windows-logistics",logroute+"dashboard","GET",proof("windows-staff"))
+        assert windows_dashboard[0]==200
+        tasks={row["title"]:row for row in windows_dashboard[1]["tasks"]}
+        assert tasks["Test desk preparation"]["state"]=="completed" and tasks["Test desk preparation"]["revision"]==2
+        win=tasks["Test Windows operations preparation"]
+        assert win["state"]=="assigned" and win["revision"]==0
+        advance={"task":win["id"],"expected":win["revision"],"target":"in-progress"}
+        assert request("windows-logistics",logroute+"task-advance","POST",proof("android-staff"),body=advance)[0]!=200
+        assert request("windows-logistics",logroute+"task-advance","POST",proof("windows-staff"),proof("windows-reg-staff"),advance)[0]==400
+        assert request("windows-logistics",logroute+"task-advance","POST",proof("windows-staff"),body=advance)==(200,{"state":"in-progress"})
+        assert request("windows-logistics",logroute+"task-advance","POST",proof("windows-staff"),body=advance)[0]==409
+        cross=request("android-staff",android_scope+"/console/operations-dashboard","POST",proof("android-staff"),body={})
+        assert cross[0]==200
+        row=next(row for row in cross[1]["tasks"] if row["id"]==win["id"])
+        assert row["state"]=="in-progress" and row["revision"]==1
+        assert request("android-staff",android_scope+"/console/task-advance","POST",proof("android-staff"),body={"task":win["id"],"expected":1,"target":"completed"})==(200,{"state":"completed"})
+        end=request("windows-logistics",logroute+"dashboard","GET",proof("windows-staff"))
+        assert end[0]==200 and next(row for row in end[1]["tasks"] if row["id"]==win["id"])["state"]=="completed"
+        print("Actual shared Android and Windows owning workboard revision interoperability, separate proofs, stale replay denial passed.")
         path=scope+"/offline-console/"+state["windows_device"]+"/enroll"
         assert request("windows-offline",path,"POST",proof("windows-staff"),proof("windows-reg-staff"),{})[0]==200
         assert request("windows-offline",path.replace(state["windows_device"],state["android_device"]),"POST",proof("windows-staff"),proof("windows-reg-staff"),{})[0]==404

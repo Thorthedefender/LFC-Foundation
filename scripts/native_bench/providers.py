@@ -86,6 +86,7 @@ def build_providers(root:Path, candidate:Path, lifetime:int):
             member=store.connection.execute("SELECT id FROM staff_memberships WHERE actor_id=? AND org_id=? AND edition_id=?",(staff_actor,org,event)).fetchone()[0]
             board=Workboard(auth)
             assert board.create_task(wt,staff_scope,new_id(),department,member,"Test desk preparation")=="assigned"
+            assert board.create_task(wt,staff_scope,new_id(),department,member,"Test Windows operations preparation")=="assigned"
             assert board.announce(wt,staff_scope,new_id(),"Test internal notice","Synthetic private workboard")=="published"
             assert Inventory(auth).create(wt,staff_scope,new_id(),department,"Test radio",2)=="created"
 
