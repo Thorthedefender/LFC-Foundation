@@ -48,11 +48,11 @@ from test_ci_gate import POLICY,Reader,proof
 
 
 def run(cohort,public_key):
-    for selector in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake"):
+    for selector in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department"):
         assert not supervised_status_enabled(["--cohort",selector])
-        assert supervised_status_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-level0","round2-attendance","round2-wake"))
+        assert supervised_status_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-level0","round2-attendance","round2-wake","round2-department"))
         assert not supervised_wake_enabled(["--cohort",selector])
-        assert supervised_wake_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector=="round2-wake")
+        assert supervised_wake_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-wake","round2-department"))
     host="linux-x86_64-cpython312"
     data=verify_release(read_artifact(cohort,"manifest.json",MAX_MANIFEST),read_artifact(cohort,"manifest.ed25519",64),
         read_artifact(public_key.parent,public_key.name,32),channel=CHANNEL,host_platform=host)
@@ -87,8 +87,8 @@ def run(cohort,public_key):
         def supervised_probe(supervisor,*,wake=False):
             with supervisor.session_release(inherit_lock=True) as (active,lease):
                 _,args=connected_arguments(active)
-                if args[1] not in ("round2-level0","round2-attendance","round2-wake"):return
-                wake=wake and args[1]=="round2-wake"
+                if args[1] not in ("round2-level0","round2-attendance","round2-wake","round2-department"):return
+                wake=wake and args[1] in ("round2-wake","round2-department")
                 digest=host_binding(cache,root/"host")
                 journal=root/"host"/"state.json";before=journal.read_bytes()
                 lane_paths={lane:Path(args[args.index("--"+option)+1]) for lane,option in (

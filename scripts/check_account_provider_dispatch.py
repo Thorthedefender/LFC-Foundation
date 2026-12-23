@@ -22,6 +22,7 @@ from native_bench.round2_cohort import PROVIDERS as ROUND2_PROVIDERS
 from native_bench.identity_cohort import PROVIDERS as IDENTITY_PROVIDERS
 from native_bench.attendance_cohort import PROVIDERS as ATTENDANCE_PROVIDERS
 from native_bench.wake_cohort import PROVIDERS as WAKE_PROVIDERS
+from native_bench.department_cohort import PROVIDERS as DEPARTMENT_PROVIDERS
 
 STAFF_SHA="af23e8cd5dd9e45fb7daffb503c86e2bd55618427701b3b048e8988e3fe71abb"
 REG_SHA="6de9cac8d8c28f7bb42d3f1a2ea5f48f19fe0ddda49ebf0af91d0c1ad99ed08b"
@@ -44,7 +45,8 @@ def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None):
            (ROUND2_PROVIDERS["staff"],ROUND2_PROVIDERS["reg"]):"Staff25/Reg22",
            (IDENTITY_PROVIDERS["staff"],IDENTITY_PROVIDERS["reg"]):"Staff26/Reg23",
            (ATTENDANCE_PROVIDERS["staff"],ATTENDANCE_PROVIDERS["reg"]):"Staff28/Reg24",
-           (WAKE_PROVIDERS["staff"],WAKE_PROVIDERS["reg"]):"Staff29/Reg25"}
+           (WAKE_PROVIDERS["staff"],WAKE_PROVIDERS["reg"]):"Staff29/Reg25",
+           (DEPARTMENT_PROVIDERS["staff"],DEPARTMENT_PROVIDERS["reg"]):"Staff31/Reg26"}
     if cohort not in known:raise ValueError("Unreviewed provider cohort")
     cohort_name=known[cohort]
     sys.path.insert(0,str(staff));sys.path.insert(0,str(reg))

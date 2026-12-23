@@ -37,7 +37,7 @@ def execute(cohort,public_key):
     verify_compatibility(read_artifact(cohort,"compatibility.json",MAX_MANIFEST),meta)
     verify_artifacts(cohort,meta)
     _,arguments=connected_arguments(cohort)
-    assert arguments[1] in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake")
+    assert arguments[1] in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department")
     with TemporaryDirectory(prefix="lfc-connected-update-") as td:
         root=Path(td);signer=Ed25519PrivateKey.generate();public=signer.public_key().public_bytes_raw()
         policy=encode_canonical(POLICY)
