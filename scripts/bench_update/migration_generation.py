@@ -26,7 +26,7 @@ def store_state(images, schemas):
 
 
 def stage_generation(root, target, release, source_manifest, target_manifest,
-                     binding_sha, originals, old_schemas, migrated_staff, staff_schema,
+                     binding_sha, source_backup_key_sha, originals, old_schemas, migrated_staff, staff_schema,
                      verify_snapshot, recheck):
     """Persist exactly the reviewed copy, retaining the old generation untouched.
 
@@ -81,7 +81,8 @@ def stage_generation(root, target, release, source_manifest, target_manifest,
         # backups and their key stay with the prior generation.
         (generation / "backups").mkdir(mode=0o700)
         sync_dir(generation / "backups")
-        write_new(generation / "backup-key.bin", os.urandom(32))
+        backup_key=os.urandom(32)
+        write_new(generation / "backup-key.bin", backup_key)
         marker = {"schema_version":1,"profile":"test","bootstrap_manifest_sha256":target_manifest,
                   "host_binding_sha256":binding_sha,"schemas":schemas}
         marker_bytes=encode_canonical(marker)
@@ -89,6 +90,8 @@ def stage_generation(root, target, release, source_manifest, target_manifest,
         evidence = {"schema_version":1,"profile":"test","generation_id":name,
                     "source_manifest_sha256":source_manifest,"target_manifest_sha256":target_manifest,
                     "host_binding_sha256":binding_sha,
+                    "source_backup_key_sha256":source_backup_key_sha,
+                    "target_backup_key_sha256":digest(backup_key),
                     "source_stores":store_state(originals,old_schemas),
                     "target_stores":store_state(images,schemas),
                     "activation_authorized":False}
@@ -103,7 +106,9 @@ def stage_generation(root, target, release, source_manifest, target_manifest,
                 raise ReleaseError("Final staged data changed")
         if (private_read(generation,"runtime-marker.json",2048)!=marker_bytes or
             private_read(generation,"test-config.json",1024)!=CONFIG or
-            private_read(generation,"generation-evidence.json",8192)!=raw):
+            private_read(generation,"generation-evidence.json",8192)!=raw or
+            private_read(generation,"backup-key.bin",32)!=backup_key or
+            any(_root(generation/"backups").iterdir())):
             raise ReleaseError("Final staged identity changed")
         publish_no_replace(generation,destination)
         sync_dir(root)

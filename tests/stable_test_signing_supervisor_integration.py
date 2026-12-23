@@ -146,6 +146,41 @@ def run(recipe, next_recipe=None):
             assert json.loads(evidence)["source_stores"]==result["source_stores"]
             assert json.loads(evidence)["target_stores"]==stage["staged_generation"]["target_stores"]
             assert not json.loads(evidence)["activation_authorized"]
+            from bench_update.generation_validation import verify_inert_generation
+            from bench_update.operator_status import _locked
+            evidence_sha=stage["staged_generation"]["generation_evidence_sha256"]
+            with _locked(host/"connected-session.lock"),_locked(host/"update.lock"):
+                verified=verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)
+                assert verified["generation"]==generation and not verified["pending"]
+                assert verified["source_manifest_sha256"]==first_sha and verified["target_manifest_sha256"]==second_sha
+                try:verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,"0"*64)
+                except ReleaseError:pass
+                else:raise AssertionError("Wrong independent review digest accepted")
+                # Tamper only the disposable inactive generation, restore the
+                # fixture byte-for-byte and require denial despite valid evidence.
+                staged_reg=generation/"reg"/"reg.sqlite3";valid=staged_reg.read_bytes()
+                with closing(sqlite3.connect(staged_reg)) as altered:
+                    altered.execute("UPDATE event_refs SET label=? WHERE event_id=?",("Synthetic tamper",event));altered.commit()
+                try:verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)
+                except ReleaseError:pass
+                else:raise AssertionError("Changed staged data accepted")
+                staged_reg.write_bytes(valid)
+                assert verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)==verified
+                # The separately generated private backup key and empty backup
+                # directory must match the independently reviewed evidence.
+                key_path=generation/"backup-key.bin";valid_key=key_path.read_bytes()
+                key_path.write_bytes(bytes([valid_key[0]^1])+valid_key[1:])
+                try:verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)
+                except ReleaseError:pass
+                else:raise AssertionError("Changed staged backup key accepted")
+                key_path.write_bytes(valid_key)
+                stray=generation/"backups"/"synthetic-stray";stray.write_bytes(b"synthetic")
+                try:verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)
+                except ReleaseError:pass
+                else:raise AssertionError("Unexpected staged backup accepted")
+                stray.unlink()
+                assert verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)==verified
+            print("Inert generation independently reverified: exact signed source, target, evidence, all source/target data, tampering denied.")
             gen_before={str(path.relative_to(generation)):sha256(path.read_bytes()).hexdigest()
                         for path in generation.rglob("*") if path.is_file()}
             assert subprocess.run(stage_command,capture_output=True,timeout=120).returncode==2
@@ -184,7 +219,18 @@ def run(recipe, next_recipe=None):
             diagnostic=PersistentDiagnosticRuntime(runtime_path,cert,key,first,binding)
             assert not diagnostic.fresh
             data_before=diagnostic._state()
-            runtime=ConnectedBenchRuntime(diagnostic,cache.key,cache.host)
+            if next_recipe is not None:
+                pending_verified=[]
+                class InspectingRuntime(ConnectedBenchRuntime):
+                    def activate(self,release):
+                        if digest((release/"manifest.json").read_bytes())==second_sha:
+                            proof=verify_inert_generation(host,cache.root,cache.key,HOST,release,evidence_sha)
+                            assert proof["pending"] and proof["source_continuity"]==data_before
+                            pending_verified.append(proof["evidence_sha256"])
+                            print("Exact inert generation verified against actual pending activation journal; no selection.")
+                        return super().activate(release)
+                runtime=InspectingRuntime(diagnostic,cache.key,cache.host)
+            else:runtime=ConnectedBenchRuntime(diagnostic,cache.key,cache.host)
             reader=Reader()
             supervisor=BenchSupervisor(cache,policy,reader,host,runtime,cert,key)
             try:
@@ -210,6 +256,7 @@ def run(recipe, next_recipe=None):
                     # migrated in the persistent host. The consumed sequence
                     # cannot be replayed, and the old release remains healthy.
                     assert outcome=="rollback-verified",outcome
+                    assert pending_verified==[evidence_sha]
                     assert report["current"]["release_id"]==first_manifest["release_id"] and report["pending"] is None and not report["blocked"]
                     assert diagnostic.continuity(data_before)
                     with supervisor.session_release() as committed:
@@ -236,6 +283,10 @@ def run(recipe, next_recipe=None):
             post_rollback={path:sha256(path.read_bytes()).hexdigest() for path in protected}
             consumed=json.loads(subprocess.run(command,check=True,capture_output=True,text=True,timeout=90).stdout)
             assert consumed["candidate_sequence_consumed"] and not consumed["activation_authorized"]
+            with _locked(host/"connected-session.lock"),_locked(host/"update.lock"):
+                try:verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)
+                except ReleaseError:pass
+                else:raise AssertionError("Consumed staged generation accepted")
             assert subprocess.run(stage_command,capture_output=True,timeout=90).returncode==2
             assert post_rollback=={path:sha256(path.read_bytes()).hexdigest() for path in protected}
             # The owning migrator operates only on a new isolated copy of the
