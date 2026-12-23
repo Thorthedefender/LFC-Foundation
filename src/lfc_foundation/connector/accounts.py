@@ -10,6 +10,7 @@ from ..identity import ACCOUNT_ACCESS_SECONDS, SyntheticAuthority, SubjectBindin
 from ..identity.claims import _scopes
 from ..identity.errors import IdentityError
 from ..values import parse_id
+from .manual_pairing import ManualPairing, is_manual_code
 
 PAIR_SECONDS = 120
 
@@ -67,9 +68,16 @@ class AccountPairing:
         self._validator = account_validator(self.policy, self._issuer, directory, clock=clock)
         self._directory, self._timer, self._capacity = directory, timer, capacity
         self._pending, self._sessions = {}, {}
+        self._manual = ManualPairing(client)
         self._lock = Lock()
 
-    def create_local_code(self, subject, scopes=""):
+    @property
+    def manual_pairing_supported(self):
+        return self._manual.supported
+
+    def create_local_code(self, subject, scopes="", *, manual=False):
+        if type(manual) is not bool or (manual and not self.manual_pairing_supported):
+            _deny()
         parse_id(subject)
         _scopes(scopes)
         binding = self._directory.resolve(self.policy.issuer, subject)
@@ -78,19 +86,28 @@ class AccountPairing:
         with self._lock:
             now = self._timer()
             self._pending = {k: v for k, v in self._pending.items() if v.deadline > now}
+            pending = _Pending(subject, scopes, binding.actor_id, now + PAIR_SECONDS)
+            if manual:
+                # Explicit manual pairing replaces other pending challenges on
+                # this lane. A short code cannot create a second parallel grant.
+                self._pending.clear()
+                return PairCode(self.client, self._manual.issue(pending, now, PAIR_SECONDS))
+            self._manual.invalidate()
             if len(self._pending) >= self._capacity:
                 _deny()
             code = secrets.token_urlsafe(32)
             digest = _digest(code)
             if digest in self._pending:
                 _deny()
-            self._pending[digest] = _Pending(subject, scopes, binding.actor_id, now + PAIR_SECONDS)
+            self._pending[digest] = pending
             return PairCode(self.client, code)
 
     def exchange(self, code):
         with self._lock:
-            pending = self._pending.pop(_digest(code), None)
-            if pending is None or pending.deadline <= self._timer():
+            now = self._timer()
+            pending = (self._manual.consume(code, now) if is_manual_code(code)
+                       else self._pending.pop(_digest(code), None))
+            if pending is None or pending.deadline <= now:
                 _deny()
             binding = self._directory.resolve(self.policy.issuer, pending.subject)
             if (type(binding) is not SubjectBinding or not binding.active or binding.realm != self.policy.realm

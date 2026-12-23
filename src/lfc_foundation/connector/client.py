@@ -11,6 +11,7 @@ from ..identity.owner import OWNER_AUDIENCES
 from ..security import TlsClientPolicy
 from ..values import parse_id
 from .accounts import _digest
+from .manual_pairing import is_manual_code
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,8 @@ class ConnectionClient:
     def pair(self, code):
         if self._token is not None:
             raise IdentityError("CONNECTION_DENIED", "Log out of the current test session first.")
-        _digest(code)
+        if not is_manual_code(code):
+            _digest(code)
         data = self._call("POST","exchange",{"code":code})
         if type(data) is not dict or "access_token" not in data:
             raise IdentityError("CONNECTION_DENIED","Unexpected account session response.")
