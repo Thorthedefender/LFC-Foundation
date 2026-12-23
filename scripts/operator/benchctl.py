@@ -111,14 +111,20 @@ def main(argv=None):
         relay_arguments(modes.add_parser(mode))
 
 
-    wake_relay=modes.add_parser("owner-wake-relay",help="Separate private Master TEST earlier-check relay only")
-    wake_relay.add_argument("--expected-profile-sha256",required=True)
-    wake_relay.add_argument("--wake-config",required=True,type=Path)
-    wake_relay.add_argument("--expected-wake-config-sha256",required=True)
-    wake_relay.add_argument("--wake-certificate-sha256",required=True)
-    wake_relay.add_argument("--wake-tls-key",required=True,type=Path)
-    wake_relay.add_argument("--status-config",required=True,type=Path)
-    wake_relay.add_argument("--expected-status-config-sha256",required=True)
+    def wake_arguments(relay):
+        relay.add_argument("--expected-profile-sha256",required=True)
+        relay.add_argument("--wake-config",required=True,type=Path)
+        relay.add_argument("--expected-wake-config-sha256",required=True)
+        relay.add_argument("--wake-certificate-sha256",required=True)
+        relay.add_argument("--wake-tls-key",required=True,type=Path)
+        relay.add_argument("--status-config",required=True,type=Path)
+        relay.add_argument("--expected-status-config-sha256",required=True)
+    wake_arguments(modes.add_parser("owner-wake-relay",help="Separate private Master TEST earlier-check relay only"))
+    wake_plan=modes.add_parser("owner-wake-service-plan",help="Export reviewed separate TEST wake relay unit only; no installation")
+    wake_arguments(wake_plan)
+    wake_plan.add_argument("--output-dir",required=True,type=Path)
+    for mode in ("owner-wake-service-status","owner-wake-service-start","owner-wake-service-stop"):
+        wake_arguments(modes.add_parser(mode))
     boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
     boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
     watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
@@ -154,6 +160,12 @@ def main(argv=None):
             from owner_status_relay import serve
             return serve(args.profile,args.expected_profile_sha256,args.status_config,args.expected_status_config_sha256,
                          args.status_certificate_sha256,args.status_tls_key)
+        if args.mode.startswith("owner-wake-service-"):
+            from owner_wake_service import service_command as wake_service
+            print(json.dumps(wake_service(args.mode,args.profile,args.expected_profile_sha256,args.wake_config,
+                args.expected_wake_config_sha256,args.wake_certificate_sha256,args.wake_tls_key,args.status_config,
+                args.expected_status_config_sha256,getattr(args,"output_dir",None)),sort_keys=True))
+            return 0
         if args.mode=="owner-wake-relay":
             from owner_wake_relay import serve
             return serve(args.profile,args.expected_profile_sha256,args.wake_config,args.expected_wake_config_sha256,

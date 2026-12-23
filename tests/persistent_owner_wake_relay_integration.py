@@ -65,6 +65,46 @@ def run(recipe):
         protected=[bench/"host"/"state.json",bench/"host"/"host-binding.json",bench/"runtime"/"runtime-marker.json",
                    *(bench/"runtime"/s/(s+".sqlite3") for s in ("staff","reg","website"))]
         before={p:digest(p.read_bytes()) for p in protected}
+        # Export a reviewed local user unit with the exact independent inputs.
+        out=root/"unit-export";out.mkdir(mode=0o700)
+        plan_cmd=cmd.copy();plan_cmd[plan_cmd.index("owner-wake-relay")]="owner-wake-service-plan"
+        plan_cmd+=["--output-dir",str(out)]
+        report=json.loads(subprocess.run(plan_cmd,check=True,capture_output=True,timeout=25).stdout)
+        assert report["status"]=="reviewed-owner-wake-unit-exported"
+        assert not any(report[k] for k in ("installed","enabled","started","deployment_authorized","github_actions_authorized"))
+        unit=out/report["name"];assert digest(unit.read_bytes())==report["unit_sha256"] and unit.stat().st_mode&0o777==0o600
+        assert "owner-wake-relay" in unit.read_text() and "Restart=no" in unit.read_text()
+        assert all(secret not in unit.read_bytes() for secret in (wproof.read_bytes(),sproof.read_bytes(),wkey.read_bytes()))
+        assert subprocess.run(plan_cmd,capture_output=True,timeout=20).returncode==2
+        runtime_dir=root/"systemd-runtime";runtime_dir.mkdir(mode=0o700)
+        verified=subprocess.run(["systemd-analyze","--user","verify",str(unit)],capture_output=True,timeout=30,
+                                env={**os.environ,"XDG_RUNTIME_DIR":str(runtime_dir)})
+        assert verified.returncode==0,verified.stderr.decode()
+        from owner_wake_service import plan
+        from profile_service import UserService
+        from test_profile_service import Fixture
+        inputs=(profile,digest(profile.read_bytes()),wconfig,digest(wconfig.read_bytes()),digest(ssl.PEM_cert_to_DER_cert(wcert.read_text())),
+                wkey,sconfig,digest(sconfig.read_bytes()))
+        reviewed=plan(*inputs);assert reviewed.unit==unit.read_bytes()
+        fake_home=root/"fake-home";installed=fake_home/".config/systemd/user"/reviewed.name
+        installed.parent.mkdir(parents=True,mode=0o700);installed.write_bytes(reviewed.unit);installed.chmod(0o600)
+        runner=Fixture(installed);service=UserService(reviewed,runner=runner,home=fake_home)
+        assert service.control("start")["process_state"]=="active"
+        with _locked(bench/"host"/"update.lock"):
+            try:plan(*inputs);raise AssertionError("Busy plan/start allowed")
+            except (ValueError,OSError):pass
+            # Stop/status can still identify the exact unit, without reading a
+            # busy or pending host journal or claiming live release health.
+            assert plan(*inputs,require_ready=False)==reviewed
+            assert not service.status()["live_health_verified"]
+            assert service.control("stop")["process_state"]=="inactive"
+        runner.values["DropInPaths"]="/tmp/denied-override.conf"
+        try:service.control("start");raise AssertionError("Override accepted")
+        except ValueError:pass
+        assert len([a for a in runner.calls if a[3]=="start"])==1
+        assert before=={p:digest(p.read_bytes()) for p in protected}
+        assert WakeMailbox.read_records(bench/"host")==[]
+        print("Independent wake unit export, real systemd user parser, exact typed start/stop, busy and override denial passed.")
         process=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         try:
             assert select.select([process.stdout],[],[],12)[0]
