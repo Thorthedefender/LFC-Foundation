@@ -66,7 +66,7 @@ def run(args):
         if args.bind or args.client or args.output or args.tiles:raise ValueError("Self-test uses loopback only.")
         binding=("127.0.0.1",("127.0.0.1",),args.lifetime,True)
     else:
-        if not args.bind or not args.client or args.output is None or not sys.stdin.isatty() or not sys.stdout.isatty():
+        if args.windows_paired_probe or args.android_jar or args.android_paired_probe or not args.bind or not args.client or args.output is None or not sys.stdin.isatty() or not sys.stdout.isatty():
             raise ValueError("Explicit private bind/client allowlist, new output and interactive local terminal required.")
         binding=(args.bind,tuple(args.client),args.lifetime,False)
     with TemporaryDirectory(prefix="lfc-account-bench-") as temp:
@@ -78,7 +78,7 @@ def run(args):
         with build_providers(root,candidate,args.lifetime,account_binding=binding) as state:
             if args.self_test:
                 from native_bench.account_selftest import verify_gateway
-                verify_gateway(state,root)
+                verify_gateway(state,root,windows_probe=args.windows_paired_probe,android_jar=args.android_jar,android_probe=args.android_paired_probe)
                 from native_bench.account_tiles import verify_tiles
                 verify_tiles(state["gateway"])
             elif args.tiles:
@@ -89,7 +89,7 @@ def run(args):
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     for name in ("foundation","staff","reg","website"):p.add_argument("--"+name,type=Path,required=True)
-    p.add_argument("--self-test",action="store_true");p.add_argument("--tiles",action="store_true",help="Onsite literal-loopback browser tiles instead of SSH menu.");p.add_argument("--bind");p.add_argument("--client",action="append",default=[])
+    p.add_argument("--self-test",action="store_true");p.add_argument("--windows-paired-probe",type=Path,help="Optional local compiled C++ probe; self-test only.");p.add_argument("--android-jar",type=Path);p.add_argument("--android-paired-probe",type=Path);p.add_argument("--tiles",action="store_true",help="Onsite literal-loopback browser tiles instead of SSH menu.");p.add_argument("--bind");p.add_argument("--client",action="append",default=[])
     p.add_argument("--output",type=Path);p.add_argument("--lifetime",type=int,default=900)
     try:run(p.parse_args())
     except KeyboardInterrupt:pass
