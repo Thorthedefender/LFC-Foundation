@@ -102,6 +102,7 @@ class CI(TestCase):
                 # No remote fetch or CI checks may prevent existing journal recovery.
                 def offline():raise OSError("synthetic source offline")
                 source.release=offline
+                cert.unlink();key.unlink()
                 reader=Reader()
                 status,row=auto(reader);self.assertEqual(status,"rollback-verified")
                 self.assertEqual(reader.calls,[])

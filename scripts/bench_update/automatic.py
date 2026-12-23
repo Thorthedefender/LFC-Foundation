@@ -11,13 +11,13 @@ from .activation import activate_cached,ReportingHostUpdater
 from .cache import GitHubBenchCache,CHANNEL
 from .reports import record_safely
 
-def recover_pending(cache,host_root,runtime,cert):
+def recover_pending(cache,host_root,runtime):
     """Recover an existing local journal before any network/provenance gate."""
     root=Path(host_root).absolute()
     if not root.exists() and not root.is_symlink():return None
     # A fixed loopback source is required by the base constructor, but this
     # recovery-only path never fetches from it or performs network queries.
-    source=FixedTlsSource("https://127.0.0.1:1",CHANNEL,TlsClientPolicy(ca_file=Path(cert).absolute()))
+    source=FixedTlsSource("https://127.0.0.1:1",CHANNEL,TlsClientPolicy())
     updater=ReportingHostUpdater(Config(profile="test"),root,source,cache.key,CHANNEL,cache.host,runtime,clock=cache.clock)
     with updater.locked() as acquired:
         if not acquired:return "busy",None
@@ -35,7 +35,7 @@ def recover_pending(cache,host_root,runtime,cert):
 def auto_once(cache,policy_raw,reader,host_root,runtime,cert,key):
     if type(cache) is not GitHubBenchCache or not isinstance(runtime,TestHostRuntime):
         raise ReleaseError("Explicit synthetic bench runtime required")
-    recovered=recover_pending(cache,host_root,runtime,cert)
+    recovered=recover_pending(cache,host_root,runtime)
     if recovered is not None:return recovered
     # Staging alone is deliberately allowed independently of CI eligibility.
     try:status,_=cache.poll()
