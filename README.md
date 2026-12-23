@@ -294,3 +294,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.71 — local reviewed TEST CI evidence:** [Evidence and operator procedure](docs/transactions/020.71-LOCAL_TEST_CI_EVIDENCE.md). Separate unsigned preview and explicit reviewed-digest signature with owner-held private test signer; independent policy/manifest/key pins, exact manual-run metadata and explicit owner attestation of original manifest job output. No CI dispatch, release upload, production authorization or activation.
 
 **020.71.01 — full stable TEST-key sequence:** Provisioned disposable test signers, offline first baseline, denied tampered/failed CI evidence, exact reviewed next release and normal connected activation with preserved data and prior release. [Local end-to-end witness](docs/transactions/020.71-LOCAL_TEST_CI_EVIDENCE.md).
+
+**020.72 — local supervisor status:** [Evidence](docs/transactions/020.72-LOCAL_SUPERVISOR_STATUS.md). The host-only `status` CLI reads the existing verified, redacted journal and bounded wake history (including informational queued expiration); it cannot initialize, fetch, recover, activate or claim live health.

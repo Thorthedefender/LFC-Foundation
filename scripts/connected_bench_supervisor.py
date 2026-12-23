@@ -26,6 +26,7 @@ from bench_update.connected_runtime import ConnectedBenchRuntime,connected_argum
 from bench_update.reports import record_safely
 from bench_update.github_source import GitHubReleaseSource
 from bench_update.local_bootstrap import initialize_local,require_no_local_bootstrap
+from bench_update.operator_status import read_status
 from bench_update.persistent_runtime import PersistentDiagnosticRuntime,private_read
 from bench_update.supervisor import BenchSupervisor
 from native_bench.supervised_status import sealed_status_context,sealed_wake_context
@@ -132,6 +133,11 @@ def execute(args):
     key=exact_file(args.trusted_key,32,args.trusted_key_sha256)
     if len(key)!=32:raise ReleaseError("Independent test public key required")
     require_no_local_bootstrap(args.host_root)
+    if args.command=="status":
+        try:result=read_status(args.host_root,args.cache,key,args.host_platform)
+        except (TypeError,RuntimeError):raise ReleaseError("Invalid existing status input") from None
+        print(encode_canonical(result).decode(),flush=True)
+        return 0
     cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
     if args.command=="bootstrap-local":
         result,status=initialize_local(cache,args.baseline,args.expected_manifest_sha256,
@@ -194,6 +200,7 @@ def main():
     local=modes.add_parser("bootstrap-local",help="One-time offline exact signed synthetic baseline initialization (new private roots only).")
     for name in ("runtime","baseline","cert","key"):local.add_argument("--"+name,required=True,type=Path)
     local.add_argument("--expected-manifest-sha256",required=True)
+    modes.add_parser("status",help="Read existing verified journal and bounded wake history; no network, recovery or activation.")
     modes.add_parser("wake-plan",help="Read current exact committed review for a local test-only check request.")
     wake=modes.add_parser("request-check",help="Queue an earlier normal CI check, not approval or activation.")
     wake.add_argument("--request-id",required=True);wake.add_argument("--expected-manifest-sha256",required=True)
