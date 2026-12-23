@@ -46,27 +46,28 @@ def main():
              str(ROOT/"native/android/lfc/connector/OwnerDeviceProof.java"),
              str(ROOT/"tests/native/android/lfc/connector/OwnerDeviceProofProbe.java")],check=True)
         for name,(private,registered,token) in devices.items():
-            target=work/name
-            target.mkdir(mode=0o700)
-            path=f"/owner/v1/{name}/orgs/{new_id()}/events/{new_id()}/devices/{registered.device_id}/summary-status"
-            body=b'{"synthetic":"exact test body"}'
-            challenge=proof.challenge(registered.ipv6,token,path,body)
-            files={"meta.txt":("\n".join((challenge.challenge_id,registered.audience,registered.device_id,
-                 registered.ipv6,registered.fingerprint,path))+"\n").encode(),
-                 "challenge.bin":challenge.message,"public.der":registered.public_key_der,"body.json":body,
-                 "test-token.txt":token.encode(),"disposable-private.der":private.private_bytes(
-                     serialization.Encoding.DER,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())}
-            for label,raw in files.items():
-                fd=os.open(target/label,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
-                with os.fdopen(fd,"wb") as f:f.write(raw)
-            cmd=["java","-cp",str(work),"lfc.connector.OwnerDeviceProofProbe",str(target)] if name=="android" else [str(cpp),str(target)]
-            run(cmd,check=True)
-            signature=(target/"signature.bin").read_bytes()
-            accepted=proof.authorize(registered.ipv6,token,path,body,challenge.challenge_id,signature)
-            assert accepted.principal.actor_id==registered.actor_id and accepted.request.body==body
-            try:proof.authorize(registered.ipv6,token,path,body,challenge.challenge_id,signature)
-            except IdentityError:pass
-            else:raise AssertionError("Challenge replay accepted")
+            for command in ("summary-status","device-admin-execute","promotion-execute"):
+                target=work/(name+"-"+command)
+                target.mkdir(mode=0o700)
+                path=f"/owner/v1/{name}/orgs/{new_id()}/events/{new_id()}/devices/{registered.device_id}/{command}"
+                body=b'{"synthetic":"exact test body"}'
+                challenge=proof.challenge(registered.ipv6,token,path,body)
+                files={"meta.txt":("\n".join((challenge.challenge_id,registered.audience,registered.device_id,
+                     registered.ipv6,registered.fingerprint,path))+"\n").encode(),
+                     "challenge.bin":challenge.message,"public.der":registered.public_key_der,"body.json":body,
+                     "test-token.txt":token.encode(),"disposable-private.der":private.private_bytes(
+                         serialization.Encoding.DER,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())}
+                for label,raw in files.items():
+                    fd=os.open(target/label,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+                    with os.fdopen(fd,"wb") as f:f.write(raw)
+                cmd=["java","-cp",str(work),"lfc.connector.OwnerDeviceProofProbe",str(target)] if name=="android" else [str(cpp),str(target)]
+                run(cmd,check=True)
+                signature=(target/"signature.bin").read_bytes()
+                accepted=proof.authorize(registered.ipv6,token,path,body,challenge.challenge_id,signature)
+                assert accepted.principal.actor_id==registered.actor_id and accepted.request.body==body
+                try:proof.authorize(registered.ipv6,token,path,body,challenge.challenge_id,signature)
+                except IdentityError:pass
+                else:raise AssertionError("Challenge replay accepted")
     print("Actual Java JCA and C++ OpenSSL exact owner IPv6/request-bound signature probes passed; OS enrollment and physical IPv6 untested.")
 
 

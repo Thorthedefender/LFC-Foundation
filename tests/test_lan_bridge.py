@@ -31,7 +31,7 @@ class TestNativeBenchBridge(TestCase):
         for path in ("/staff"+scope+"/console/shifts","/android-staff"+scope+"/console/finance","/android-staff"+scope+"/console/shifts?token=bad",f"/android-staff/v1/orgs/{new_id()}/events/{event}/console/shifts"):
             self.assertIsNone(lane.route("POST",path))
         windows=BenchLane("windows-staff",org,event)
-        for hr in ("hr-roster","hr-personnel-label","hr-shift-review"):
+        for hr in ("hr-roster","hr-personnel-label","hr-shift-review","hr-identity-roster","hr-invite-request","hr-invite-approve","hr-invite-issue","hr-offboard"):
             self.assertEqual(windows.route("POST","/staff"+scope+"/console/"+hr).proof,"single")
             self.assertIsNone(windows.route("GET","/staff"+scope+"/console/"+hr))
             self.assertIsNone(lane.route("POST","/android-staff"+scope+"/console/"+hr))

@@ -18,7 +18,8 @@ _ROUTE = re.compile(rf"/owner/v1/(windows|android)/orgs/({_ID})/events/({_ID})/d
 _COMMANDS = frozenset("""enroll session-open session-status step-up session-close revoke
 targets-list target-status server-preview server-approve server-execute server-diagnostics
 server-config-preview app-status app-preview app-approve app-execute db-status db-preview
-db-approve db-execute summary-status update-status""".split())
+db-approve db-execute summary-status update-status
+device-admin-list device-admin-preview device-admin-approve device-admin-execute promotion-list promotion-preview promotion-approve promotion-execute""".split())
 MAX_OWNER_BODY = 8192
 
 

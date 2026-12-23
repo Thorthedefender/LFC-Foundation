@@ -68,6 +68,23 @@ class RequestProofTests(unittest.TestCase):
         with self.assertRaises(IdentityError):
             self.proof.authorize(peer,token,path,self.body,c,sig)
 
+    def test_explicit_level0_commands_and_exact_cross_command_denial(self):
+        commands=("device-admin-list","device-admin-preview","device-admin-approve","device-admin-execute",
+                  "promotion-list","promotion-preview","promotion-approve","promotion-execute")
+        for platform in ("android","windows"):
+            for command in commands:
+                path=self.path(platform,command);token=self.tokens[platform];peer=self.registered[platform].ipv6
+                challenge=self.proof.challenge(peer,token,path,self.body)
+                signature=self.keys[platform].sign(challenge.message,ec.ECDSA(hashes.SHA256()))
+                self.assertEqual(self.proof.authorize(peer,token,path,self.body,challenge.challenge_id,signature).request.path,path)
+            path=self.path(platform,"device-admin-execute")
+            challenge=self.proof.challenge(peer,token,path,self.body)
+            signature=self.keys[platform].sign(challenge.message,ec.ECDSA(hashes.SHA256()))
+            with self.assertRaises(IdentityError):
+                self.proof.authorize(peer,token,self.path(platform,"promotion-execute"),self.body,challenge.challenge_id,signature)
+            for command in ("device-admin-shell","promotion-install-all","device-admin-add-arbitrary"):
+                with self.assertRaises(IdentityError):OwnerRequest(self.path(platform,command),self.body)
+
     def test_no_cross_platform_gate_or_origin_fallback(self):
         with self.assertRaises(IdentityError):
             OwnerRequestProof({"android":self.gates["windows"],"windows":self.gates["android"]})

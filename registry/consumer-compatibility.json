@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "provider": "LFC-Foundation",
-  "provider_version": "0.1.0-dev.57",
+  "provider_version": "0.1.0-dev.58",
   "release_status": "development-candidate",
   "product_acceptance": "pending-owner",
   "edges": [
@@ -17,7 +17,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev57 local staged activation, scoped Windows HR routes and shared public website bench; independently repinned consumer integration required; historical runtime pins remain unchanged.",
+      "evidence": "Foundation dev58 fixed bound-only Level 0 owner command proof and explicit Windows HR identity route admission; independently repinned owning provider implementation required. Historical exact consumer pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -34,7 +34,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev57 local staged activation, scoped Windows HR routes and shared public website bench; independently repinned consumer integration required; historical runtime pins remain unchanged.",
+      "evidence": "Foundation dev58 fixed bound-only Level 0 owner command proof and explicit Windows HR identity route admission; independently repinned owning provider implementation required. Historical exact consumer pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -48,7 +48,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev57 local staged activation, scoped Windows HR routes and shared public website bench; independently repinned consumer integration required; historical runtime pins remain unchanged.",
+      "evidence": "Foundation dev58 fixed bound-only Level 0 owner command proof and explicit Windows HR identity route admission; independently repinned owning provider implementation required. Historical exact consumer pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -62,7 +62,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev57 local staged activation, scoped Windows HR routes and shared public website bench; independently repinned consumer integration required; historical runtime pins remain unchanged.",
+      "evidence": "Foundation dev58 fixed bound-only Level 0 owner command proof and explicit Windows HR identity route admission; independently repinned owning provider implementation required. Historical exact consumer pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -75,7 +75,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev57 local staged activation, scoped Windows HR routes and shared public website bench; independently repinned consumer integration required; historical runtime pins remain unchanged.",
+      "evidence": "Foundation dev58 fixed bound-only Level 0 owner command proof and explicit Windows HR identity route admission; independently repinned owning provider implementation required. Historical exact consumer pins remain unchanged.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -90,7 +90,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev57 local staged activation, scoped Windows HR routes and shared public website bench; independently repinned consumer integration required; historical runtime pins remain unchanged.",
+      "evidence": "Foundation dev58 fixed bound-only Level 0 owner command proof and explicit Windows HR identity route admission; independently repinned owning provider implementation required. Historical exact consumer pins remain unchanged.",
       "rollback": "retain former independently pinned artifacts; no promotion or data overwrite"
     }
   ]
