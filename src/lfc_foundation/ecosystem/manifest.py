@@ -59,6 +59,21 @@ DEPS=MappingProxyType({
 })
 
 
+def dependencies(lane,rows):
+    """Website21 moved to the common independently pinned runtime.
+
+    Existing signed Website20-and-earlier manifests keep their original graph;
+    newer Website releases must bind Foundation core, not the presentation-only
+    legacy pair. Actual service ZIP pins are separately verified before staging.
+    """
+    if lane=="website-service":
+        version=rows[lane]["version"]
+        if type(version) is not str or not VERSION.fullmatch(version):raise ReleaseError("Invalid Website version.")
+        if int(version.rsplit(".",1)[1])>=21:
+            return ("foundation-core","staff-service","registration-service")
+    return DEPS[lane]
+
+
 def _match(pattern,value):return type(value) is str and pattern.fullmatch(value) is not None
 
 
@@ -85,7 +100,7 @@ def _validate(value):
         observed[lane]=row;names.add(row["name"])
     if set(observed)!=set(LANES):raise ReleaseError("Missing artifact lane.")
     for lane,row in observed.items():
-        expected=[{"id":dep,"sha256":observed[dep]["sha256"]} for dep in DEPS[lane]]
+        expected=[{"id":dep,"sha256":observed[dep]["sha256"]} for dep in dependencies(lane,observed)]
         if row["dependencies"]!=expected:raise ReleaseError("Exact dependency pin mismatch.")
     for first,second in (("foundation-core","foundation-shared"),("foundation-legacy-core","foundation-legacy-shared")):
         if (observed[first]["version"],observed[first]["source_commit"])!=(observed[second]["version"],observed[second]["source_commit"]):raise ReleaseError("Foundation pair mismatch.")
@@ -100,7 +115,7 @@ def build_release(root,*,release_id,sequence,channel,approval_id,created_at,expi
         if type(spec) is not dict or set(spec)!={"name","version","source_commit"} or not _match(NAME,spec["name"]):raise ReleaseError("Invalid component specification.")
         raw=read_artifact(Path(root),spec["name"],MAX_SIZE)
         rows[lane]={"id":lane,"repository":repository,"version":spec["version"],"source_commit":spec["source_commit"],"name":spec["name"],"platform":platform,"size":len(raw),"sha256":sha256(raw).hexdigest(),"dependencies":[],"native":native_metadata(lane)}
-    for lane,row in rows.items():row["dependencies"]=[{"id":dep,"sha256":rows[dep]["sha256"]} for dep in DEPS[lane]]
+    for lane,row in rows.items():row["dependencies"]=[{"id":dep,"sha256":rows[dep]["sha256"]} for dep in dependencies(lane,rows)]
     return encode_canonical(_validate({"schema_version":1,"profile":"test","channel":channel,"approval_id":approval_id,"release_id":release_id,"sequence":sequence,"created_at":created_at,"expires_at":expires_at,"host_platform":host_platform,"key_id":sha256(public_key).hexdigest(),"compatibility_sha256":compatibility_sha256,"artifacts":list(rows.values())}))
 
 

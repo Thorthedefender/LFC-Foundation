@@ -7,6 +7,7 @@ from lfc_foundation.values import encode_canonical,decode_canonical
 from lfc_foundation.release.artifacts import read_artifact
 from lfc_foundation.ecosystem.manifest import verify_release,verify_compatibility,verify_artifacts,MAX_MANIFEST,MAX_SIZE,HOSTS,ReleaseError
 from lfc_foundation.ecosystem.engine import protected_dir,write_new,sync_dir
+from lfc_foundation.ecosystem.compatibility import verify_service_runtime_pins
 from .github_source import Asset,SourceError
 
 CHANNEL="bench-fixture-test"
@@ -20,7 +21,7 @@ class GitHubBenchCache:
     def _verified(self,path,*,known_good=False):
         data=verify_release(read_artifact(path,"manifest.json",MAX_MANIFEST),read_artifact(path,"manifest.ed25519",64),self.key,
             channel=CHANNEL,host_platform=self.host,clock=self.clock,known_good=known_good)
-        verify_compatibility(read_artifact(path,"compatibility.json",MAX_MANIFEST),data);verify_artifacts(path,data)
+        verify_compatibility(read_artifact(path,"compatibility.json",MAX_MANIFEST),data);verify_artifacts(path,data);verify_service_runtime_pins(path,data)
         return data
     @staticmethod
     def _name(data):return f"r-{data['sequence']:010d}-{data['release_id']}"

@@ -4,6 +4,7 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 from unittest import TestCase,main
 from urllib.error import HTTPError
 from email.message import Message
@@ -14,7 +15,7 @@ sys.path.insert(0,str(ROOT/"src"));sys.path.insert(0,str(ROOT/"scripts"))
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from lfc_foundation.ecosystem.manifest import LANES,build_release,sign_release,compatibility_evidence,ReleaseError
 from lfc_foundation.security import SecretValue
-from lfc_foundation.values import format_timestamp,new_id
+from lfc_foundation.values import format_timestamp,new_id,encode_canonical
 from bench_update.github_source import ASSETS,BASE,INDEX,TAG,Asset,SourceError,GitHubReleaseSource,release_index,cdn_location
 from bench_update.cache import GitHubBenchCache,CHANNEL
 
@@ -36,13 +37,24 @@ class Source:
         if self.corrupt==row["name"]:return bytes([raw[0]^1])+raw[1:]
         return raw
 
-def release(root,seq,key,*,host=HOST,expires=NOW+600):
+def release(root,seq,key,*,host=HOST,expires=NOW+600,website_ver=None,wrong_website_pin=False):
     directory=root/(str(seq)+"-"+new_id());directory.mkdir()
     components={}
     for lane,(_,extension,_) in LANES.items():
         name=lane+"."+extension;raw=(lane+str(seq)).encode()
         (directory/name).write_bytes(raw)
         components[lane]={"name":name,"version":f"0.1.0-dev.{seq}","source_commit":"a"*40}
+    if website_ver is not None:components["website-service"]["version"]=website_ver
+    def row(lane):
+        name=components[lane]["name"];raw=(directory/name).read_bytes()
+        return {"name":name,"size":len(raw),"sha256":sha256(raw).hexdigest()}
+    for lane,module in (("staff-service","staff_system"),("registration-service","reg_system"),("website-service","website"),("owner-service","lfc_owner")):
+        common=lane!="website-service" or int(components[lane]["version"].rsplit(".",1)[1])>=21
+        if lane=="website-service" and wrong_website_pin:common=not common
+        pair=("foundation-core","foundation-shared") if common else ("foundation-legacy-core","foundation-legacy-shared")
+        pin={"schema_version":1,"status":"development-only","provider":"LFC-Foundation","consumer":LANES[lane][0],
+             "version":components[pair[0]]["version"],"source_commit":components[pair[0]]["source_commit"],"artifacts":[row(name) for name in pair]}
+        with ZipFile(directory/components[lane]["name"],"w") as archive:archive.writestr(module+"/foundation-pin.json",json.dumps(pin))
     evidence=compatibility_evidence(directory,components,["synthetic verified test transport"])
     stamp=lambda value:format_timestamp(datetime.fromtimestamp(value,timezone.utc))
     manifest=build_release(directory,release_id=new_id(),sequence=seq,channel=CHANNEL,approval_id=new_id(),created_at=stamp(NOW-1),
@@ -102,6 +114,20 @@ class Tests(TestCase):
                 source.files=wrong
                 with self.assertRaises(ReleaseError):cache.poll()
                 self.assertEqual(cache.state()["sequence"],2)
-            (path2/"owner-windows.exe").write_bytes(b"corrupt")
+            source.files=release(root,3,key,website_ver="0.1.0-dev.21",wrong_website_pin=True)
+            with self.assertRaises(ReleaseError):cache.poll()
+            self.assertEqual(cache.state()["sequence"],2)
+            source.files=release(root,3,key,website_ver="0.1.0-dev.21")
+            state,path3=cache.poll();self.assertEqual(state,"staged")
+            from lfc_foundation.ecosystem.manifest import parse_release
+            manifest=parse_release((path3/"manifest.json").read_bytes())
+            website=next(row for row in manifest["artifacts"] if row["id"]=="website-service")
+            self.assertEqual(website["dependencies"][0]["id"],"foundation-core")
+            legacy=parse_release((path2/"manifest.json").read_bytes())
+            self.assertEqual(next(row for row in legacy["artifacts"] if row["id"]=="website-service")["dependencies"][0]["id"],"foundation-legacy-core")
+            wrong=next(row for row in manifest["artifacts"] if row["id"]=="foundation-legacy-core")
+            website["dependencies"][0]={"id":wrong["id"],"sha256":wrong["sha256"]}
+            with self.assertRaises(ReleaseError):parse_release(encode_canonical(manifest))
+            (path3/"owner-windows.exe").write_bytes(b"corrupt")
             with self.assertRaises(ReleaseError):cache.poll()
 if __name__=="__main__":main()
