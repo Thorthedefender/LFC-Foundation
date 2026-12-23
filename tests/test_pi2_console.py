@@ -1,6 +1,7 @@
 """No real hardware or provider execution: assert console drives exact mock wrapper."""
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
+from hashlib import sha256
 from tempfile import TemporaryDirectory
 from time import sleep
 import os
@@ -72,3 +73,20 @@ exit 7
             path = Path(tmp) / "log"
             path.write_bytes(b"line\x1b[2J\x00\n")
             self.assertEqual(ui.safe_tail(path), "line?[2J?\n")
+
+    def test_kit_checksum_exact_failed_name_and_unsafe_path(self):
+        with TemporaryDirectory() as temp:
+            kit=Path(temp)
+            names=list(ui.WRAPPERS.values())+["START-HERE.md"]
+            for n in names:(kit/n).write_bytes(b"original")
+            manifest=kit/"SHA256SUMS.txt"
+            good="".join(sha256((kit/n).read_bytes()).hexdigest()+"  "+n+"\n" for n in names)
+            manifest.write_text(good)
+            self.assertIn("Matched 3",ui.check_kit(kit))
+            (kit/"START-HERE.md").write_bytes(b"changed")
+            with self.assertRaisesRegex(ui.KitIntegrityError,"Checksum FAILED: START-HERE.md"):
+                ui.check_kit(kit)
+            (kit/"START-HERE.md").write_bytes(b"original")
+            self.assertIn("Matched 3",ui.check_kit(kit))
+            manifest.write_text(good+"a"*64+"  ../outside\n")
+            with self.assertRaises(ui.KitIntegrityError):ui.check_kit(kit)

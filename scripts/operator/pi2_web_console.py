@@ -16,7 +16,7 @@ from urllib.parse import parse_qs
 import os
 import sys
 
-from pi2_console import OperatorController
+from pi2_console import KitIntegrityError, OperatorController
 
 ACCESS_SECONDS = 900
 STYLE = """body{font:16px system-ui,sans-serif;background:#101827;color:#eef3fa;
@@ -103,6 +103,7 @@ def dashboard_page(controller, csrf, message="", *, logs=False):
         "15-minute expiry.</p>" + form("bench", "Start bench", fields=fields) +
         "</section><section class='tile'><h2>Status and connection</h2><pre>" +
         escape(controller.status()) + "</pre><a class='button' href='/'>Refresh status</a></section>"
+        "<section class='tile'><h2>Kit integrity</h2><p>Read-only checksum diagnosis; signed wrapper still verifies.</p>"+form("verify","Verify files")+"</section>"
         "<section class='tile'><h2>Logs</h2><p>Private local startup log. Redact before sharing.</p>"
         "<a class='button' href='/logs'>View logs</a></section>"
         "<section class='tile'><h2>Stop test</h2><p>Stop only this console's synthetic process.</p>" +
@@ -221,17 +222,21 @@ class TileHandler(BaseHTTPRequestHandler):
             if action == "bench" and set(form) == {"action", "csrf", "bind", "clients"}:
                 controller.start_bench(form["bind"], form["clients"].split())
                 self.server.message = "Synthetic LAN bench starting. Refresh status."
-            elif set(form) == {"action", "csrf"} and action in ("diagnostic", "stop", "signout"):
+            elif set(form) == {"action", "csrf"} and action in ("diagnostic", "stop", "signout", "verify"):
                 if action == "signout":
                     access.sign_out()
                     return self._reply(303, cookie="lfc_local=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0", redirect="/")
                 if action == "diagnostic":
                     controller.start_diagnostic()
                     self.server.message = "Signed synthetic updater diagnostic starting."
+                elif action == "verify":
+                    self.server.message = controller.verify_kit()
                 else:
                     self.server.message = controller.stop()
             else:
                 return self._reply(400)
+        except KitIntegrityError as exc:
+            self.server.message = str(exc)
         except (ValueError, OSError):
             self.server.message = "Test action denied or unavailable. Check LAN addresses and current status."
         return self._reply(303, redirect="/")
