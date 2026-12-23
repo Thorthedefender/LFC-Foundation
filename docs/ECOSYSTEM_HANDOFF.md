@@ -2,7 +2,9 @@
 
 **Owner-approved next scope:** [Round 3 execution objectives and actual Round 2 physical test closure](DEVELOPMENT_ROUND_3_OBJECTIVES.md). Round 2 hardware testing concluded: physical Pi 2 sequence8 activation, Windows staff operation and private Website HTTPS GET passed; Android manual pairing and Master ULA setup deferred. Actual continuous hands-off test-bench updates and browser/native remaining gates carry forward. Artifact pins below are unchanged.
 
-**Latest Round 3 owning-host evidence:** [Registration schema13 boundary](transactions/021.08-REGISTRATION_SCHEMA_BOUNDARY.md): F65/Staff33/Reg29/Website32/Owner28 exact signed fresh isolated host, implicit migration refused with healthy rollback and proven explicit copy-only migration. [Round 3 pairing checkpoint](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-PAIRING.md) retains immutable sequence9 native and host pins; no updated distributed kit or hardware activation.
+**Latest Round 3 Staff owning-host boundary:** [Staff schema18 connected witness](transactions/021.13-STAFF_SCHEMA18_CONNECTED_BOUNDARY.md): exact F65/Staff36/Reg30/Website33/Owner31 fresh signed host passed; existing schema16 watcher rejected implicit update with verified rollback/replay denial, and isolated Staff [17,18] copy-only migration preserved original rows/history. Historical native lanes only; not a distributable kit.
+
+**Earlier Round 3 owning-host evidence:** [Registration schema13 boundary](transactions/021.08-REGISTRATION_SCHEMA_BOUNDARY.md): F65/Staff33/Reg29/Website32/Owner28 exact signed fresh isolated host, implicit migration refused with healthy rollback and proven explicit copy-only migration. [Round 3 pairing checkpoint](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-PAIRING.md) retains immutable sequence9 native and host pins; no updated distributed kit or hardware activation.
 
 **Android TEST signing:** [021.09 separate stable ordinary and Master signers](transactions/021.09-STABLE_TEST_ANDROID_SIGNING.md) establishes both APK update pairs' package/signature/version eligibility in the SDK. No existing installation, deletion, owner key custody or production change.
 
