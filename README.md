@@ -344,3 +344,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **021.12 — independent local Staff account candidate handoff:** [Exact pins and boundaries](docs/transactions/021.12-LOCAL_STAFF_ACCOUNT_CANDIDATE.md). Staff36/schema18 local invited MFA and private account/password management verified; no existing signed host or consumer adopted these pins yet.
 
 **021.13 — Staff schema18 signed connected boundary:** [Host-only exact pins and evidence](docs/transactions/021.13-STAFF_SCHEMA18_CONNECTED_BOUNDARY.md). Fresh signed F65/Staff36/Reg30/Website33/Owner31 healthy; existing schema16 update denied with healthy rollback/replay denial. Explicit owning copy migration [17,18] preserved source stores. No actual deployment or native update.
+
+**021.14 — exact dual credential-schema copy review:** [Operator command and evidence](docs/transactions/021.14-CREDENTIAL_SCHEMA_OPERATOR_PREVIEW.md). Signed local historical role and reviewed F65 source cohorts; Staff16→18, Reg12→13 where needed, unchanged Website, original stores preserved. No staging or activation.
