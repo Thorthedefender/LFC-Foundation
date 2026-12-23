@@ -1,4 +1,6 @@
-# LFC Development Round 2 — owner priorities and Round 3 draft
+# LFC Development Round 2 — owner priorities and historical Round 3 draft
+
+**Superseded for Round 3:** [Owner-approved Round 3 execution scope and actual Round 2 test closure](DEVELOPMENT_ROUND_3_OBJECTIVES.md), approved 23 December 2026. The original Round 2 objectives, earlier pause instructions and draft below are retained as historical decisions, not current authorization or execution scope.
 
 Owner: Anthony Hull (Thor), December 22, 2026. This execution scope reflects Thor's new Round 2 objectives. It supersedes older next-feature sequencing, not the operating charter, Rules 1/1.1, final product authority, or safety gates. Physical hardware testing remains paused at Thor's direction; implement and validate on isolated disposable development fixtures until he resumes it. Do not run, rerun, dispatch or knowingly trigger GitHub Actions without Thor's explicit approval.
 
