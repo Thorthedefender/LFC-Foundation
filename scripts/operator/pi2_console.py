@@ -12,6 +12,8 @@ from threading import Thread
 from time import sleep
 from uuid import uuid4
 import os
+import fcntl
+import stat
 import signal
 import subprocess
 import sys
@@ -131,13 +133,77 @@ class TestRun:
                 safe_tail(self.child_log))
 
 
+class OperatorController:
+    """Shared synthetic operator action model; one live frontend per local user."""
+    def __init__(self, kit, *, home=None):
+        self.kit = Path(kit).resolve(strict=True)
+        self.home = Path(home or Path.home()).resolve(strict=True)
+        if not all((self.kit / name).is_file() and not (self.kit / name).is_symlink()
+                   for name in (*WRAPPERS.values(), "SHA256SUMS.txt")):
+            raise ValueError("Open the extracted signed Pi kit directory first.")
+        lock = self.home / ".lfc-synthetic-console.lock"
+        fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                raise ValueError("Unsafe local operator lock.")
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ValueError("Another updated LFC test console is active. Close it first.") from exc
+        except BaseException:
+            os.close(fd)
+            raise
+        self._lock, self.last = fd, None
+
+    def _idle(self):
+        if self._lock is None:
+            raise ValueError("Console closed.")
+        if self.last and self.last.process.poll() is None:
+            raise ValueError("A test is already running; stop it first.")
+
+    def start_diagnostic(self):
+        self._idle()
+        self.last = TestRun(self.kit, "diagnostic", [], home=self.home)
+
+    def start_bench(self, bind, clients):
+        self._idle()
+        label = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:8]
+        output = self.home / ("lfc-test-session-" + label)
+        args = bench_args(bind, clients, output)
+        self.last = TestRun(self.kit, "bench", args, output, home=self.home)
+
+    def status(self):
+        if self.last is None:
+            return "No test launched by this console."
+        text = self.last.status()
+        if self.last.output:
+            text += f"\nPublic connection profile folder: {self.last.output}"
+            text += "\nProof subfolders are private. Compare the full CA SHA-256 printed in local logs."
+        return text + f"\nPrivate log folder: {self.last.root}"
+
+    def logs(self):
+        return self.last.logs() if self.last else "No test has been started."
+
+    def stop(self):
+        return self.last.stop() if self.last else "No test to stop."
+
+    def close(self):
+        if self._lock is None:
+            return True
+        if self.last and self.last.process.poll() is None:
+            self.stop()
+            if self.last.process.poll() is None:
+                return False
+        os.close(self._lock)
+        self._lock = None
+        return True
+
+
 def dashboard(kit):
     if os.geteuid() == 0:
         raise ValueError("Run as ordinary user, not sudo.")
-    if not all((kit / name).is_file() and not (kit / name).is_symlink()
-               for name in (*WRAPPERS.values(), "SHA256SUMS.txt")):
-        raise ValueError("Open the extracted signed Pi kit directory, then launch the console.")
-    last = None
+    controller = OperatorController(kit)
     print("LFC PRIVATE SYNTHETIC TEST CONSOLE — no production controls")
     try:
         while True:
@@ -145,51 +211,37 @@ def dashboard(kit):
             print("[3] Status and connection files [4] View local logs")
             print("[5] Stop this console's test    [6] Exit")
             choice = input("Choose tile: ").strip()
-            if choice in ("1", "2"):
-                if last and last.process.poll() is None:
-                    print("A test is already running. Stop it first or view status.")
-                    continue
+            try:
                 if choice == "1":
-                    last = TestRun(kit, "diagnostic", [])
-                else:
-                    try:
-                        host = input("Pi private IPv4: ")
-                        clients = input("Phone/PC IPv4 addresses, separated by spaces: ").split()
-                        label = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:8]
-                        output = Path.home() / ("lfc-test-session-" + label)
-                        args = bench_args(host, clients, output)
-                        if input(f"Start isolated 15-minute test for {', '.join(clients)}? [y/N] ").lower() != "y":
-                            continue
-                        last = TestRun(kit, "bench", args, output)
-                    except ValueError as exc:
-                        print(exc)
+                    controller.start_diagnostic()
+                    print("Started diagnostic. Use tile 3 for status, tile 4 for logs.")
+                elif choice == "2":
+                    host = input("Pi private IPv4: ")
+                    clients = input("Phone/PC IPv4 addresses, separated by spaces: ").split()
+                    if input(f"Start isolated 15-minute test for {', '.join(clients)}? [y/N] ").lower() != "y":
                         continue
-                print(f"Started {last.kind}. Use tile 3 for status, tile 4 for logs.")
-            elif choice == "3":
-                if last:
-                    print(last.status())
-                    if last.output:
-                        print("Public connection profile folder:", last.output)
-                        print("The proof subfolders are private. View the full public CA fingerprint in tile 4.")
-                    print("Private log folder:", last.root)
+                    controller.start_bench(host, clients)
+                    print("Started bench. Use tile 3 for status, tile 4 for logs.")
+                elif choice == "3":
+                    print(controller.status())
+                elif choice == "4":
+                    print(controller.logs())
+                elif choice == "5":
+                    print(controller.stop())
+                elif choice == "6":
+                    if controller.close():
+                        return
+                    print("Still stopping; wait and check status.")
                 else:
-                    print("No test launched by this console.")
-            elif choice == "4":
-                print(last.logs() if last else "No test has been started.")
-            elif choice == "5":
-                print(last.stop() if last else "No test to stop.")
-            elif choice == "6":
-                if last and last.process.poll() is None:
-                    print(last.stop())
-                    if last.process.poll() is None:
-                        continue
-                return
-            else:
-                print("Choose a numbered tile.")
+                    print("Choose a numbered tile.")
+            except (ValueError, OSError) as exc:
+                print(exc)
     except (EOFError, KeyboardInterrupt):
-        if last and last.process.poll() is None:
-            print("\n" + last.stop())
+        if not controller.close():
+            print("\nTest still stopping; fixture has its own expiry.")
         print("\nConsole closed. Signed kit and prior data unchanged.")
+    finally:
+        controller.close()
 
 
 def main():
