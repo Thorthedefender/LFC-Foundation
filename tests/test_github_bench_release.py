@@ -136,6 +136,37 @@ class Tests(TestCase):
             with self.assertRaises(ReleaseError):parse_release(encode_canonical(manifest))
             (path3/"owner-windows.exe").write_bytes(b"corrupt")
             with self.assertRaises(ReleaseError):cache.poll()
+    def test_recovery_report_uses_journaled_candidate_not_newer_stage(self):
+        from lfc_foundation.ecosystem.fixture import FixtureRuntime
+        from bench_update.activation import activate_cached
+        from bench_update.reports import BenchReportLog
+        with TemporaryDirectory() as temp:
+            root=Path(temp);key=Ed25519PrivateKey.generate();source=Source(release(root,1,key))
+            cache=GitHubBenchCache(root/"cache",source,key.public_key().public_bytes_raw(),HOST,clock=lambda:NOW)
+            cache.poll();runtime=FixtureRuntime(root/"runtime")
+            cert,private=root/"cert.pem",root/"key.pem"
+            subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-keyout",str(private),"-out",str(cert),"-days","1",
+                "-subj","/CN=cache-recovery","-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],check=True,capture_output=True,timeout=20)
+            private.chmod(0o600)
+            try:
+                def activate():return activate_cached(cache,cache.state()["manifest_sha256"],root/"host",runtime,cert,private)
+                self.assertEqual(activate()[0],"activated")
+                source.files=release(root,2,key);cache.poll()
+                original=runtime.activate
+                def interrupted(_):raise KeyboardInterrupt
+                runtime.activate=interrupted
+                try:
+                    with self.assertRaises(KeyboardInterrupt):activate()
+                finally:runtime.activate=original
+                source.files=release(root,3,key);cache.poll()
+                status,report=activate()
+                self.assertEqual(status,"rollback-verified")
+                self.assertEqual(report["current"]["sequence"],1)
+                logs=[row for _,_,_,row in BenchReportLog(cache.root/"reports")._records()]
+                self.assertEqual(logs[-1]["release"]["sequence"],2)
+                self.assertEqual(activate()[0],"activated")
+            finally:runtime.stop()
+
     def test_exact_approval_existing_host_engine_and_rollback(self):
         from lfc_foundation.ecosystem.fixture import FixtureRuntime
         from bench_update.activation import activate_cached

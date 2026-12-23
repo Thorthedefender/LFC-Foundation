@@ -58,6 +58,22 @@ def staged_mirror(cache,approved_manifest,cert,key):
         try:yield FixedTlsSource("https://"+server.authority,CHANNEL,TlsClientPolicy(ca_file=Path(cert).absolute())),data
         finally:server.shutdown();thread.join(3)
 
+class ReportingHostUpdater(HostUpdater):
+    """Capture the journaled candidate inside the existing updater recovery lock."""
+
+    recovery_seen=False
+    recovered_release=None
+
+    def _recover(self,state):
+        self.recovery_seen=True
+        try:
+            _,manifest=self._existing(state["pending"]["candidate"])
+            self.recovered_release=release_details(manifest)
+        except (ReleaseError,OSError,ValueError,TypeError,KeyError):
+            # The recovery itself must not depend on report metadata.
+            self.recovered_release=None
+        return super()._recover(state)
+
 def activate_cached(cache,approved_manifest,host_root,runtime,cert,key):
     """Exact local approval selects an immutable stage then uses HostUpdater lock.
 
@@ -69,8 +85,10 @@ def activate_cached(cache,approved_manifest,host_root,runtime,cert,key):
     try:
         with staged_mirror(cache,approved_manifest,cert,key) as (source,manifest):
             attempted=release_details(manifest)
-            updater=HostUpdater(Config(profile="test"),host_root,source,cache.key,CHANNEL,cache.host,runtime,clock=cache.clock)
+            updater=ReportingHostUpdater(Config(profile="test"),host_root,source,cache.key,CHANNEL,cache.host,runtime,clock=cache.clock)
             result=updater.poll_once()
+            if updater.recovery_seen:attempted=updater.recovered_release
+            elif result=="manual-recovery-required":attempted=None
             status=updater.report()
     except (ReleaseError,OSError,ValueError):
         if type(cache) is GitHubBenchCache:
