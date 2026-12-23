@@ -111,6 +111,14 @@ def main(argv=None):
         relay_arguments(modes.add_parser(mode))
 
 
+    wake_relay=modes.add_parser("owner-wake-relay",help="Separate private Master TEST earlier-check relay only")
+    wake_relay.add_argument("--expected-profile-sha256",required=True)
+    wake_relay.add_argument("--wake-config",required=True,type=Path)
+    wake_relay.add_argument("--expected-wake-config-sha256",required=True)
+    wake_relay.add_argument("--wake-certificate-sha256",required=True)
+    wake_relay.add_argument("--wake-tls-key",required=True,type=Path)
+    wake_relay.add_argument("--status-config",required=True,type=Path)
+    wake_relay.add_argument("--expected-status-config-sha256",required=True)
     boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
     boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
     watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
@@ -146,6 +154,10 @@ def main(argv=None):
             from owner_status_relay import serve
             return serve(args.profile,args.expected_profile_sha256,args.status_config,args.expected_status_config_sha256,
                          args.status_certificate_sha256,args.status_tls_key)
+        if args.mode=="owner-wake-relay":
+            from owner_wake_relay import serve
+            return serve(args.profile,args.expected_profile_sha256,args.wake_config,args.expected_wake_config_sha256,
+                         args.wake_certificate_sha256,args.wake_tls_key,args.status_config,args.expected_status_config_sha256)
         if args.mode=="dashboard":
             if not sys.stdin.isatty() or not sys.stdout.isatty():raise ReleaseError("Interactive local terminal required")
             from profile_dashboard import run_dashboard
