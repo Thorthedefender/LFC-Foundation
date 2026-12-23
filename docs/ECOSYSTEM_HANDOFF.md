@@ -2,6 +2,8 @@
 
 **Owner-approved next scope:** [Round 3 execution objectives and actual Round 2 physical test closure](DEVELOPMENT_ROUND_3_OBJECTIVES.md). Round 2 hardware testing concluded: physical Pi 2 sequence8 activation, Windows staff operation and private Website HTTPS GET passed; Android manual pairing and Master ULA setup deferred. Actual continuous hands-off test-bench updates and browser/native remaining gates carry forward. Artifact pins below are unchanged.
 
+**Credential schema inert generation:** [021.15 exact stage and verify commands](transactions/021.15-CREDENTIAL_GENERATION_STAGE.md) stage only independently reviewed copies for either source cohort, new independent backup custody and exact v2 evidence; original stores/journal preserved, no selection or activation.
+
 **Credential schema operator review:** [021.14 exact copy-only command](transactions/021.14-CREDENTIAL_SCHEMA_OPERATOR_PREVIEW.md) supports both the exact historical role source (Staff16/Reg12) and the reviewed F65 source (Staff16/Reg13), local signed candidate and preserved original stores. No staging, activation, actual Pi trust change or physical update.
 
 **Latest Round 3 Staff owning-host boundary:** [Staff schema18 connected witness](transactions/021.13-STAFF_SCHEMA18_CONNECTED_BOUNDARY.md): exact F65/Staff36/Reg30/Website33/Owner31 fresh signed host passed; existing schema16 watcher rejected implicit update with verified rollback/replay denial, and isolated Staff [17,18] copy-only migration preserved original rows/history. Historical native lanes only; not a distributable kit.

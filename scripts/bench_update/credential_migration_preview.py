@@ -15,7 +15,7 @@ from lfc_foundation.values import decode_canonical,encode_canonical
 from .cache import CHANNEL
 from .connected_runtime import connected_arguments
 from .local_bootstrap import require_no_local_bootstrap
-from .migration_generation import store_state
+from .migration_generation import store_state,stage_images
 from .generation_validation import _retained_source
 from .migration_preview import _check,_connect,_digest,_image,_rows,_schema_rows,_snapshot
 from .operator_status import _binding,_ExistingJournal,_locked,_root
@@ -86,12 +86,13 @@ def _review_copy(working,release,rows,config,store,owner,old_schema,image,old_nu
         _check({(r[0],r[1],r[2]) for r in new_ddl if r not in ddl}==additions)
         _check(changed[:len(history)]==history and [r[0] for r in changed[len(history):]]==applied)
         _check((new_schema!=old_schema)==bool(applied))
+        content=_image(conn)
         return {"migrations":applied,"previous_schema_sha256":old_schema,"target_schema_sha256":new_schema,
-                "source_store_sha256":_digest(image),"target_store_sha256":_digest(_image(conn)),
-                "original_rows_preserved":True,"added_tables_empty":True}
+                "source_store_sha256":_digest(image),"target_store_sha256":_digest(content),
+                "original_rows_preserved":True,"added_tables_empty":True},content
 
 
-def preview(root,cache,key,host,candidate,expected_current,expected_candidate):
+def preview(root,cache,key,host,candidate,expected_current,expected_candidate,*,expected_source_state=None):
     """Read exact bound source, rehearse Staff and optional Reg migrations on copies."""
     _check(type(key) is bytes and len(key)==32)
     require_no_local_bootstrap(root)
@@ -133,30 +134,43 @@ def preview(root,cache,key,host,candidate,expected_current,expected_candidate):
         stores={store:owner for owner,_,store in SERVICES.values() if store}
         images={store:_snapshot(runtime,store,owner,schemas[store]) for store,owner in stores.items()}
         source=store_state(images,schemas)
+        source_sha=_digest(encode_canonical(source))
+        staging=expected_source_state is not None
+        if staging:_check(source_sha==expected_source_state and target["sequence"]>state["highwater"])
         with TemporaryDirectory(prefix="lfc-credential-migration-preview-") as td:
             working=Path(td);release=working/"candidate";release.mkdir(mode=0o700)
             rows={r["id"]:r for r in target["artifacts"]}
             for lane in ("foundation-core","foundation-shared","foundation-legacy-core","foundation-legacy-shared",
-                         "staff-service","registration-service","website-service"):
+                         "staff-service","registration-service","website-service","owner-service"):
                 row=rows[lane];raw=read_artifact(candidate,row["name"],row["size"])
                 _check(len(raw)==row["size"] and _digest(raw)==row["sha256"])
                 write_new(release/row["name"],raw)
             config=working/"test-config.json";write_new(config,config_raw)
-            reviews={}
+            reviews={};target_images={};target_schemas={}
             for store,old_number,applied,tables,index in (
                 ("staff",16,[17,18],STAFF_TABLES,("index","staff_local_access_actor","staff_local_access")),
                 ("reg",reg_old,reg_applied,REG_TABLES if reg_applied else set(),("index","attendee_local_access_scope","attendee_local_access") if reg_applied else None),
                 ("website",None,[],set(),None)):
-                reviews[store]=_review_copy(working,release,rows,config,store,stores[store],schemas[store],images[store],
+                review,content=_review_copy(working,release,rows,config,store,stores[store],schemas[store],images[store],
                                             old_number,applied,tables,index)
-            _check(all(_snapshot(runtime,store,owner,schemas[store])==images[store] for store,owner in stores.items()))
-            _check(private_read(root,"state.json",8192)==journal_raw and private_read(root,"host-binding.json",4096)==binding_raw and
-                   private_read(runtime,"runtime-marker.json",2048)==marker and private_read(runtime,"test-config.json",1024)==config_raw and
-                   private_read(runtime,"backup-key.bin",32)==backup and journal._existing(state["current"])==(previous,old) and
-                   _candidate(candidate,key,host,expected_candidate)==target)
-            require_no_local_bootstrap(root)
-        return {"profile":"test","operation":"isolated-credential-migration-preview","status":"verified-copy-only",
+                reviews[store]=review
+                if not applied:_check(content==images[store])
+                target_images[store]=content;target_schemas[store]=review["target_schema_sha256"]
+            def recheck():
+                _check(all(_snapshot(runtime,store,owner,schemas[store])==images[store] for store,owner in stores.items()))
+                _check(private_read(root,"state.json",8192)==journal_raw and private_read(root,"host-binding.json",4096)==binding_raw and
+                       private_read(runtime,"runtime-marker.json",2048)==marker and private_read(runtime,"test-config.json",1024)==config_raw and
+                       private_read(runtime,"backup-key.bin",32)==backup and journal._existing(state["current"])==(previous,old) and
+                       _candidate(candidate,key,host,expected_candidate)==target)
+                require_no_local_bootstrap(root)
+            recheck()
+            stage=None
+            if staging:
+                stage=stage_images(root,target,release,expected_current,expected_candidate,_digest(binding_raw),_digest(backup),
+                                   images,schemas,target_images,target_schemas,_snapshot,recheck,credential_transition=True)
+        return {"profile":"test","operation":"isolated-credential-migration-preview" if stage is None else "isolated-credential-generation-stage",
+                "status":"verified-copy-only" if stage is None else "staged-not-activated",
                 "current_manifest_sha256":expected_current,"candidate_manifest_sha256":expected_candidate,
-                "source_state_sha256":_digest(encode_canonical(source)),"source_stores":source,"reviews":reviews,
+                "source_state_sha256":source_sha,"source_stores":source,"reviews":reviews,"staged_generation":stage,
                 "original_stores_preserved":True,"candidate_sequence_consumed":target["sequence"]<=state["highwater"],
                 "activation_authorized":False,"github_actions_authorized":False}
