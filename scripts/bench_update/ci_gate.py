@@ -67,11 +67,18 @@ def verify_ci(policy_raw,evidence,signature,key,manifest_raw,reader):
     """Validate owner-local policy, signed binding to exact manifest, and live read-only CI results."""
     if any(type(x) is not bytes or not 1<=len(x)<=MAX_MANIFEST for x in (policy_raw,evidence,manifest_raw)):
         raise ReleaseError("CI metadata size denied")
-    allowed=_policy(policy_raw)
+    _policy(policy_raw)
     if type(signature) is not bytes or len(signature)!=64 or type(key) is not bytes or len(key)!=32:
         raise ReleaseError("Invalid CI trust evidence")
     try:Ed25519PublicKey.from_public_bytes(key).verify(signature,DOMAIN+evidence)
     except (InvalidSignature,ValueError,TypeError):raise ReleaseError("CI evidence signature denied") from None
+    return validate_ci_metadata(policy_raw,evidence,manifest_raw,reader)
+
+def validate_ci_metadata(policy_raw,evidence,manifest_raw,reader):
+    """Read-only metadata validation, not signed CI authorization or proof of job inputs."""
+    if any(type(x) is not bytes or not 1<=len(x)<=MAX_MANIFEST for x in (policy_raw,evidence,manifest_raw)):
+        raise ReleaseError("CI metadata size denied")
+    allowed=_policy(policy_raw)
     proof=decode_canonical(evidence)
     if (type(proof) is not dict or set(proof)!={"schema_version","manifest_sha256","policy_sha256","runs"} or
             type(proof["schema_version"]) is not int or proof["schema_version"]!=1 or
