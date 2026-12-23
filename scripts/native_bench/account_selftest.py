@@ -67,6 +67,9 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
     assert first["badge_id"]!=second["badge_id"]
     assert console("windows-staff",w,"session-info",{})["actor_id"]==staff_actor
     assert console("android-staff",s,"session-info",{})["actor_id"]==staff_actor
+    if state["round2_hr"]:
+        from .hr_selftest import verify_hr
+        verify_hr(console,call,route,scope,w,s,new_id)
     desk=lambda client,proof,action,resource,body:console(client,proof,"desk",{"action":action,"resource":resource,"body":body,"operation_id":new_id()})["result"]
     assert desk("windows-staff",w,"lookup",profile,{})["attendee_id"]==profile
     assert desk("android-staff",s,"checkin",new_id(),{"credential":first["credential"]})["status"]=="confirmed"
@@ -110,7 +113,7 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
         fields={"origin":gateway.origin,"fingerprint":gateway.fingerprint,"certificate":str(gateway.certificate),
                 "org":org,"event":event,"actor":staff_actor,"code":gateway.code("windows-staff"),
                 "paired_device":wp["device"],"other_device":sp["device"],"attendee_ref":profile,
-                "badge_id":second["badge_id"],"lookup_operation":new_id(),"sync_operation":new_id(),"console_contract":str(contract)}
+                "badge_id":second["badge_id"],"lookup_operation":new_id(),"sync_operation":new_id(),"console_contract":str(contract),"round2_hr":state["round2_hr"]}
         fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
         with os.fdopen(fd,"w") as out:json.dump(fields,out)
         subprocess.run([str(windows_probe.resolve()),str(probe)],check=True,timeout=50)

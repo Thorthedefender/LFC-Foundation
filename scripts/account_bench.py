@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import json,select,sys,os,stat
 from native_bench.providers import build_providers
+from native_bench import round2_cohort
 
 PINNED={
     "staff":"0daaa0a75f244d82ba0ea52dadb724f265783fd503d97b5ab4174f9ca3b9c394",
@@ -93,19 +94,23 @@ def run(args):
         if args.windows_paired_probe or args.android_jar or args.android_paired_probe or not args.bind or not args.client or args.output is None or not sys.stdin.isatty() or not sys.stdout.isatty():
             raise ValueError("Explicit private bind/client allowlist, new output and interactive local terminal required.")
         binding=(args.bind,tuple(args.client),args.lifetime,False)
+    current=args.cohort=="round2"
+    foundation=round2_cohort.FOUNDATION if current else FOUNDATION
+    providers=round2_cohort.PROVIDERS if current else PINNED
+    owner_digest=round2_cohort.OWNER if current else OWNER_SERVICE
     with TemporaryDirectory(prefix="lfc-account-bench-") as temp:
         work=Path(temp);root=work/"providers";root.mkdir(mode=0o700)
         candidate=work/"foundation";candidate.mkdir(mode=0o700)
-        for name,digest in FOUNDATION.items():stage(args.foundation/name,digest,candidate/name)
-        for name,digest in PINNED.items():
-            path=stage(getattr(args,name),(digest,WEBSITE_ROUND2) if name=="website" else digest,work/(name+".pyz"));sys.path.insert(0,str(path))
+        for name,digest in foundation.items():stage(args.foundation/name,digest,candidate/name)
+        for name,digest in providers.items():
+            path=stage(getattr(args,name),(digest,WEBSITE_ROUND2) if name=="website" and not current else digest,work/(name+".pyz"));sys.path.insert(0,str(path))
         if args.owner_service is not None:
-            path=stage(args.owner_service,OWNER_SERVICE,work/"owner.pyz");sys.path.insert(0,str(path))
+            path=stage(args.owner_service,owner_digest,work/"owner.pyz");sys.path.insert(0,str(path))
             from importlib.resources import files
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
-        website_enabled=sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
-        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled) as state:
+        website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current) as state:
             if args.self_test:
                 from native_bench.account_selftest import verify_gateway
                 verify_gateway(state,root,windows_probe=args.windows_paired_probe,android_jar=args.android_jar,android_probe=args.android_paired_probe)
@@ -125,6 +130,7 @@ def run(args):
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     for name in ("foundation","staff","reg","website"):p.add_argument("--"+name,type=Path,required=True)
+    p.add_argument("--cohort",choices=("legacy","round2"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
     p.add_argument("--self-test",action="store_true");p.add_argument("--windows-paired-probe",type=Path,help="Optional local compiled C++ probe; self-test only.");p.add_argument("--android-jar",type=Path);p.add_argument("--android-paired-probe",type=Path);p.add_argument("--tiles",action="store_true",help="Onsite literal-loopback browser tiles instead of SSH menu.");p.add_argument("--bind");p.add_argument("--client",action="append",default=[])
     p.add_argument("--output",type=Path);p.add_argument("--lifetime",type=int,default=900)
     p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)

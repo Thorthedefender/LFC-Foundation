@@ -18,6 +18,7 @@ from lfc_foundation.security import SecretValue,TlsClientPolicy,TlsServerPolicy
 from lfc_foundation.data import LocalStore,StoreConfig
 from lfc_foundation.values import new_id,encode_canonical,format_timestamp
 from datetime import datetime,timezone
+from native_bench.round2_cohort import PROVIDERS as ROUND2_PROVIDERS
 
 STAFF_SHA="af23e8cd5dd9e45fb7daffb503c86e2bd55618427701b3b048e8988e3fe71abb"
 REG_SHA="6de9cac8d8c28f7bb42d3f1a2ea5f48f19fe0ddda49ebf0af91d0c1ad99ed08b"
@@ -36,8 +37,10 @@ class Directory:
 
 def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None):
     cohort=(sha256(staff.read_bytes()).hexdigest(),sha256(reg.read_bytes()).hexdigest())
-    assert cohort in ((STAFF_SHA,REG_SHA),(CURRENT_STAFF,CURRENT_REG))
-    cohort_name="Staff23/Reg21" if cohort==(CURRENT_STAFF,CURRENT_REG) else "Staff22/Reg20"
+    known={(STAFF_SHA,REG_SHA):"Staff22/Reg20",(CURRENT_STAFF,CURRENT_REG):"Staff23/Reg21",
+           (ROUND2_PROVIDERS["staff"],ROUND2_PROVIDERS["reg"]):"Staff25/Reg22"}
+    if cohort not in known:raise ValueError("Unreviewed provider cohort")
+    cohort_name=known[cohort]
     sys.path.insert(0,str(staff));sys.path.insert(0,str(reg))
     from staff_system.domain import StaffRepository,EventScope as StaffScope,migrate as staff_migrate
     from staff_system.identity import seed_test_operator
