@@ -9,3 +9,6 @@ PROVIDERS={
     "website":"802b776aa1ad8a8705bbd116277150cd340bf1abdca5d70c7d715363c885eeaa",
 }
 OWNER="7afee3de4183c5724368c7d230c271c31aa047ac514e998ee736af5364fa6265"
+
+# Exact Owner22 response vocabulary, preserving the prior Owner21 lane.
+LEVEL0_OWNER="bf1c4f0aabed2776802d2a9ab2aa28795d8bfd12aa827c1407a84cfcf611a6f7"
