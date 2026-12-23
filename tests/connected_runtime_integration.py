@@ -30,11 +30,13 @@ from test_ci_gate import Reader,POLICY,proof
 from test_github_bench_release import Source
 
 
-def execute(cohort,public_key):
+def execute(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
+    if input_host not in ("linux-x86_64-cpython312","linux-armv7-cpython313"):
+        raise ValueError("Unsupported exact test input host")
     host="linux-x86_64-cpython312"
     raw=read_artifact(cohort,"manifest.json",MAX_MANIFEST)
     meta=verify_release(raw,read_artifact(cohort,"manifest.ed25519",64),
-        read_artifact(public_key.parent,public_key.name,32),channel=CHANNEL,host_platform=host)
+        read_artifact(public_key.parent,public_key.name,32),channel=CHANNEL,host_platform=input_host)
     verify_compatibility(read_artifact(cohort,"compatibility.json",MAX_MANIFEST),meta)
     verify_artifacts(cohort,meta)
     _,arguments=connected_arguments(cohort)
@@ -110,4 +112,9 @@ def execute(cohort,public_key):
 
 
 if __name__=="__main__":
-    execute(*(Path(p).resolve() for p in sys.argv[1:]))
+    from argparse import ArgumentParser
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument("cohort",type=Path);parser.add_argument("public_key",type=Path)
+    parser.add_argument("--input-host",choices=("linux-x86_64-cpython312","linux-armv7-cpython313"),default="linux-x86_64-cpython312")
+    args=parser.parse_args()
+    execute(args.cohort.resolve(),args.public_key.resolve(),input_host=args.input_host)

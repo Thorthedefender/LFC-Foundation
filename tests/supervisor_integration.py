@@ -47,7 +47,9 @@ from test_github_bench_release import Source
 from test_ci_gate import POLICY,Reader,proof
 
 
-def run(cohort,public_key):
+def run(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
+    if input_host not in ("linux-x86_64-cpython312","linux-armv7-cpython313"):
+        raise ValueError("Unsupported exact test input host")
     for selector in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department"):
         assert not supervised_status_enabled(["--cohort",selector])
         assert supervised_status_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-level0","round2-attendance","round2-wake","round2-department"))
@@ -55,7 +57,7 @@ def run(cohort,public_key):
         assert supervised_wake_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-wake","round2-department"))
     host="linux-x86_64-cpython312"
     data=verify_release(read_artifact(cohort,"manifest.json",MAX_MANIFEST),read_artifact(cohort,"manifest.ed25519",64),
-        read_artifact(public_key.parent,public_key.name,32),channel=CHANNEL,host_platform=host)
+        read_artifact(public_key.parent,public_key.name,32),channel=CHANNEL,host_platform=input_host)
     verify_artifacts(cohort,data);verify_compatibility(read_artifact(cohort,"compatibility.json",MAX_MANIFEST),data)
     with TemporaryDirectory(prefix="lfc-supervised-") as td:
         root=Path(td);cert,key=root/"cert.pem",root/"key.pem"
@@ -66,7 +68,7 @@ def run(cohort,public_key):
         policy=encode_canonical(POLICY)
         def candidate(seq):
             now=datetime.now(timezone.utc).replace(microsecond=0)
-            manifest={**data,"key_id":sha256(public).hexdigest(),"sequence":seq,"release_id":new_id(),"approval_id":new_id(),
+            manifest={**data,"host_platform":host,"key_id":sha256(public).hexdigest(),"sequence":seq,"release_id":new_id(),"approval_id":new_id(),
                 "created_at":format_timestamp(now),"expires_at":format_timestamp(now+timedelta(minutes=30))}
             raw=encode_canonical(manifest)
             files={row["name"]:read_artifact(cohort,row["name"],row["size"]) for row in data["artifacts"]}
@@ -240,4 +242,10 @@ def run(cohort,public_key):
         finally:db.unlink();saved.rename(db)
         parent_death_probe(root)
 
-if __name__=="__main__":run(*(Path(p).resolve() for p in sys.argv[1:]))
+if __name__=="__main__":
+    from argparse import ArgumentParser
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument("cohort",type=Path);parser.add_argument("public_key",type=Path)
+    parser.add_argument("--input-host",choices=("linux-x86_64-cpython312","linux-armv7-cpython313"),default="linux-x86_64-cpython312")
+    args=parser.parse_args()
+    run(args.cohort.resolve(),args.public_key.resolve(),input_host=args.input_host)
