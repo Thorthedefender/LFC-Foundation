@@ -5,6 +5,15 @@ reviewed synthetic workflow for when he explicitly resumes testing. No
 production deployment, real HR or attendee records, live payments, external
 publication, GitHub Actions or actual device enrollment is authorized here.
 
+## Short SSH command option
+
+After the exact local hardware/ABI and trust preparation below, use the
+[private operator profile and short benchctl commands](transactions/020.82-PRIVATE_BENCH_OPERATOR_PROFILE.md)
+instead of retyping the long flags. The example file is intentionally
+unconfigured; fill reviewed local values once. Existing approval, test
+scope and signed update gates are unchanged. This does not resume physical
+testing or create a production service.
+
 ## 1. Choose the right baseline
 
 Use a reviewed signed ARMv7 CPython 3.13 release cohort and the exact reviewed

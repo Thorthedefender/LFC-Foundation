@@ -53,7 +53,7 @@ def exact_file(path,size,digest):
     return raw
 
 
-def host_binding(cache,host_root,*,runtime=None,baseline=None):
+def host_binding(cache,host_root,*,runtime=None,baseline=None,expected_baseline_sha256=None):
     """Persist the exact synthetic host identity before any store creation.
 
     Existing journal state without its original binding is not recoverable
@@ -64,15 +64,18 @@ def host_binding(cache,host_root,*,runtime=None,baseline=None):
     common={"schema_version":1,"profile":"test","host":cache.host,
             "cache_root":str(cache.root.resolve()),"host_root":str(root.resolve()),
             "trusted_key_sha256":sha256(cache.key).hexdigest()}
-    if (runtime is None)!=(baseline is None):raise ReleaseError("Complete bootstrap binding required")
+    if (runtime is None)!=(baseline is None) or (expected_baseline_sha256 is not None and baseline is None):
+        raise ReleaseError("Complete bootstrap binding required")
     expected=None
     if runtime is not None:
         runtime=Path(runtime).absolute()
         baseline=Path(baseline).absolute()
         if len({root.resolve(),cache.root.resolve(),runtime.resolve()})!=3:
             raise ReleaseError("Separate test-only host, cache and runtime roots required")
-        expected={**common,"runtime_root":str(runtime.resolve()),"bootstrap_manifest_sha256":
-            sha256(read_artifact(baseline,"manifest.json",MAX_MANIFEST)).hexdigest()}
+        actual=sha256(read_artifact(baseline,"manifest.json",MAX_MANIFEST)).hexdigest()
+        if expected_baseline_sha256 is not None and actual!=expected_baseline_sha256:
+            raise ReleaseError("Independent synthetic baseline digest mismatch")
+        expected={**common,"runtime_root":str(runtime.resolve()),"bootstrap_manifest_sha256":actual}
     journal=root/"state.json"
     if not marker.exists() and not marker.is_symlink():
         releases=root/"releases"
@@ -129,7 +132,9 @@ def supervised_wake_enabled(cmd):
 
 def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=None):
     """Exact same host-only selection used by watch and local regression."""
-    _,baseline_args=connected_arguments(baseline)
+    digest,baseline_args=connected_arguments(baseline)
+    if digest!=diagnostic.bootstrap_digest:
+        raise ReleaseError("Bound synthetic baseline changed")
     if baseline_args[1]=="round2-department":
         from bench_update.generation_runtime import GenerationDiagnosticRuntime
         return GenerationDiagnosticRuntime(diagnostic,cache,host_root,evidence_sha,clock=cache.clock)
@@ -147,6 +152,13 @@ def execute(args):
     if args.command=="status":
         try:result=read_status(args.host_root,args.cache,key,args.host_platform)
         except (TypeError,RuntimeError):raise ReleaseError("Invalid existing status input") from None
+        print(encode_canonical(result).decode(),flush=True)
+        return 0
+    if args.command=="generation-status":
+        from bench_update.generation_status import generation_status
+        try:result=generation_status(args.host_root,args.cache,key,args.host_platform,
+                                     getattr(args,"migration_evidence_sha256",None))
+        except (TypeError,RuntimeError):raise ReleaseError("Generation inspection denied") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
     if args.command in ("migration-preview","migration-stage"):
@@ -189,10 +201,14 @@ def execute(args):
     policy=exact_file(args.ci_policy,MAX_MANIFEST,args.ci_policy_sha256)
     _policy(policy) # fail closed before network reads or runtime initialization
     baseline=args.baseline.absolute()
+    expected_baseline=getattr(args,"expected_baseline_manifest_sha256",None)
     cache._verified(baseline,known_good=True)
+    if expected_baseline is not None:
+        exact_file(baseline/"manifest.json",MAX_MANIFEST,expected_baseline)
     with watcher_lock(args.host_root):
         require_no_local_bootstrap(args.host_root)
-        binding=host_binding(cache,args.host_root,runtime=args.runtime,baseline=baseline)
+        binding=host_binding(cache,args.host_root,runtime=args.runtime,baseline=baseline,
+                             expected_baseline_sha256=expected_baseline)
         state_file=args.host_root/"state.json"
         release_root=args.host_root/"releases"
         # A missing journal beside recorded releases is not a new install.
@@ -201,7 +217,7 @@ def execute(args):
                              (release_root.exists() and any(release_root.iterdir()))):
             raise ReleaseError("Existing release journal unavailable; manual recovery required")
         diagnostic=PersistentDiagnosticRuntime(args.runtime,args.cert,args.key,baseline,binding,
-                                               allow_fresh=not existing)
+                                               allow_fresh=not existing,expected_baseline_sha256=expected_baseline)
         selected=select_diagnostic_runtime(diagnostic,cache,args.host_root,baseline,
                                            getattr(args,"migration_evidence_sha256",None))
         runtime=ConnectedBenchRuntime(selected,key,args.host_platform,
@@ -227,11 +243,14 @@ def main():
     watch=modes.add_parser("watch",help="Local automatic approved-CI activation monitor")
     for name in ("runtime","baseline","cert","key","ci-policy"):watch.add_argument("--"+name,required=True,type=Path)
     watch.add_argument("--ci-policy-sha256",required=True);watch.add_argument("--once",action="store_true")
+    watch.add_argument("--expected-baseline-manifest-sha256",help="Independently reviewed exact baseline pin.")
     watch.add_argument("--migration-evidence-sha256",help="Independently reviewed isolated TEST generation digest; retain on every restart.")
     local=modes.add_parser("bootstrap-local",help="One-time offline exact signed synthetic baseline initialization (new private roots only).")
     for name in ("runtime","baseline","cert","key"):local.add_argument("--"+name,required=True,type=Path)
     local.add_argument("--expected-manifest-sha256",required=True)
     modes.add_parser("status",help="Read existing verified journal and bounded wake history; no network, recovery or activation.")
+    generation=modes.add_parser("generation-status",help="Read committed TEST store identity and continuity; no live health or activation.")
+    generation.add_argument("--migration-evidence-sha256")
     migration=modes.add_parser("migration-preview",help="Read-only exact synthetic Staff15→16 copy rehearsal; no activation.")
     migration.add_argument("--candidate",required=True,type=Path)
     migration.add_argument("--expected-current-manifest-sha256",required=True)

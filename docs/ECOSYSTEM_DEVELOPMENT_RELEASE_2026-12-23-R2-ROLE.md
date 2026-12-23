@@ -121,6 +121,9 @@ See [020.76 migration witness](transactions/020.76-CROSS_SCHEMA_UPDATE_WITNESS.m
 [020.79 independent verification](transactions/020.79-INERT_GENERATION_VERIFICATION.md),
 [020.80 journal-selected TEST generation](transactions/020.80-JOURNAL_SELECTED_TEST_GENERATION.md)
 and [020.81 linked successor continuity](transactions/020.81-LINKED_TEST_GENERATION_CONTINUITY.md).
+The [020.82 private operator profile](transactions/020.82-PRIVATE_BENCH_OPERATOR_PROFILE.md)
+provides short local SSH bootstrap, journal/generation status, watch and
+separate bounded terminal/tiles/Master commands over the same authority.
 Physical ARM, owner-controlled real CI and stable signing trust, production
 approval and device acceptance remain gated; no actual hardware or
 production data migration is claimed.
