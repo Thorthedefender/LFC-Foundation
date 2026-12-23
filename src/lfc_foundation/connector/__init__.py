@@ -9,3 +9,6 @@ __all__ += ["ConnectionClient", "SessionView"]
 
 from .owner_requests import OwnerRequest, OwnerRequestProof, AuthorizedOwnerRequest
 __all__ += ["OwnerRequest", "OwnerRequestProof", "AuthorizedOwnerRequest"]
+
+from .provider_dispatch import AccountProviderDispatch, AccountLink, ProviderCredential, ProviderTarget
+__all__ += ["AccountProviderDispatch", "AccountLink", "ProviderCredential", "ProviderTarget"]

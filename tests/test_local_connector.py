@@ -40,12 +40,12 @@ class ConnectorTests(unittest.TestCase):
              "-subj", "/CN=LFC isolated connector", "-addext", "subjectAltName=IP:127.0.0.1"],
             check=True, capture_output=True)
         self.key.chmod(0o600)
-        self.now, self.tick = 1000, 10
+        self.now, self.tick, self.edge_tick = 1000, 10, 10
         self.staff, self.attendee = Directory("staff"), Directory("attendee")
         self.a = self._lane("android-attendee", self.attendee)
         self.s = self._lane("windows-staff", self.staff)
         self.server = LocalConnector(TEST, TlsServerPolicy(self.cert, self.key),
-                                     [self.a, self.s], timer=lambda: self.tick)
+                                     [self.a, self.s], timer=lambda: self.edge_tick)
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.context = TlsClientPolicy(ca_file=self.cert).context()
@@ -140,7 +140,7 @@ class ConnectorTests(unittest.TestCase):
         for _ in range(20):
             self.assertEqual(self.request("POST","android-attendee/exchange",data={"code":"not-valid"})[0],403)
         self.assertEqual(self.request("POST","android-attendee/exchange",data={"code":"not-valid"})[0],429)
-        self.tick += 60
+        self.edge_tick += 60
         self.assertEqual(self.request("POST","android-attendee/exchange",data={"code":"not-valid"})[0],403)
 
     def test_reference_client_single_origin_pair_check_logout(self):
