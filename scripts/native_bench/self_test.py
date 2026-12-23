@@ -8,11 +8,11 @@ from time import monotonic,sleep
 from lfc_foundation.security import TlsClientPolicy
 from lfc_foundation.values import encode_canonical
 
-ANDROID20_JAR="2d498a2080230665fc9f54b6f132e69fc1e2b63a5e03922d5fa4fb18aadb3c60"
+ANDROID21_JAR="3d20f7efb9bd0f66308216d198478130c068bc9e847adb3b0d63372905e600d3"
 OWNER11_JAR="1da5ef789827528caed18dd4c97d76c730f15da603834d9791a5ad0e2d41daa5"
 
 def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
-    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID20_JAR:raise ValueError("Exact Android20 portable test candidate required.")
+    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID21_JAR:raise ValueError("Exact Android21 portable test candidate required.")
     jar=jar.absolute()
     if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER11_JAR:raise ValueError("Exact owner Android11 portable test candidate required.")
     owner_jar=owner_jar.absolute()
@@ -43,6 +43,25 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
             assert request("android-staff",android_scope+"/console/"+read,"POST",proof("android-staff"),proof("android-reg-staff"),{})[0]==400
         for denied in ("vendor-review","task-create","equipment-checkout","announcement-publish"):
             assert request("android-staff",android_scope+"/console/"+denied,"POST",proof("android-staff"),body={})[0]==404
+        # Same actor has distinct proof audiences; shift application is one owning request.
+        code,shifts=request("windows-staff",scope+"/console/shifts","POST",proof("windows-staff"),body={})
+        assert code==200 and len(shifts["items"])==1
+        shift=shifts["items"][0]
+        assert shift["name"]=="Test registration desk" and shift["capacity"]==4
+        apply={"shift":shift["id"]}
+        assert request("windows-staff",scope+"/console/shift-apply","POST",proof("android-staff"),body=apply)[0]!=200
+        win_request=request("windows-staff",scope+"/console/shift-apply","POST",proof("windows-staff"),body=apply)
+        android_request=request("android-staff",android_scope+"/console/shift-apply","POST",proof("android-staff"),body=apply)
+        assert win_request==android_request and win_request[0]==200 and win_request[1]["state"]=="pending"
+        # Same actor may not review their own request. Manager assigns another current member.
+        assert request("windows-staff",scope+"/console/shift-review","POST",proof("windows-staff"),body={"request_id":win_request[1]["id"],"approve":True})[0]==403
+        code,directory=request("windows-staff",scope+"/console/directory","POST",proof("windows-staff"),body={})
+        assert code==200
+        member=next(m for m in directory["items"] if m["state"]=="active" and m["actor_id"]!=session[1]["actor_id"])
+        assignment={"shift":shift["id"],"member":member["membership_id"]}
+        assert request("windows-staff",scope+"/console/shift-assign","POST",proof("windows-staff"),body=assignment)==(200,{"state":"assigned"})
+        assert request("windows-staff",scope+"/console/shift-assign","POST",proof("windows-staff"),body=assignment)==(200,{"state":"already-assigned"})
+        print("Actual distinct native proof shift request returns one owning reference; self-review denied and separate manager assignment idempotent.")
         # The two native lanes must see the same owning task state while keeping proofs separate.
         logroute=scope+"/logistics/"
         windows_dashboard=request("windows-logistics",logroute+"dashboard","GET",proof("windows-staff"))
@@ -103,7 +122,7 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         code,report=owner("windows","summary-status",windows_owner,{"session":ws})
         assert code==200 and report["status"]=="ready" and report["reference_aligned"] is True,report
         staff=report["providers"]["LFC-Staff-System"]["data"];reg=report["providers"]["LFC-Reg-System"]["data"]
-        assert staff["program_published"]==1 and reg["confirmed_orders"]==2 and reg["checked_in"]==1
+        assert staff["program_published"]==1 and staff["shift_count"]==1 and staff["shift_assignments"]==1 and staff["volunteer_pending"]==1 and reg["confirmed_orders"]==2 and reg["checked_in"]==1
         assert reg["finance"]["captured_minor"]==2000 and reg["finance"]["reconciled"] is True
         code,status=owner("windows","update-status",windows_owner,{"session":ws})
         assert code==200 and status["update"]["host_platform"]=="linux-armv7-cpython313"
