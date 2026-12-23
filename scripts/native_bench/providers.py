@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -203,4 +203,9 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                 "windows-staff":(staff_actor,verified(wt,legacy_trust,li,staff_directory),verified(wrt,legacy_reg,lri,staff_directory)),
             }
             state["gateway"]=cleanup.enter_context(start_account_gateway(root,state,account_binding,client_tls,credentials,clock))
+            if owner_binding is not None:
+                from .owner_account_gateway import start_owner_gateway
+                state["owner_gateway"]=cleanup.enter_context(start_owner_gateway(root,state,owner_binding,tls,client_tls,
+                    staffroot,regroot,rail,signing.public_key().public_bytes_raw()))
+        if owner_binding is not None and account_binding is None:raise ValueError("Separate owner listener requires common account fixture.")
         yield state

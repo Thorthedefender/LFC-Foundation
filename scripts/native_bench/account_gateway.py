@@ -6,6 +6,7 @@ from hashlib import sha256
 from ipaddress import IPv4Address
 from pathlib import Path
 from threading import Thread
+from time import monotonic
 import os
 
 @dataclass(frozen=True)
@@ -17,6 +18,7 @@ class Gateway:
     _subjects:dict=field(repr=False)
     _server:object=field(repr=False)
     def active(self):return self._server.active()
+    def remaining(self):return max(0,int(self._server.deadline-monotonic()))
     def code(self,client):
         if not self.active() or client not in self._pairings:raise ValueError("Current synthetic client required.")
         return self._pairings[client].create_local_code(self._subjects[client]).code

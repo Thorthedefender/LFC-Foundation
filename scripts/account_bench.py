@@ -1,7 +1,7 @@
 """Exact current synthetic owning-domain stack through one private account origin.
 
-Development-only. No signed production activation, old proof export, public listener,
-owner operation or real user enrollment. Physical hardware acceptance remains separate.
+Development-only. No signed production activation, old provider proof export, public listener,
+real owner operation or real user enrollment. Physical hardware acceptance remains separate.
 """
 from argparse import ArgumentParser
 from hashlib import sha256
@@ -15,6 +15,7 @@ PINNED={
     "reg":"89d863b0a98a5085cebd114c2ba5f95faf765045cf39dcdf6701ff8b8af7112e",
     "website":"e116ed9231fc41b4c4efbb36727f0e88451c28cb640ac83c1b397d0140b38a38",
 }
+OWNER_SERVICE="43540cb9204c415f450a2d1e7a111d4111313fe2c82b5633549c780ce0508122"
 FOUNDATION={
     "lfc-foundation-0.1.0-dev.55.pyz":"35ef9b1818a43ebb5d9b29f4db8536b809494fc23f6ff318ce12c5b3f6ed3836",
     "lfc-foundation-0.1.0-dev.55-shared.zip":"18145f1e1a480945081889a82a47ac33b8c9131980ea0571377fd22a715b9c8b",
@@ -39,21 +40,30 @@ def export_trust(gateway,output):
     (output/"lfc-public-test-ca.der").write_bytes(gateway.certificate.read_bytes())
     (output/"connection.json").write_text(json.dumps({"origin":gateway.origin,"certificate_sha256":gateway.fingerprint,"profile":"synthetic-test"},indent=2)+"\n")
 
-def menu(gateway,output):
+def menu(gateway,output,owner=None):
     # Public trust bootstrap only. No code or provider secret on disk.
     export_trust(gateway,output)
     print("LFC synthetic account test — one HTTPS address:",gateway.origin,flush=True)
     print("Independent certificate SHA-256:",gateway.fingerprint,flush=True)
     print("Public Windows certificate:",output/"lfc-public-test-ca.der",flush=True)
     print("No provider credentials exported. Codes expire in 120 seconds and work once.",flush=True)
+    if owner is not None:
+        owner.export_public(output/"owner")
+        print("Separate approved-device ULA Master endpoint:",owner.origin,flush=True)
+        print("Independent owner certificate SHA-256:",sha256(owner.certificate).hexdigest(),flush=True)
+        print("Public owner profiles:",output/"owner",flush=True)
+        print("Owner proof is local synthetic MFA only, requires approved IPv6 and signed device request.",flush=True)
     while gateway.active():
-        print("1 Windows staff | 2 Android attendee | 3 Android staff | 4 status | 0 stop",flush=True)
+        print("1 Windows staff | 2 Android attendee | 3 Android staff | 4 status"+(" | 5 current Master Windows proof | 6 current Master Android proof" if owner else "")+" | 0 stop",flush=True)
         while gateway.active():
             if select.select([sys.stdin],[],[],.5)[0]:break
         if not gateway.active():break
         selection=sys.stdin.readline().strip()
         if selection in ("","0"):break
         if selection=="4":print("Active:",gateway.origin,flush=True);continue
+        if owner is not None and selection in ("5","6"):
+            client="windows" if selection=="5" else "android"
+            print("Current private synthetic Master "+client+" proof:",owner.proof(client),flush=True);continue
         client={"1":"windows-staff","2":"android-attendee","3":"android-staff"}.get(selection)
         if client:
             try:print("One-use",client,"code:",gateway.code(client),flush=True)
@@ -61,6 +71,16 @@ def menu(gateway,output):
     print("Synthetic server stopping. Public trust export contains no credentials.",flush=True)
 
 def run(args):
+    owner_binding=None
+    if args.owner_service is not None:
+        if args.tiles:raise ValueError("Master enrollment/proof display is SSH terminal only, never browser tiles.")
+        if args.self_test:
+            if args.owner_bind_ipv6 or args.owner_inventory:raise ValueError("Self-test generates disposable owner keys; no real inventory.")
+            owner_binding=("::1",None,True)
+        else:
+            if not args.owner_bind_ipv6 or args.owner_inventory is None:raise ValueError("Explicit approved synthetic owner inventory and ULA bind required.")
+            owner_binding=(args.owner_bind_ipv6,args.owner_inventory.absolute(),False)
+    elif args.owner_bind_ipv6 or args.owner_inventory:raise ValueError("Exact owner service required.")
     if not 60<=args.lifetime<=900:raise ValueError("Test lifetime must be 60–900 seconds.")
     if args.self_test:
         if args.bind or args.client or args.output or args.tiles:raise ValueError("Self-test uses loopback only.")
@@ -75,21 +95,30 @@ def run(args):
         for name,digest in FOUNDATION.items():stage(args.foundation/name,digest,candidate/name)
         for name,digest in PINNED.items():
             path=stage(getattr(args,name),digest,work/(name+".pyz"));sys.path.insert(0,str(path))
-        with build_providers(root,candidate,args.lifetime,account_binding=binding) as state:
+        if args.owner_service is not None:
+            path=stage(args.owner_service,OWNER_SERVICE,work/"owner.pyz");sys.path.insert(0,str(path))
+            from importlib.resources import files
+            from lfc_owner.consume_pin import parse_pin,verify_pin
+            verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding) as state:
             if args.self_test:
                 from native_bench.account_selftest import verify_gateway
                 verify_gateway(state,root,windows_probe=args.windows_paired_probe,android_jar=args.android_jar,android_probe=args.android_paired_probe)
                 from native_bench.account_tiles import verify_tiles
                 verify_tiles(state["gateway"])
+                if "owner_gateway" in state:
+                    from native_bench.owner_account_selftest import verify_owner
+                    verify_owner(state)
             elif args.tiles:
                 from native_bench.account_tiles import run_tiles
                 export_trust(state["gateway"],args.output.absolute());run_tiles(state["gateway"])
-            else:menu(state["gateway"],args.output.absolute())
+            else:menu(state["gateway"],args.output.absolute(),state.get("owner_gateway"))
 
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     for name in ("foundation","staff","reg","website"):p.add_argument("--"+name,type=Path,required=True)
     p.add_argument("--self-test",action="store_true");p.add_argument("--windows-paired-probe",type=Path,help="Optional local compiled C++ probe; self-test only.");p.add_argument("--android-jar",type=Path);p.add_argument("--android-paired-probe",type=Path);p.add_argument("--tiles",action="store_true",help="Onsite literal-loopback browser tiles instead of SSH menu.");p.add_argument("--bind");p.add_argument("--client",action="append",default=[])
     p.add_argument("--output",type=Path);p.add_argument("--lifetime",type=int,default=900)
+    p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)
     try:run(p.parse_args())
     except KeyboardInterrupt:pass
