@@ -102,17 +102,26 @@ Both signed sequence 8 channel bench-fixture-test, all twelve artifact lanes and
   atomic no-replace publication. Independent local target runtime health
   passes without changing the committed release or original stores.
 
-## Outstanding operational gate: schema-changing upgrades
+## Exact TEST schema-changing update and remaining gates
 
-The current signed cohort can initialize a new disposable test host only
-after the owner resumes physical testing. A persistent old Staff15 test
-database does not auto-migrate merely because a newer release is signed
-or passed reviewed CI. Inert staging of a separately verified generation is implemented; atomic
-release/data selection with interruption rollback is the next engineering
-focus. Never delete a prior host root or bypass readiness. See
-[020.76 migration witness](transactions/020.76-CROSS_SCHEMA_UPDATE_WITNESS.md)
-and [020.77 read-only migration preview](transactions/020.77-EXACT_SCHEMA_MIGRATION_PREVIEW.md),
-plus [020.78 inert generation staging](transactions/020.78-EXACT_ISOLATED_STORE_GENERATION.md).
+The signed cohort can initialize a new disposable test host only after
+the owner resumes physical testing. An already initialized Staff15
+database is never implicitly migrated merely because a new release is
+signed or passed CI. The exact reviewed Staff15→16 transition now uses
+a separately verified inert generation and an independently reviewed
+generation evidence digest, normal signed CI gate, and existing atomic
+release journal as sole selection authority. Real local synthetic
+activation, committed-store restart and interrupted rollback are covered.
+The original stores/keys/backups remain untouched; unsupported later
+transitions fail closed to the currently committed generation.
+See [020.76 migration witness](transactions/020.76-CROSS_SCHEMA_UPDATE_WITNESS.md),
+[020.77 read-only migration preview](transactions/020.77-EXACT_SCHEMA_MIGRATION_PREVIEW.md),
+[020.78 inert generation staging](transactions/020.78-EXACT_ISOLATED_STORE_GENERATION.md),
+[020.79 independent verification](transactions/020.79-INERT_GENERATION_VERIFICATION.md),
+and [020.80 journal-selected TEST generation](transactions/020.80-JOURNAL_SELECTED_TEST_GENERATION.md).
+Physical ARM, owner-controlled real CI and stable signing trust, production
+approval and device acceptance remain gated; no actual hardware or
+production data migration is claimed.
 
 The [Pi2 operator runbook](ROUND2_PI2_OPERATOR_RUNBOOK.md), prior
 [sequence7 handoff](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R2-DEPARTMENT.md),

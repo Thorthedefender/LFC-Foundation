@@ -38,8 +38,19 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
     The baseline is independently verified by the caller before initialization.
     Reopen checks its immutable identity and never migrates/reset existing stores.
     """
-    def __init__(self,root,cert,key,baseline,host_binding):
-        root=protected_dir(Path(root).absolute())
+    def __init__(self,root,cert,key,baseline,host_binding,*,allow_fresh=True):
+        root=Path(root).absolute()
+        if type(allow_fresh) is not bool:
+            raise ReleaseError("Explicit synthetic initialization policy required")
+        if allow_fresh:
+            root=protected_dir(root)
+        else:
+            # Selected/reopened generations are never recreated. A missing,
+            # empty or substituted root must fail before any write.
+            from .operator_status import _root
+            root=_root(root)
+            if not any(root.iterdir()):
+                raise ReleaseError("Existing synthetic runtime required")
         baseline=Path(baseline).absolute()
         digest=sha256(read_artifact(baseline,"manifest.json",MAX_MANIFEST)).hexdigest()
         if type(host_binding) is not str or len(host_binding)!=64 or any(c not in "0123456789abcdef" for c in host_binding):
@@ -50,6 +61,8 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
         self.last_readiness_failure=None
         self.fresh=not any(root.iterdir())
         if self.fresh:
+            if not allow_fresh:
+                raise ReleaseError("Existing synthetic runtime required")
             super().__init__(root,cert,key)
             self.http,self.https=fixed_openers(self.cert)
             # Marker is published only after all fresh migrations succeed.
@@ -66,7 +79,10 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
         raw=private_read(root,"backup-key.bin",32)
         if len(raw)!=32:raise ReleaseError("Synthetic backup key unavailable")
         self.root=root
-        self.backups=protected_dir(root/"backups")
+        if allow_fresh:
+            self.backups=protected_dir(root/"backups")
+        else:
+            self.backups=_root(root/"backups")
         self.cert,self.key=Path(cert).absolute(),Path(key).absolute()
         self.config=root/"test-config.json"
         self.secret=SecretValue(raw)
