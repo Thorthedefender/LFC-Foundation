@@ -16,7 +16,11 @@ This is a development and acceptance handoff, not release promotion. The exact s
 
 The current R14 runtime artifact pins remain exact. Additional test-only current-pair interoperability PRs [Website #23](https://github.com/Thorthedefender/LFC-Website/pull/23) and [Windows #23](https://github.com/Thorthedefender/LFC-Windows/pull/23) verified exact Staff22/Reg20 artifact hashes and unchanged legacy contracts; runtime bytes remain identical. Android [#29](https://github.com/Thorthedefender/LFC-Android/pull/29) verified exact Website20 public compatibility without changing Android21 bytes. Historical default integration fixtures remain exact historical pins, not production compatibility claims.
 
-## Next work in order
+## Owner amendment after physical testing
+
+The signed R14 ARM313 diagnostic/rollback passed on the Pi 2; connected provider startup failed before LAN export, and Thor requested simpler MSC-style account/device connection and a terminal tile operator console. [Superseding connection work and test boundaries](MSC_STYLE_CONNECTION_AND_OPERATOR_CONSOLE.md) take priority over the earlier functional queue.
+
+## Original next work in order (after connection work)
 
 1. **Tonight's physical test first.** Record precise Pi updater, private TLS/profile, separate proof, app UI/workspace, exact QR/printing/offline, and owner approval/recovery results. Keep protected unresolved app data when a test APK has a different disposable signer. Do not bypass TLS, approval, expiry, architecture or staging checks.
 2. **Staff staffing administration.** Add an owning, bounded manager-only department and active roster/shift-request projection with current assignment counts and pending request references. Review and assign from registered choices against current state/role/capacity; preserve current cross-event conflict and no-self-review policy. Staff, Website and native consumers must be independently repinned and tested. Do not claim a shift's maximum capacity is remaining places.
