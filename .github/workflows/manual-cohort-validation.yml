@@ -1,0 +1,47 @@
+name: Manual exact x64 synthetic bench cohort
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_sha256:
+        description: Independently reviewed signed bench manifest SHA-256
+        required: true
+        type: string
+      test_public_key_hex:
+        description: Independently approved test Ed25519 public key (64 lowercase hex characters)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  exact-cohort:
+    name: Exact signed x64 cohort and connected readiness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Fetch exact Foundation source
+        shell: bash
+        run: |
+          set -eu
+          git init "$RUNNER_TEMP/lfc-foundation-cohort"
+          git -C "$RUNNER_TEMP/lfc-foundation-cohort" remote add origin https://github.com/Thorthedefender/LFC-Foundation.git
+          git -C "$RUNNER_TEMP/lfc-foundation-cohort" fetch --depth 1 origin "$GITHUB_SHA"
+          git -C "$RUNNER_TEMP/lfc-foundation-cohort" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/lfc-foundation-cohort" rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install pinned Linux test dependencies
+        shell: bash
+        working-directory: ${{ runner.temp }}/lfc-foundation-cohort
+        run: |
+          set -eu
+          python3.12 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-offline-linux-x64.lock
+      - name: Verify exact signed artifacts and local connected supervisor
+        shell: bash
+        working-directory: ${{ runner.temp }}/lfc-foundation-cohort
+        env:
+          EXPECTED_MANIFEST_SHA: ${{ inputs.manifest_sha256 }}
+          PUBLIC_TEST_KEY: ${{ inputs.test_public_key_hex }}
+        run: |
+          set -eu
+          .venv/bin/python -E scripts/ci_verify_cohort.py --manifest-sha256 "$EXPECTED_MANIFEST_SHA" --test-public-key-hex "$PUBLIC_TEST_KEY"
