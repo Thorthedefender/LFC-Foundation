@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -232,7 +232,12 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                 state["public_website_origin"]=web.public_origin
             if owner_binding is not None:
                 from .owner_account_gateway import start_owner_gateway
+                update_reader=None
+                if status_context is not None:
+                    from .supervised_status import status_reader
+                    update_reader=status_reader(*status_context)
+                    state["supervised_update_reader"]=update_reader
                 state["owner_gateway"]=cleanup.enter_context(start_owner_gateway(root,state,owner_binding,tls,client_tls,
-                    staffroot,regroot,rail,signing.public_key().public_bytes_raw(),level0_config=level0_config))
+                    staffroot,regroot,rail,signing.public_key().public_bytes_raw(),level0_config=level0_config,update_reader=update_reader))
         if (owner_binding is not None or public_website) and account_binding is None:raise ValueError("Separate public/owner listener requires common account fixture.")
         yield state

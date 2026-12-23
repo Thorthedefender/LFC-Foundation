@@ -93,6 +93,12 @@ def run(args):
             if not args.owner_bind_ipv6 or args.owner_inventory is None:raise ValueError("Explicit approved synthetic owner inventory and ULA bind required.")
             owner_binding=(args.owner_bind_ipv6,args.owner_inventory.absolute(),False)
     elif args.owner_bind_ipv6 or args.owner_inventory:raise ValueError("Exact owner service required.")
+    status_context=None
+    if getattr(args,"supervisor_status_fd",None) is not None:
+        if owner_binding is None or args.cohort!="round2-level0":
+            raise ValueError("Supervised status requires exact bound owner cohort")
+        status_context=(args.supervisor_status_fd,args.foundation,{
+            "staff-service":args.staff,"registration-service":args.reg,"website-service":args.website,"owner-service":args.owner_service})
     if not 60<=args.lifetime<=900:raise ValueError("Test lifetime must be 60–900 seconds.")
     if args.self_test:
         if sys.flags.optimize:raise ValueError("Account self-test requires enabled assertions.")
@@ -126,7 +132,7 @@ def run(args):
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
         website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
-        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0) as state:
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context) as state:
             if args.self_test:
                 from native_bench.account_selftest import verify_gateway
                 verify_gateway(state,root,windows_probe=args.windows_paired_probe,android_jar=args.android_jar,android_probe=args.android_paired_probe)
@@ -151,6 +157,7 @@ if __name__=="__main__":
     p.add_argument("--output",type=Path);p.add_argument("--lifetime",type=int,default=900)
     p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)
     p.add_argument("--owner-candidate-inventory",type=Path)
+    p.add_argument("--supervisor-status-fd",type=int,help="Inherited sealed local supervisor context only.")
     for option in ("promotion-baseline","promotion-baseline-key","promotion-candidate","promotion-candidate-key"):p.add_argument("--"+option,type=Path)
     try:run(p.parse_args())
     except KeyboardInterrupt:pass

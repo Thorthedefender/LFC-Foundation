@@ -20,7 +20,9 @@ from bench_update.cache import GitHubBenchCache,CHANNEL
 from bench_update.connected_runtime import ConnectedBenchRuntime
 from bench_update.persistent_runtime import PersistentDiagnosticRuntime
 from bench_update.supervisor import BenchSupervisor
-from connected_bench_supervisor import session_arguments,watcher_lock,host_binding
+from connected_bench_supervisor import session_arguments,watcher_lock,host_binding,supervised_status_enabled
+from native_bench.supervised_status import sealed_status_context,status_reader
+from bench_update.connected_runtime import connected_arguments
 from bench_update.github_source import SourceError
 
 
@@ -44,6 +46,9 @@ from test_ci_gate import POLICY,Reader,proof
 
 
 def run(cohort,public_key):
+    for selector in ("legacy","round2","round2-identity","round2-level0"):
+        assert not supervised_status_enabled(["--cohort",selector])
+        assert supervised_status_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector=="round2-level0")
     host="linux-x86_64-cpython312"
     data=verify_release(read_artifact(cohort,"manifest.json",MAX_MANIFEST),read_artifact(cohort,"manifest.ed25519",64),
         read_artifact(public_key.parent,public_key.name,32),channel=CHANNEL,host_platform=host)
@@ -75,9 +80,35 @@ def run(cohort,public_key):
             r=ConnectedBenchRuntime(d,public,host)
             if d.fresh:r.setup_fresh(baseline)
             return r
+        def supervised_probe(supervisor):
+            with supervisor.session_release(inherit_lock=True) as (active,lease):
+                _,args=connected_arguments(active)
+                if args[1]!="round2-level0":return
+                digest=host_binding(cache,root/"host")
+                journal=root/"host"/"state.json";before=journal.read_bytes()
+                lane_paths={lane:Path(args[args.index("--"+option)+1]) for lane,option in (
+                    ("staff-service","staff"),("registration-service","reg"),("website-service","website"),("owner-service","owner-service"))}
+                for changed in ("binding","key","lease","provider","release","map"):
+                    actual_key=bytes(32) if changed=="key" else public
+                    actual_binding="0"*64 if changed=="binding" else digest
+                    actual_lease=0 if changed=="lease" else lease
+                    with sealed_status_context(root/"host",actual_key,host,actual_binding,active,actual_lease) as wrong:
+                        paths={} if changed=="map" else dict(lane_paths)
+                        if changed=="provider":paths["staff-service"]=lane_paths["registration-service"]
+                        try:status_reader(os.dup(wrong),baseline if changed=="release" else active,paths);raise AssertionError("Invalid local status context accepted")
+                        except (OSError,ValueError):pass
+                assert journal.read_bytes()==before
+                with sealed_status_context(root/"host",public,host,digest,active,lease) as fd:
+                    run=subprocess.run([sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*args,"--supervisor-status-fd",str(fd)],
+                          cwd=ROOT/"scripts",pass_fds=(fd,lease),timeout=180,capture_output=True,text=True)
+                    if run.returncode:raise AssertionError(run.stdout+run.stderr)
+                    assert "Both exact bound owner clients read current committed" in run.stdout
+                assert journal.read_bytes()==before
+                assert supervisor.tick()==("session-active",None)
         r=runtime();s=BenchSupervisor(cache,policy,Reader(),root/"host",r,cert,key)
         try:
             assert s.tick()[0]=="activated"
+            supervised_probe(s)
             try:host_binding(cache,root/"host",runtime=root/"wrong-runtime",baseline=baseline);raise AssertionError("Wrong runtime accepted")
             except ReleaseError:pass
             assert not (root/"wrong-runtime").exists()
@@ -109,6 +140,7 @@ def run(cohort,public_key):
         try:
             assert r.diagnostic.secret.reveal_bytes()==backup_key and r.continuity(state)
             assert s.tick()[0]=="current"
+            supervised_probe(s)
             with s.session_release() as active:assert active.name.startswith("r-0000000002")
             assert r.continuity(state)
             with watcher_lock(root/"host"):

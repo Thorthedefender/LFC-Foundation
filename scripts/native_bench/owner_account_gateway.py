@@ -45,7 +45,7 @@ class OwnerGateway:
             with os.fdopen(fd,"w") as out:json.dump(public,out,separators=(",",":"),sort_keys=True)
 
 @contextmanager
-def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,regroot,rail,rail_public,*,level0_config=None):
+def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,regroot,rail,rail_public,*,level0_config=None,update_reader=None):
     # All imports occur after the exact shared Foundation and signed-candidate pin verification.
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes,serialization
@@ -111,7 +111,15 @@ def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,reg
         clients={p:OwnerSummaryClient(p,f"https://127.0.0.1:{s.server_port}",client_tls,lambda proof=proof:proof)
             for p,s,proof in (("LFC-Staff-System",ss,staff_proof),("LFC-Reg-System",rs,reg_proof))}
         summary=SummaryGateway(org,event,clients)
-        provider,metadata=cleanup.enter_context(owner_fixture(config,internal_tls,summary=summary,proof_directory=proof_directory))
+        updates=None
+        if update_reader is not None:
+            from secrets import token_urlsafe
+            from lfc_foundation.ecosystem.status_server import TestStatusServer
+            from lfc_owner.updates.gateway import UpdateStatusGateway
+            status_proof=SecretValue(token_urlsafe(32).encode())
+            status_server=serve(TestStatusServer(update_reader,status_proof,internal_tls,org,event,profile="test"))
+            updates=UpdateStatusGateway(org,event,f"https://127.0.0.1:{status_server.server_port}",client_tls,lambda:status_proof)
+        provider,metadata=cleanup.enter_context(owner_fixture(config,internal_tls,summary=summary,proof_directory=proof_directory,**({"updates":updates} if updates is not None else {})))
         inventory=load_inventory(inventory_path,provider,metadata)
         bound=BoundOwnerProvider(config,provider,inventory)
         fixture_level0_key=None

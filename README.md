@@ -259,3 +259,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **Foundation 020.56 — local connected bench supervision:** [020.56 evidence](docs/transactions/020.56-CONNECTED_BENCH_SUPERVISOR.md). Explicit watch/session CLI, durable synthetic test host and data identity, recovery-before-network and exclusive bounded-session lease. Signed approved CI only; no automatic deployment or hardware test.
 
 **Foundation 020.57 — manual exact cohort CI candidate:** [020.57 evidence](docs/transactions/020.57-MANUAL_COHORT_CI_CHECK.md). Fixed read-only signed x64 release admission and actual local connected validation; workflow dispatch only, intentionally not run or owner-approved. ARMv7 requires separate verified acceptance.
+
+**Foundation 020.58 — actual supervised owner update journal:** [Evidence](docs/transactions/020.58-SUPERVISED_OWNER_UPDATE_STATUS.md). Existing separate TLS status read and owner device proof connected to the verified committed synthetic supervisor journal for bound round2-level0 owner sessions only; no update mutation or new core version.
