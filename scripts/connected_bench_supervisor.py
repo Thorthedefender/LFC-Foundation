@@ -123,11 +123,11 @@ def session_arguments(release,args):
 
 
 def supervised_status_enabled(cmd):
-    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1]in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role")
+    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1]in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
 
 
 def supervised_wake_enabled(cmd):
-    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1] in ("round2-wake","round2-department","round2-role")
+    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1] in ("round2-wake","round2-department","round2-role","round3-pairing")
 
 
 def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=None):

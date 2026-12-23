@@ -28,7 +28,9 @@ def payload(directory):
     return {p.name:p.read_bytes() for p in directory.iterdir() if p.is_file()}
 
 
-def run(recipe, next_recipe=None):
+def run(recipe, next_recipe=None, *, compatible_next=False):
+    if compatible_next and next_recipe is None:raise ValueError("Exact compatible successor recipe required")
+    cross_schema=next_recipe is not None and not compatible_next
     # Provision outside the checkout/workspace in an isolated temporary root,
     # exactly the same external protected-key path as the owner-local tooling.
     with TemporaryDirectory(prefix="lfc-stable-keys-",dir="/tmp") as td:
@@ -65,7 +67,7 @@ def run(recipe, next_recipe=None):
         assert result=="activated" and status["current"]["sequence"]==1 and status["current"]["release_id"]==first_manifest["release_id"]
         assert cache.state() is None and not any(cache.releases.iterdir())
         state1=(host/"state.json").read_bytes()
-        if next_recipe is not None:
+        if cross_schema:
             # Actual terminal preview must authenticate the exact two manifests,
             # never alter existing roots, and return a copy-only redacted report.
             command=[sys.executable,str(ROOT/"scripts/connected_bench_supervisor.py"),
@@ -219,7 +221,7 @@ def run(recipe, next_recipe=None):
             diagnostic=PersistentDiagnosticRuntime(runtime_path,cert,key,first,binding)
             assert not diagnostic.fresh
             data_before=diagnostic._state()
-            if next_recipe is not None:
+            if cross_schema:
                 pending_verified=[]
                 class InspectingRuntime(ConnectedBenchRuntime):
                     def activate(self,release):
@@ -251,7 +253,7 @@ def run(recipe, next_recipe=None):
                 # locally prepared/test-signed proof with fresh fake metadata.
                 reader.results["jobs"][1]["conclusion"]="success"
                 outcome,report=supervisor.tick()
-                if next_recipe is not None:
+                if cross_schema:
                     # A changed owning schema is denied rather than implicitly
                     # migrated in the persistent host. The consumed sequence
                     # cannot be replayed, and the old release remains healthy.
@@ -278,7 +280,7 @@ def run(recipe, next_recipe=None):
                     assert (host/"state.json").read_bytes()==final and diagnostic.continuity(data_before)
             finally:
                 runtime.stop()
-        if next_recipe is not None:
+        if cross_schema:
             # Even a consumed sequence may be rehearsed, never activated.
             post_rollback={path:sha256(path.read_bytes()).hexdigest() for path in protected}
             consumed=json.loads(subprocess.run(command,check=True,capture_output=True,text=True,timeout=90).stdout)
@@ -323,9 +325,11 @@ def run(recipe, next_recipe=None):
                 if path.is_file():
                     raw=path.read_bytes()
                     assert all(secret not in raw for secret in secrets)
-        if next_recipe is None:print("Actual stable TEST-key sequence1 bootstrap → tampered evidence and failed job stage-only → reviewed sequence2 normal watcher activation; same immutable artifact bytes, healthy persistent DB continuity, prior release retained, private keys absent outside holder. No external network/Actions.")
+        if not cross_schema:print("Actual stable TEST-key sequence1 bootstrap → tampered evidence and failed job stage-only → reviewed sequence2 normal watcher activation; "+("different compatible artifact bytes" if compatible_next else "same immutable artifact bytes")+", healthy persistent DB continuity, prior release retained, private keys absent outside holder. No external network/Actions.")
 
 
 if __name__=="__main__":
-    if len(sys.argv) not in (2,3):raise SystemExit("Usage: stable_test_signing_supervisor_integration.py recipe [schema-change-recipe]")
-    run(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve() if len(sys.argv)==3 else None)
+    from argparse import ArgumentParser
+    p=ArgumentParser(description=__doc__);p.add_argument("recipe",type=Path);p.add_argument("next_recipe",type=Path,nargs="?");p.add_argument("--compatible-next",action="store_true")
+    args=p.parse_args()
+    run(args.recipe.resolve(),args.next_recipe.resolve() if args.next_recipe else None,compatible_next=args.compatible_next)
