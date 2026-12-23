@@ -70,3 +70,7 @@ See [current exact development release and remaining physical/owner gates](ECOSY
 
 ## R2 development checkpoint — 2026-12-22
 The [R2 coordinated release evidence](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-22-R2.md) reconciles exact current service/client pins and separately signed Foundation dev.27 updater. Original dev.23 bootstrap/test cohort remains immutable historical evidence. Native app checks are test metadata-only and require explicit provisioned trust; no native or physical install, production access, or Actions.
+
+## Round 2 current bound-wake checkpoint — 2026-12-23
+
+See the [exact current Foundation60/Staff29/Reg25/Website26/Owner24 coordinated local cohort](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R2-WAKE.md), with separate current Staff Windows28 and Master Windows19/Android17. The prior checkpoints above are historical, not current production acceptance. All seven original/present repositories remain independently versioned.

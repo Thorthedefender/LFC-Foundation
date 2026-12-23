@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False, wake_context=None, wake_cohort=False):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -191,7 +191,7 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
         public_client=PublicStaffClient(public,client_tls,profile="test",scopes=(Scope(org,event),))
         endpoints["website-public"]=serve(LocalServer(0,runtime,tls,assets,webroot,staff_public=public_client))
 
-        state={"round2_hr":round2_hr,"attendance":attendance,"hr_identity":hr_identity,"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
+        state={"wake_cohort":wake_cohort,"round2_hr":round2_hr,"attendance":attendance,"hr_identity":hr_identity,"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
                "badge_public_key":badge_key.public_key().public_bytes_raw().hex(),"ports":{k:int(v.rsplit(":",1)[1]) for k,v in endpoints.items()}}
         if account_binding is None:
             # Historical explicitly signed kit only; new account mode never creates these files.
@@ -237,7 +237,12 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                     from .supervised_status import status_reader
                     update_reader=status_reader(*status_context)
                     state["supervised_update_reader"]=update_reader
+                wake=None
+                if wake_context is not None:
+                    from .supervised_wake import wake_control
+                    wake=wake_control(*wake_context)
+                    state["supervised_wake_control"]=wake[0]
                 state["owner_gateway"]=cleanup.enter_context(start_owner_gateway(root,state,owner_binding,tls,client_tls,
-                    staffroot,regroot,rail,signing.public_key().public_bytes_raw(),level0_config=level0_config,update_reader=update_reader))
+                    staffroot,regroot,rail,signing.public_key().public_bytes_raw(),level0_config=level0_config,update_reader=update_reader,wake=wake))
         if (owner_binding is not None or public_website) and account_binding is None:raise ValueError("Separate public/owner listener requires common account fixture.")
         yield state

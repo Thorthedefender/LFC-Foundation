@@ -45,7 +45,7 @@ class OwnerGateway:
             with os.fdopen(fd,"w") as out:json.dump(public,out,separators=(",",":"),sort_keys=True)
 
 @contextmanager
-def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,regroot,rail,rail_public,*,level0_config=None,update_reader=None):
+def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,regroot,rail,rail_public,*,level0_config=None,update_reader=None,wake=None):
     # All imports occur after the exact shared Foundation and signed-candidate pin verification.
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes,serialization
@@ -122,6 +122,18 @@ def start_owner_gateway(root,state,binding,internal_tls,client_tls,staffroot,reg
         provider,metadata=cleanup.enter_context(owner_fixture(config,internal_tls,summary=summary,proof_directory=proof_directory,**({"updates":updates} if updates is not None else {})))
         inventory=load_inventory(inventory_path,provider,metadata)
         bound=BoundOwnerProvider(config,provider,inventory)
+        if wake is not None:
+            from secrets import token_urlsafe
+            from lfc_foundation.ecosystem.wake_server import TestWakeServer
+            from lfc_owner.updates.wake_gateway import BenchCheckGateway
+            from lfc_owner.level0.wake_actions import BenchCheckActions
+            wake_control, ledger_root=wake
+            wake_proof=SecretValue(token_urlsafe(32).encode())
+            wake_server=serve(TestWakeServer(wake_control,wake_proof,internal_tls,org,event,profile="test"))
+            wake_gateway=BenchCheckGateway(org,event,f"https://127.0.0.1:{wake_server.server_port}",client_tls,lambda:wake_proof)
+            actions=BenchCheckActions(config,ledger_root,wake_gateway)
+            cleanup.callback(actions.close)
+            bound.configure_bench_check(actions)
         fixture_level0_key=None
         if level0_config is not None:
             # Explicit TEST release trust inputs, never an arbitrary network destination.

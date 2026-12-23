@@ -28,8 +28,8 @@ def verify_owner(state):
         status,report=invoke(c,"summary-status",{"session":sessions[c]})
         assert status==200 and report["status"]=="ready" and report["reference_aligned"] is True
         staff=report["providers"]["LFC-Staff-System"]["data"];reg=report["providers"]["LFC-Reg-System"]["data"]
-        assert staff["provider_version"]==("0.1.0-dev.28" if state.get("attendance") else "0.1.0-dev.26" if state.get("hr_identity") else "0.1.0-dev.25" if state["round2_hr"] else "0.1.0-dev.23") and staff["active_staff"]>=2
-        assert reg["provider_version"]==("0.1.0-dev.24" if state.get("attendance") else "0.1.0-dev.23" if state.get("hr_identity") else "0.1.0-dev.22" if state["round2_hr"] else "0.1.0-dev.21") and (reg["confirmed_orders"],reg["badge_count"],reg["checked_in"])==(1,2,2)
+        assert staff["provider_version"]==("0.1.0-dev.29" if state.get("wake_cohort") else "0.1.0-dev.28" if state.get("attendance") else "0.1.0-dev.26" if state.get("hr_identity") else "0.1.0-dev.25" if state["round2_hr"] else "0.1.0-dev.23") and staff["active_staff"]>=2
+        assert reg["provider_version"]==("0.1.0-dev.25" if state.get("wake_cohort") else "0.1.0-dev.24" if state.get("attendance") else "0.1.0-dev.23" if state.get("hr_identity") else "0.1.0-dev.22" if state["round2_hr"] else "0.1.0-dev.21") and (reg["confirmed_orders"],reg["badge_count"],reg["checked_in"])==(1,2,2)
         assert reg["finance"]["captured_minor"]==2000 and reg["synthetic_only"] is True
         assert "Synthetic connected attendee" not in json.dumps(report)
     assert invoke("android","summary-status",{"session":sessions["windows"]})[0]==403
@@ -53,6 +53,14 @@ def verify_owner(state):
         print("Both exact bound owner clients read current committed supervised journal; busy, wrong session and redaction verified.")
     elif state.get("hr_identity"):
         assert invoke("windows","update-status",{"session":sessions["windows"]})[0]==503
+    if state.get("wake_cohort"):
+        from lfc_foundation.values import new_id
+        control=state.get("supervised_wake_control")
+        if control is None:
+            assert invoke("windows","bench-check-review",{"session":sessions["windows"],"request_id":new_id()})[0]==503
+        else:
+            from .wake_selftest import verify_wake
+            verify_wake(state,invoke,sessions)
     # Actual ordinary gateway-issued staff bearer cannot authorize owner challenges.
     endpoint=urlsplit(ordinary.origin)
     con=HTTPSConnection(endpoint.hostname,endpoint.port,context=ssl.create_default_context(cafile=str(ordinary.certificate.with_suffix(".pem"))),timeout=4)
