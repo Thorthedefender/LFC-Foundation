@@ -96,7 +96,7 @@ class WakeRelay(HTTPServer):
     def handle_error(self,request,client_address):pass
 
 
-def prepare(profile_path,profile_sha,wake_config,wake_sha,cert_sha,key_path,status_config,status_sha):
+def prepare(profile_path,profile_sha,wake_config,wake_sha,cert_sha,key_path,status_config,status_sha,*,require_ready=True):
     profile_path=Path(profile_path).absolute();profile=load_profile(profile_path,expected_sha=profile_sha)
     public=_exact(profile.trusted,profile.trusted_sha,32);require(len(public)==32)
     require(profile.ci_policy is not None and profile.ci_sha is not None)
@@ -129,7 +129,7 @@ def prepare(profile_path,profile_sha,wake_config,wake_sha,cert_sha,key_path,stat
                 and private_read(key_path.parent,key_path.name,16384)==key_raw
                 and _exact(profile.ci_policy,profile.ci_sha,MAX_MANIFEST,private=True)==policy_bytes)
     control=Control(profile_path,profile_sha,profile,public,recheck)
-    control.review()
+    if require_ready:control.review()
     return control,SecretValue(proof_raw),tls,org,event,port,recheck
 
 
