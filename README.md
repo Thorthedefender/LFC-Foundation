@@ -302,3 +302,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.74 — scoped Windows role-adjustment routes:** Foundation dev.62 adds six exact Staff single-proof console commands for reviewed ordinary staff role transitions. No generic routing, Android/website/owner lane extension, or actual grant authority. Current signed sequence7 remains F61. See [transaction evidence](docs/transactions/020.74-WINDOWS_ROLE_ROUTES.md).
 
 **020.75 — exact role cohort:** F62/Staff32/Reg27/Website29/Owner26, independent role review/request route, preserved historical selectors. [Evidence](docs/transactions/020.75-ROLE_COHORT.md). No physical acceptance or Actions.
+
+**020.76 — cross-schema rollback witness:** actual stable TEST-key F61→F62 content transition denies unsafe implicit migration, verifies previous healthy release and data. Exact Staff 15→16 owning migration on an independent synthetic copy passes integrity and row preservation. [Evidence](docs/transactions/020.76-CROSS_SCHEMA_UPDATE_WITNESS.md). No in-place automatic migration or hardware acceptance.
