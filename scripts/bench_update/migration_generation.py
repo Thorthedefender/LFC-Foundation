@@ -34,6 +34,22 @@ def stage_generation(root, target, release, source_manifest, target_manifest,
     source, exact reviewed signed candidate and owning migration. No code here
     modifies the activation journal or starts or selects a runtime.
     """
+    return stage_images(root,target,release,source_manifest,target_manifest,binding_sha,source_backup_key_sha,
+                        originals,old_schemas,{**originals,"staff":migrated_staff},{**old_schemas,"staff":staff_schema},
+                        verify_snapshot,recheck)
+
+
+def stage_images(root,target,release,source_manifest,target_manifest,binding_sha,source_backup_key_sha,
+                 originals,old_schemas,images,schemas,verify_snapshot,recheck,*,credential_transition=False):
+    """Publish only exact reviewed synthetic copies; old evidence format stays immutable."""
+    expected={store for _,_,store in SERVICES.values() if store}
+    if not (set(originals)==set(old_schemas)==set(images)==set(schemas)==expected):
+        raise ReleaseError("Exact owning generation store set required")
+    if credential_transition:
+        if (old_schemas["staff"]==schemas["staff"] or originals["staff"]==images["staff"]
+                or old_schemas["website"]!=schemas["website"] or originals["website"]!=images["website"]
+                or (old_schemas["reg"]==schemas["reg"])!=(originals["reg"]==images["reg"])):
+            raise ReleaseError("Exact credential generation transition required")
     name = f"g-{target['sequence']:010d}-{target['release_id']}"
     parent = root / "generations"
     parent.mkdir(mode=0o700, exist_ok=True)
@@ -44,8 +60,6 @@ def stage_generation(root, target, release, source_manifest, target_manifest,
     # All copies in the destination filesystem; rename only after fsync.
     with TemporaryDirectory(prefix=".migration-", dir=parent) as tmp:
         generation = Path(tmp)
-        images = {**originals, "staff": migrated_staff}
-        schemas = {**old_schemas, "staff": staff_schema}
         for store, image in images.items():
             directory = generation / store
             directory.mkdir(mode=0o700)
@@ -95,6 +109,9 @@ def stage_generation(root, target, release, source_manifest, target_manifest,
                     "source_stores":store_state(originals,old_schemas),
                     "target_stores":store_state(images,schemas),
                     "activation_authorized":False}
+        if credential_transition:
+            evidence["schema_version"]=2
+            evidence["transition"]="credential-schema-18-13"
         raw=encode_canonical(evidence)
         write_new(generation / "generation-evidence.json", raw)
         sync_dir(generation)

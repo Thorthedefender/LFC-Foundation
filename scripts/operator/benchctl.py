@@ -14,7 +14,7 @@ from bench_preflight import probe
 from bench_profile import load_profile
 
 
-def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None):
+def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None):
     """Construct only fixed typed existing supervisor commands, no shell."""
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
@@ -31,6 +31,18 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         candidate,current_sha,candidate_sha=reg_review
         return base+[mode,"--candidate",str(candidate),"--expected-current-manifest-sha256",current_sha,
                      "--expected-candidate-manifest-sha256",candidate_sha]
+    if mode=="credential-migration-stage":
+        if credential_stage is None or profile.migration_sha is not None:
+            raise ReleaseError("Independent reviewed credential migration and nonlinked TEST profile required")
+        candidate,current_sha,candidate_sha,source_sha=credential_stage
+        return base+[mode,"--candidate",str(candidate),"--expected-current-manifest-sha256",current_sha,
+                     "--expected-candidate-manifest-sha256",candidate_sha,"--expected-source-state-sha256",source_sha,
+                     "--confirm-test-generation"]
+    if mode=="credential-generation-verify":
+        if credential_verify is None or profile.migration_sha is not None:
+            raise ReleaseError("Exact independently reviewed inert credential generation required")
+        candidate,expected=credential_verify
+        return base+[mode,"--candidate",str(candidate),"--expected-generation-evidence-sha256",expected]
     runtime=["--runtime",str(profile.bench_root/"runtime"),"--baseline",str(profile.baseline),
              "--cert",str(profile.cert),"--key",str(profile.key)]
     if mode=="bootstrap":
@@ -73,6 +85,15 @@ def main(argv=None):
     cred_review.add_argument("--candidate",required=True,type=Path)
     cred_review.add_argument("--expected-current-manifest-sha256",required=True)
     cred_review.add_argument("--expected-candidate-manifest-sha256",required=True)
+    cred_stage=modes.add_parser("credential-migration-stage",help="Stage exact independently reviewed TEST credential copies; never activate")
+    cred_stage.add_argument("--candidate",required=True,type=Path)
+    cred_stage.add_argument("--expected-current-manifest-sha256",required=True)
+    cred_stage.add_argument("--expected-candidate-manifest-sha256",required=True)
+    cred_stage.add_argument("--expected-source-state-sha256",required=True)
+    cred_stage.add_argument("--confirm-test-generation",action="store_true",required=True)
+    cred_verify=modes.add_parser("credential-generation-verify",help="Verify inert credential generation; no selection")
+    cred_verify.add_argument("--candidate",required=True,type=Path)
+    cred_verify.add_argument("--expected-generation-evidence-sha256",required=True)
     service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
     service_plan.add_argument("--output-dir",type=Path,required=True)
     modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
@@ -139,8 +160,10 @@ def main(argv=None):
             parent=protected_dir(profile.bench_root/"sessions")
             output=parent/(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+str(uuid4()))
         reg_review=(args.candidate,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256) if args.mode in ("reg-migration-preview","credential-migration-preview") else None
+        cred_stage=(args.candidate,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,args.expected_source_state_sha256) if args.mode=="credential-migration-stage" else None
+        cred_verify=(args.candidate,args.expected_generation_evidence_sha256) if args.mode=="credential-generation-verify" else None
         cmd=command(profile,args.mode,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
-                    master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review)
+                    master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review,credential_stage=cred_stage,credential_verify=cred_verify)
         if output is not None:print("Disposable session trust output:",output,flush=True)
         return run(cmd,cwd=ROOT,check=False).returncode
     except (OSError,ValueError,TypeError,RuntimeError,ReleaseError):

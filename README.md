@@ -346,3 +346,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **021.13 — Staff schema18 signed connected boundary:** [Host-only exact pins and evidence](docs/transactions/021.13-STAFF_SCHEMA18_CONNECTED_BOUNDARY.md). Fresh signed F65/Staff36/Reg30/Website33/Owner31 healthy; existing schema16 update denied with healthy rollback/replay denial. Explicit owning copy migration [17,18] preserved source stores. No actual deployment or native update.
 
 **021.14 — exact dual credential-schema copy review:** [Operator command and evidence](docs/transactions/021.14-CREDENTIAL_SCHEMA_OPERATOR_PREVIEW.md). Signed local historical role and reviewed F65 source cohorts; Staff16→18, Reg12→13 where needed, unchanged Website, original stores preserved. No staging or activation.
+
+**021.15 — isolated credential generation stage and verify:** [Exact commands and evidence](docs/transactions/021.15-CREDENTIAL_GENERATION_STAGE.md). Separate explicit reviewed-source confirmation, private atomic staged copies and independently pinned inert verification, preserved originals and journal; no selection or activation.

@@ -162,11 +162,18 @@ def execute(args):
         except (TypeError,RuntimeError):raise ReleaseError("Generation inspection denied") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
-    if args.command == "credential-migration-preview":
+    if args.command=="credential-generation-verify":
+        from bench_update.credential_generation_validation import status
+        try:result=status(args.host_root,args.cache,key,args.host_platform,args.candidate,args.expected_generation_evidence_sha256)
+        except Exception:raise ReleaseError("Exact inert credential generation verification denied") from None
+        print(encode_canonical(result).decode(),flush=True)
+        return 0
+    if args.command in ("credential-migration-preview","credential-migration-stage"):
         from bench_update.credential_migration_preview import preview
         try:
             result=preview(args.host_root,args.cache,key,args.host_platform,args.candidate,
-                           args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256)
+                           args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,
+                           expected_source_state=getattr(args,"expected_source_state_sha256",None))
         except Exception:raise ReleaseError("Local credential schema migration rehearsal denied") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
@@ -280,6 +287,15 @@ def main():
     cred_preview.add_argument("--candidate",required=True,type=Path)
     cred_preview.add_argument("--expected-current-manifest-sha256",required=True)
     cred_preview.add_argument("--expected-candidate-manifest-sha256",required=True)
+    cred_stage=modes.add_parser("credential-migration-stage",help="Stage reviewed exact credential-migration store copies; no activation")
+    cred_stage.add_argument("--candidate",required=True,type=Path)
+    cred_stage.add_argument("--expected-current-manifest-sha256",required=True)
+    cred_stage.add_argument("--expected-candidate-manifest-sha256",required=True)
+    cred_stage.add_argument("--expected-source-state-sha256",required=True)
+    cred_stage.add_argument("--confirm-test-generation",action="store_true",required=True)
+    cred_verify=modes.add_parser("credential-generation-verify",help="Verify exact inert credential generation without selection")
+    cred_verify.add_argument("--candidate",required=True,type=Path)
+    cred_verify.add_argument("--expected-generation-evidence-sha256",required=True)
     stage=modes.add_parser("migration-stage",help="Stage exact reviewed isolated TEST stores; never activate.")
     stage.add_argument("--candidate",required=True,type=Path)
     stage.add_argument("--expected-current-manifest-sha256",required=True)
