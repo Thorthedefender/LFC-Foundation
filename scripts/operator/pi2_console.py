@@ -7,6 +7,8 @@ the signed kit, install clients, enroll real devices, or operate real services.
 from argparse import ArgumentParser
 from datetime import datetime, timezone
 from ipaddress import IPv4Address, IPv4Network
+from hashlib import file_digest
+import re
 from pathlib import Path
 from threading import Thread
 from time import sleep
@@ -41,6 +43,48 @@ def bench_args(bind, clients, output):
     for addr in allow:
         result += ["--client", addr]
     return result + ["--output", str(output), "--lifetime", "900"]
+
+
+class KitIntegrityError(ValueError):
+    pass
+
+
+def check_kit(kit):
+    """Read-only diagnosis; the signed wrapper still runs its mandatory checks."""
+    manifest = kit / "SHA256SUMS.txt"
+    if not manifest.is_file() or manifest.is_symlink() or not 1 <= manifest.stat().st_size <= 65536:
+        raise KitIntegrityError("Missing or invalid kit checksum list. Re-extract the original ZIP.")
+    names, failed = set(), []
+    try:
+        lines = manifest.read_text(encoding="ascii").splitlines()
+        for line in lines:
+            match = re.fullmatch(r"([a-f0-9]{64})  ([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)", line)
+            if not match:
+                raise KitIntegrityError("Invalid checksum list entry. Re-extract the original ZIP.")
+            expected, name = match.groups()
+            parts = name.split("/")
+            if name in names or any(part in (".", "..") for part in parts):
+                raise KitIntegrityError("Invalid checksum path. Re-extract the original ZIP.")
+            names.add(name)
+            path = kit
+            for part in parts:
+                path = path / part
+                if path.is_symlink():
+                    break
+            else:
+                if path.is_file() and path.stat().st_size <= 64*1024*1024:
+                    with path.open("rb") as source:
+                        if file_digest(source, "sha256").hexdigest() == expected:
+                            continue
+            failed.append(name)
+        if not set(WRAPPERS.values()).issubset(names):
+            raise KitIntegrityError("Incomplete checksum list. Re-extract the original ZIP.")
+    except (OSError, UnicodeError) as exc:
+        raise KitIntegrityError("Could not verify kit files. Re-extract the original ZIP.") from exc
+    if failed:
+        raise KitIntegrityError("Checksum FAILED: "+", ".join(failed[:12])+("; additional failures" if len(failed)>12 else "")+
+                                ". Restore exact files from the original ZIP; never regenerate checksums.")
+    return f"Matched {len(names)} listed file checksums. Signed wrapper verification is still required."
 
 
 def safe_tail(path, limit=8192):
@@ -162,12 +206,17 @@ class OperatorController:
         if self.last and self.last.process.poll() is None:
             raise ValueError("A test is already running; stop it first.")
 
+    def verify_kit(self):
+        return check_kit(self.kit)
+
     def start_diagnostic(self):
         self._idle()
+        self.verify_kit()
         self.last = TestRun(self.kit, "diagnostic", [], home=self.home)
 
     def start_bench(self, bind, clients):
         self._idle()
+        self.verify_kit()
         label = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:8]
         output = self.home / ("lfc-test-session-" + label)
         args = bench_args(bind, clients, output)
@@ -210,6 +259,7 @@ def dashboard(kit):
             print("\n[1] Signed updater/rollback     [2] Start connected test bench")
             print("[3] Status and connection files [4] View local logs")
             print("[5] Stop this console's test    [6] Exit")
+            print("[7] Verify kit file checksums")
             choice = input("Choose tile: ").strip()
             try:
                 if choice == "1":
@@ -228,6 +278,8 @@ def dashboard(kit):
                     print(controller.logs())
                 elif choice == "5":
                     print(controller.stop())
+                elif choice == "7":
+                    print(controller.verify_kit())
                 elif choice == "6":
                     if controller.close():
                         return

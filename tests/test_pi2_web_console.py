@@ -1,5 +1,6 @@
 """Real loopback HTTP, shared controller and synthetic-only browser actions."""
 from pathlib import Path
+from hashlib import sha256
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.parse import urlencode
@@ -22,6 +23,9 @@ class FakeController:
 
     def logs(self):
         return "Private log <script>"
+
+    def verify_kit(self):
+        return "Matched 75 file checksums."
 
     def start_diagnostic(self):
         self.calls.append(("diagnostic",))
@@ -93,6 +97,8 @@ class LocalTileTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/action", {"action": "bench", "csrf": self.csrf(),
                          "bind": "192.168.1.143", "clients": "192.168.1.195 192.168.1.65"})[0], 303)
         self.assertEqual(self.request("POST", "/action", {"action": "stop", "csrf": self.csrf()})[0], 303)
+        self.assertEqual(self.request("POST", "/action", {"action": "verify", "csrf": self.csrf()})[0], 303)
+        self.assertIn("Matched 75 file checksums.", self.request("GET")[2])
         self.assertEqual(self.controller.calls, [
             ("diagnostic",), ("bench", "192.168.1.143", ["192.168.1.195", "192.168.1.65"]), ("stop",)])
         self.assertIn("&lt;script&gt;", self.request("GET", "/logs")[2])
@@ -134,8 +140,9 @@ class SharedOperatorTests(unittest.TestCase):
             home = Path(td)
             kit = home / "kit"
             kit.mkdir()
-            for name in ("run-pi2-update-test.sh", "run-pi2-native-bench.sh", "SHA256SUMS.txt"):
+            for name in ("run-pi2-update-test.sh", "run-pi2-native-bench.sh"):
                 (kit / name).write_text("exit 0\n")
+            (kit/"SHA256SUMS.txt").write_text("".join(sha256(f.read_bytes()).hexdigest()+"  "+f.name+"\n" for f in sorted(kit.iterdir())))
             controller = OperatorController(kit, home=home)
             try:
                 with self.assertRaises(ValueError):
