@@ -47,14 +47,23 @@ def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
     initial,_=_retained_source(journal,binding["bootstrap_manifest_sha256"])
     _,initial_args=connected_arguments(initial)
     _require(initial_args[1] in ("round2-role",SELECTOR))
-    target_digest,_=connected_arguments(target)
-    candidate=_candidate(target,key,host,target_digest,known_good=committed)
-    pending=state["pending"];name=journal._name(candidate)
+    selected=target;selected_digest,_=connected_arguments(selected)
+    pending=state["pending"];lineage=None
     if committed:
-        _require(current==target and current_manifest==candidate and state["highwater"]>=candidate["sequence"])
-    elif pending is None:_require(candidate["sequence"]>state["highwater"])
-    else:_require(pending["candidate"]==name and pending["previous"]==state["current"]
-                  and state["highwater"]==candidate["sequence"] and target==journal._dir(name))
+        _require(current==selected and state["highwater"]>=current_manifest["sequence"])
+        from .credential_generation_links import resolve_anchor
+        lineage=resolve_anchor(root,journal,selected,expected_evidence,_hash(binding_raw))
+        target=lineage["anchor"]
+        target_digest,_=connected_arguments(target)
+        candidate=_candidate(target,key,host,target_digest,known_good=True)
+        _require(candidate==lineage["anchor_manifest"] and lineage["selected_manifest"]==current_manifest)
+    else:
+        target_digest=selected_digest
+        candidate=_candidate(target,key,host,target_digest)
+        name=journal._name(candidate)
+        if pending is None:_require(candidate["sequence"]>state["highwater"])
+        else:_require(pending["candidate"]==name and pending["previous"]==state["current"]
+                      and state["highwater"]==candidate["sequence"] and target==journal._dir(name))
     gen_id=f"g-{candidate['sequence']:010d}-{candidate['release_id']}"
     generation=_root(_root(root/"generations")/gen_id)
     evidence_raw=private_read(generation,"generation-evidence.json",8192)
@@ -109,11 +118,13 @@ def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
              and journal._existing(journal._name(old))==(previous,old)
              and journal._existing(state["current"])==(current,current_manifest)
              and _candidate(target,key,host,target_digest,known_good=committed)==candidate)
+    if committed:
+        _require(resolve_anchor(root,journal,selected,expected_evidence,_hash(binding_raw))==lineage)
     require_no_local_bootstrap(root)
     return {"generation":generation,"source_runtime":source_root,"source_continuity":continuity,
             "source_manifest_sha256":source_digest,"target_manifest_sha256":target_digest,
             "evidence_sha256":expected_evidence,"pending":pending is not None,"committed":committed,"target_stores":staged,
-            "selected_continuity":selected_continuity,"anchor_release":target}
+            "selected_continuity":selected_continuity,"anchor_release":target,"selected_manifest_sha256":selected_digest}
 
 
 def status(root,cache,key,host,target,expected_evidence):

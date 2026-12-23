@@ -33,13 +33,13 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,clock=time):
         binding=decode_canonical(binding_raw)
         initial,initial_manifest=_retained_source(journal,binding["bootstrap_manifest_sha256"])
         _,initial_args=connected_arguments(initial)
-        from .credential_generation_runtime import is_target
+        from .credential_generation_runtime import is_credential_release
         from .credential_generation_validation import _source_kind,verify_committed
         credential_source=False
         if initial_args[1] in ("round2-role","round3-reviewed-pairing"):
             try:_source_kind(initial,initial_manifest);credential_source=True
             except (ValueError,ReleaseError):pass
-        if credential_source and is_target(manifest):
+        if credential_source and is_credential_release(manifest):
             if evidence_sha256 is None:raise ReleaseError("Reviewed credential generation digest required")
             proof=verify_committed(root,cache,key,host,release,evidence_sha256,clock=clock)
             anchor=proof["target_manifest_sha256"];fingerprint=proof["selected_continuity"];migration=True
