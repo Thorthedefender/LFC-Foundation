@@ -23,6 +23,7 @@ from lfc_foundation.values import encode_canonical,decode_canonical
 from bench_update.cache import GitHubBenchCache
 from bench_update.ci_gate import ReadOnlyActions,_policy
 from bench_update.connected_runtime import ConnectedBenchRuntime,connected_arguments
+from bench_update.reviewed_adapter import child_trust_args
 from bench_update.reports import record_safely
 from bench_update.github_source import GitHubReleaseSource
 from bench_update.local_bootstrap import initialize_local,require_no_local_bootstrap
@@ -101,9 +102,9 @@ def host_binding(cache,host_root,*,runtime=None,baseline=None,expected_baseline_
     return digest
 
 
-def session_arguments(release,args):
+def session_arguments(release,args,*,public_key=None,host_platform=None):
     _,candidate=connected_arguments(release)
-    cmd=list(candidate);cmd.remove("--self-test")
+    cmd=list(child_trust_args(candidate,public_key,host_platform));cmd.remove("--self-test")
     master=(args.owner_bind_ipv6,args.owner_inventory)
     promotion=(args.promotion_baseline,args.promotion_baseline_key,args.promotion_candidate,args.promotion_candidate_key,args.owner_candidate_inventory)
     if any(master) and (not all(master) or args.tiles):
@@ -123,11 +124,11 @@ def session_arguments(release,args):
 
 
 def supervised_status_enabled(cmd):
-    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1]in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
+    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1]in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing","round3-reviewed-pairing")
 
 
 def supervised_wake_enabled(cmd):
-    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1] in ("round2-wake","round2-department","round2-role","round3-pairing")
+    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1] in ("round2-wake","round2-department","round2-role","round3-pairing","round3-reviewed-pairing")
 
 
 def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=None):
@@ -189,7 +190,7 @@ def execute(args):
         supervisor=BenchSupervisor(cache,b"",None,args.host_root,TestHostRuntime(),None,None)
         with supervisor.session_release(inherit_lock=True) as (release,lease_fd):
             require_no_local_bootstrap(args.host_root)
-            cmd=[sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*session_arguments(release,args)]
+            cmd=[sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*session_arguments(release,args,public_key=key,host_platform=args.host_platform)]
             if supervised_status_enabled(cmd):
                 with sealed_status_context(args.host_root,key,args.host_platform,binding,release,lease_fd) as fd:
                     status_cmd=[*cmd,"--supervisor-status-fd",str(fd)]

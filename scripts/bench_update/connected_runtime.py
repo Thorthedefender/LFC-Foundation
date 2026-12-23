@@ -17,6 +17,7 @@ from lfc_foundation.release.artifacts import read_artifact
 from native_bench import identity_cohort, round2_cohort, attendance_cohort, wake_cohort, department_cohort, role_cohort, pairing_cohort
 from .cache import CHANNEL
 from .reports import RESULTS,release_details
+from .reviewed_adapter import declaration,projection,SELECTOR,child_trust_args,verify_successor
 from account_bench import FOUNDATION, PINNED, OWNER_SERVICE, WEBSITE_ROUND2
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -32,7 +33,7 @@ def connected_arguments(release):
     release=Path(release).absolute()
     manifest=read_artifact(release,"manifest.json",MAX_MANIFEST)
     data=parse_release(manifest)
-    verify_compatibility(read_artifact(release,"compatibility.json",MAX_MANIFEST),data)
+    evidence=verify_compatibility(read_artifact(release,"compatibility.json",MAX_MANIFEST),data)
     verify_artifacts(release,data)
     rows={row["id"]:row for row in data["artifacts"]}
     try:
@@ -54,10 +55,15 @@ def connected_arguments(release):
     )
     selected=next((name for name,core,provider,owner in known
                    if core==foundation and providers=={**provider,"owner-service":owner}),None)
+    if declaration(evidence) is not None:
+        projection(release,data,evidence)
+        selected=SELECTOR
     if selected is None:raise ReleaseError("Unreviewed connected account cohort")
     args=["--cohort",selected,"--foundation",str(release),"--self-test"]
     for name,lane in LANES.items():args.extend(("--"+name,str(release/rows[lane]["name"])))
-    return sha256(manifest).hexdigest(),tuple(args)
+    digest=sha256(manifest).hexdigest()
+    if selected==SELECTOR:args.extend(("--reviewed-manifest-sha256",digest))
+    return digest,tuple(args)
 
 
 class ConnectedBenchRuntime(TestHostRuntime):
@@ -73,6 +79,7 @@ class ConnectedBenchRuntime(TestHostRuntime):
         self._report_failure=report_failure
         self._approved_manifest=None
         self._active_details=None
+        self._prepared_previous=None
 
     def _emit(self,result,details=None):
         # Only an allowlisted phase and verified release projection leave the
@@ -98,10 +105,18 @@ class ConnectedBenchRuntime(TestHostRuntime):
         if self._report_failure is not None:
             try:details=release_details(verified)
             except Exception:pass
-        return digest,args,details
+        return digest,child_trust_args(args,self.public_key,self.host),details
 
     def prepare(self,current):
-        try:return self.diagnostic.prepare(current)
+        self._prepared_previous=None
+        try:
+            if current is not None:
+                raw=read_artifact(Path(current),"manifest.json",MAX_MANIFEST)
+                data=verify_release(raw,read_artifact(Path(current),"manifest.ed25519",64),self.public_key,
+                    channel=CHANNEL,host_platform=self.host,clock=self.clock,known_good=True)
+                evidence=verify_compatibility(read_artifact(Path(current),"compatibility.json",MAX_MANIFEST),data)
+                self._prepared_previous=(sha256(raw).hexdigest(),data,declaration(evidence))
+            return self.diagnostic.prepare(current)
         except Exception:
             self._emit("backup-preflight-denied",self._active_details)
             raise
@@ -122,6 +137,16 @@ class ConnectedBenchRuntime(TestHostRuntime):
     def activate(self,release):
         try:
             digest,args,details=self._verified_arguments(release)
+            if self._prepared_previous is not None:
+                previous_sha,previous,previous_adapter=self._prepared_previous
+                if digest!=previous_sha:
+                    reviewed=args[args.index("--cohort")+1]==SELECTOR
+                    if previous_adapter is not None and not reviewed:
+                        raise ReleaseError("Reviewed adapter cannot return to historical selection")
+                    if reviewed:
+                        raw=read_artifact(Path(release),"manifest.json",MAX_MANIFEST)
+                        if sha256(raw).hexdigest()!=digest:raise ReleaseError("Signed connected manifest changed")
+                        verify_successor(previous,parse_release(raw))
         except Exception:
             self._emit("cohort-denied")
             raise
