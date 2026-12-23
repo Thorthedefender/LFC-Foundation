@@ -73,6 +73,9 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
     if state.get("attendance"):
         from .attendance_selftest import verify_attendance
         verify_attendance(console,call,route,scope,w,s,new_id)
+    if state.get("role_cohort"):
+        from .role_selftest import verify_role
+        verify_role(console, call, route, scope, w, s)
     if state.get("department_cohort"):
         from .department_selftest import verify_department
         verify_department(console,call,route,scope,w,s,new_id)

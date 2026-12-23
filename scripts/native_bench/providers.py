@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False, wake_context=None, wake_cohort=False, department_cohort=False):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False, wake_context=None, wake_cohort=False, department_cohort=False, role_cohort=False):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -125,6 +125,12 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                 volunteer_member=next(row for row in hr.roster(wt,staff_scope)["personnel"] if row["role"]=="volunteer")
                 assert hr.set_label(wt,staff_scope,volunteer_member["membership_id"],0,"Synthetic volunteer Rowan")=="updated"
                 assert Shifts(auth).apply(volunteer,staff_scope,shift_id)["state"]=="pending"
+            if role_cohort:
+                role_subject=new_id()
+                role_req=invitations.request(wt,staff_scope,role_subject,"volunteer",epoch+1500,display_name="Synthetic role review member")
+                assert invitations.approve(admin2,staff_scope,role_req)=="approved"
+                role_gift=invitations.issue(wt,staff_scope,role_req)
+                assert invitations.accept(role_gift.secret,li.issue(role_subject,"staff.shift.read").access)=="accepted"
 
         class Directory:
             def resolve(self,seen_issuer,subject):
@@ -191,7 +197,7 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
         public_client=PublicStaffClient(public,client_tls,profile="test",scopes=(Scope(org,event),))
         endpoints["website-public"]=serve(LocalServer(0,runtime,tls,assets,webroot,staff_public=public_client))
 
-        state={"department_cohort":department_cohort,"wake_cohort":wake_cohort,"round2_hr":round2_hr,"attendance":attendance,"hr_identity":hr_identity,"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
+        state={"role_cohort":role_cohort,"department_cohort":department_cohort,"wake_cohort":wake_cohort,"round2_hr":round2_hr,"attendance":attendance,"hr_identity":hr_identity,"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
                "badge_public_key":badge_key.public_key().public_bytes_raw().hex(),"ports":{k:int(v.rsplit(":",1)[1]) for k,v in endpoints.items()}}
         if account_binding is None:
             # Historical explicitly signed kit only; new account mode never creates these files.
