@@ -55,3 +55,23 @@ See the [exact sequence 7 local development handoff](ECOSYSTEM_DEVELOPMENT_RELEA
 | Website | Website28 actual current public and protected desktop/mobile Chrome and TLS, corrected strict editorial grant receipt/final-time readiness race. | Test-bench hardware/LAN presentation; canonical production DNS/TLS only with separate approval. |
 | Test DB lifecycle | Typed create/migrate/update/reset/delete, guarded disposable state, backup/isolated restore and continuity using both Master client contracts. | Existing bench/real data destructive operations require explicit separate owner approval. |
 | Round 3 | Draft above is ready for Thor's review. | No Round 3 scope is treated as accepted merely by completing the Round 2 local implementation. |
+
+## Later December 23 Round 2 role checkpoint
+
+[Exact sequence8 development evidence](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R2-ROLE.md)
+supersedes the artifact matrix above without changing the original owner
+objectives or approving Round 3. Staff32/Windows30 adds a named restricted
+HR role-change preview/request/review/second-actor approval/commit workflow
+for the existing ordinary accepted invitation templates only. No new
+ordinary Android feature, browser or Registration role authority; Master
+native artifacts reproduce unchanged.
+
+The coordinated sequence8 local x64 connected and supervisor evidence and
+ARM313 signed semantic simulation pass. A stable test-key transition
+demonstrates that an existing Staff15 store is preserved on attempted
+schema-changing update; no automatic migration or activation. An exact,
+read-only terminal migration preview verifies owning Staff15→16 on an
+isolated copy, including original rows/history and unchanged host journal.
+Remaining engineering: verified data-generation staging, crash-consistent
+release/data selection and interrupted transition recovery, then owner
+physical validation and CI/trust setup. Production remains separate.

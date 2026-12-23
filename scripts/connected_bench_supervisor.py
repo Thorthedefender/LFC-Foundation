@@ -138,6 +138,14 @@ def execute(args):
         except (TypeError,RuntimeError):raise ReleaseError("Invalid existing status input") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
+    if args.command=="migration-preview":
+        from bench_update.migration_preview import preview
+        try:
+            result=preview(args.host_root,args.cache,key,args.host_platform,args.candidate,
+                           args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256)
+        except Exception:raise ReleaseError("Local migration rehearsal denied") from None
+        print(encode_canonical(result).decode(),flush=True)
+        return 0
     cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
     if args.command=="bootstrap-local":
         result,status=initialize_local(cache,args.baseline,args.expected_manifest_sha256,
@@ -201,6 +209,10 @@ def main():
     for name in ("runtime","baseline","cert","key"):local.add_argument("--"+name,required=True,type=Path)
     local.add_argument("--expected-manifest-sha256",required=True)
     modes.add_parser("status",help="Read existing verified journal and bounded wake history; no network, recovery or activation.")
+    migration=modes.add_parser("migration-preview",help="Read-only exact synthetic Staff15→16 copy rehearsal; no activation.")
+    migration.add_argument("--candidate",required=True,type=Path)
+    migration.add_argument("--expected-current-manifest-sha256",required=True)
+    migration.add_argument("--expected-candidate-manifest-sha256",required=True)
     modes.add_parser("wake-plan",help="Read current exact committed review for a local test-only check request.")
     wake=modes.add_parser("request-check",help="Queue an earlier normal CI check, not approval or activation.")
     wake.add_argument("--request-id",required=True);wake.add_argument("--expected-manifest-sha256",required=True)

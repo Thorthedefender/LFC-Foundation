@@ -20,7 +20,7 @@ dependency wheel set must install with the exact hash-locked
 override ABI verification, or upgrade the interpreter indiscriminately.
 An x64 semantic CI pass does not establish ARM physical acceptance.
 
-The current sequence 7 ARM test candidate is a disposable, independently
+The current sequence 8 ARM test candidate is a disposable, independently
 signed local witness. Its ephemeral private key was intentionally not saved.
 It can initialize a new disposable test host during its validity period,
 but it **cannot be the reusable trust root for future signed CI updates**.
@@ -32,6 +32,15 @@ those keys. Provision only on the owner's trusted Linux machine using the
 See [test signing](transactions/020.70-STABLE_TEST_SIGNING.md) and
 [local reviewed CI evidence](transactions/020.71-LOCAL_TEST_CI_EVIDENCE.md).
 Use a separate test-only signer, never an official production key.
+
+The [exact sequence8 handoff](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R2-ROLE.md)
+adds Staff migration16. An already initialized sequence7 Staff15 test
+store cannot be upgraded implicitly: the stable-key normal watcher refuses
+the transition and restores the previous healthy release. The local
+[copy-only migration preview](transactions/020.77-EXACT_SCHEMA_MIGRATION_PREVIEW.md)
+is available under the same reusable test key, but never authorizes
+activation. A new disposable test root remains the safe path for current
+cohorts once physical testing resumes; keep old roots intact.
 
 ## 2. First test bench initialization (one time only)
 
