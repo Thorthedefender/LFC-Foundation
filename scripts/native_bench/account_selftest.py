@@ -79,10 +79,13 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
     assert desk("windows-staff",w,"checkin",new_id(),{"credential":first["credential"]})["status"]=="already-confirmed"
     if (android_jar is None)!=(android_probe is None):raise ValueError("Exact Android JAR and explicit probe required together.")
     if android_jar is not None:
-        # Actual portable Android22 current one-address client, no provider proof file.
+        # Actual exact Android paired clients, no provider proof file. Legacy
+        # cohort selectors still admit only their original Android22 probe.
         jar=android_jar.resolve();source=android_probe.resolve()
-        if sha256(jar.read_bytes()).hexdigest()!="2fd2cd72a206e6526e9fe3611e21d8e2a16b246262bcb915c7556a015c87a0f0":
-            raise ValueError("Exact Android22 portable artifact required.")
+        allowed={"2fd2cd72a206e6526e9fe3611e21d8e2a16b246262bcb915c7556a015c87a0f0"}
+        if state.get("wake_cohort"):allowed.add("756d50f2c9b62a24d2a867bd6c47deab56e739e70bef9b662925739b9630b2dd")
+        if sha256(jar.read_bytes()).hexdigest() not in allowed:
+            raise ValueError("Exact reviewed Android paired artifact required.")
         probe=root/"android-paired-probe.json"
         fields={"origin":gateway.origin,"fingerprint":gateway.fingerprint,"staff_actor":staff_actor,
                 "attendee_code":gateway.code("android-attendee"),"staff_code":gateway.code("android-staff"),
