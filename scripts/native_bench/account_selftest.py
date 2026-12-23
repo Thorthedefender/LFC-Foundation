@@ -70,6 +70,9 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
     if state["round2_hr"]:
         from .hr_selftest import verify_hr
         verify_hr(console,call,route,scope,w,s,new_id)
+    if state.get("attendance"):
+        from .attendance_selftest import verify_attendance
+        verify_attendance(console,call,route,scope,w,s,new_id)
     desk=lambda client,proof,action,resource,body:console(client,proof,"desk",{"action":action,"resource":resource,"body":body,"operation_id":new_id()})["result"]
     assert desk("windows-staff",w,"lookup",profile,{})["attendee_id"]==profile
     assert desk("android-staff",s,"checkin",new_id(),{"credential":first["credential"]})["status"]=="confirmed"

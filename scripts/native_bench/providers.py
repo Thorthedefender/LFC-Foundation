@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -191,7 +191,7 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
         public_client=PublicStaffClient(public,client_tls,profile="test",scopes=(Scope(org,event),))
         endpoints["website-public"]=serve(LocalServer(0,runtime,tls,assets,webroot,staff_public=public_client))
 
-        state={"round2_hr":round2_hr,"hr_identity":hr_identity,"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
+        state={"round2_hr":round2_hr,"attendance":attendance,"hr_identity":hr_identity,"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
                "badge_public_key":badge_key.public_key().public_bytes_raw().hex(),"ports":{k:int(v.rsplit(":",1)[1]) for k,v in endpoints.items()}}
         if account_binding is None:
             # Historical explicitly signed kit only; new account mode never creates these files.
