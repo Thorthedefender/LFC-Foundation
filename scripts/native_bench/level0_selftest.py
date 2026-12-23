@@ -35,5 +35,14 @@ def verify_level0(owner,invoke,sessions):
     for target in ("main-server","website","staff-windows","ordinary-android"):
         result=action("promotion",{"target":target,"direction":"promote"})
         assert result["after"]["simulation_only"] is True and result["after"]["production_install_allowed"] is False
-    assert all(r["compatible"] for r in invoke("windows","promotion-list",{"session":sessions["windows"]})[1]["targets"])
+    current={r["target"]:r for r in invoke("windows","promotion-list",{"session":sessions["windows"]})[1]["targets"]}
+    assert all(r["compatible"] for r in current.values())
+    initial={r["target"]:r for r in row["targets"]}
+    if "rollback" in current["main-server"]:
+        assert all(r["rollback"]==initial[target]["installed"] and r["rollback"]!=r["installed"] for target,r in current.items())
+        restored=action("promotion",{"target":"main-server","direction":"rollback"})
+        assert restored["plan"]["selected"]==current["main-server"]["rollback"]
+        after={r["target"]:r for r in invoke("windows","promotion-list",{"session":sessions["windows"]})[1]["targets"]}
+        assert after["main-server"]["installed"]==current["main-server"]["rollback"]
+        assert all(after[t]["installed"]==current[t]["installed"] for t in ("website","staff-windows","ordinary-android"))
     print("Actual same-event key-bound Master device add/revoke and four separate manual promotion simulations, cross-client/unapproved denial passed.")

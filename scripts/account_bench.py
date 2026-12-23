@@ -95,18 +95,19 @@ def run(args):
     elif args.owner_bind_ipv6 or args.owner_inventory:raise ValueError("Exact owner service required.")
     if not 60<=args.lifetime<=900:raise ValueError("Test lifetime must be 60–900 seconds.")
     if args.self_test:
+        if sys.flags.optimize:raise ValueError("Account self-test requires enabled assertions.")
         if args.bind or args.client or args.output or args.tiles:raise ValueError("Self-test uses loopback only.")
         binding=("127.0.0.1",("127.0.0.1",),args.lifetime,True)
     else:
         if args.windows_paired_probe or args.android_jar or args.android_paired_probe or not args.bind or not args.client or args.output is None or not sys.stdin.isatty() or not sys.stdout.isatty():
             raise ValueError("Explicit private bind/client allowlist, new output and interactive local terminal required.")
         binding=(args.bind,tuple(args.client),args.lifetime,False)
-    identity=args.cohort=="round2-identity"
+    identity=args.cohort in ("round2-identity","round2-level0")
     current=args.cohort!="legacy"
     cohort=identity_cohort if identity else round2_cohort
     foundation=cohort.FOUNDATION if current else FOUNDATION
     providers=cohort.PROVIDERS if current else PINNED
-    owner_digest=cohort.OWNER if current else OWNER_SERVICE
+    owner_digest=(cohort.LEVEL0_OWNER if args.cohort=="round2-level0" else cohort.OWNER) if current else OWNER_SERVICE
     promotion=(args.promotion_baseline,args.promotion_baseline_key,args.promotion_candidate,args.promotion_candidate_key)
     level0=None
     if any(promotion) or args.owner_candidate_inventory is not None:
@@ -145,7 +146,7 @@ def run(args):
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     for name in ("foundation","staff","reg","website"):p.add_argument("--"+name,type=Path,required=True)
-    p.add_argument("--cohort",choices=("legacy","round2","round2-identity"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
+    p.add_argument("--cohort",choices=("legacy","round2","round2-identity","round2-level0"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
     p.add_argument("--self-test",action="store_true");p.add_argument("--windows-paired-probe",type=Path,help="Optional local compiled C++ probe; self-test only.");p.add_argument("--android-jar",type=Path);p.add_argument("--android-paired-probe",type=Path);p.add_argument("--tiles",action="store_true",help="Onsite literal-loopback browser tiles instead of SSH menu.");p.add_argument("--bind");p.add_argument("--client",action="append",default=[])
     p.add_argument("--output",type=Path);p.add_argument("--lifetime",type=int,default=900)
     p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)
