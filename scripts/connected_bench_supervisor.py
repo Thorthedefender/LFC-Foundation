@@ -117,7 +117,7 @@ def session_arguments(release,args):
 
 
 def supervised_status_enabled(cmd):
-    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1]=="round2-level0"
+    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1]in ("round2-level0","round2-attendance")
 
 
 def execute(args):

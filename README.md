@@ -265,3 +265,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **Foundation 020.59 — dev.59 exact Windows attendance routes:** [Evidence](docs/transactions/020.59-WINDOWS_ATTENDANCE_ROUTE.md). Windows-only scoped Staff single-proof POST additions; no Android, owner, Reg or generic routing expansion.
 
 **020.59.01 — development matrix alignment:** dev.59 compatibility metadata now matches the core version for signed consumer pin export. No change to historical pins, core routes or product-acceptance status.
+
+**020.60 — exact attendance cohort selector:** [Evidence](docs/transactions/020.60-EXACT_ATTENDANCE_COHORT.md). Foundation59 / Staff28 / Reg24 / Website25 / Owner23; actual reviewed Windows attendance gateway and unchanged legacy selectors.
