@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import json,select,sys,os,stat
 from native_bench.providers import build_providers
-from native_bench import round2_cohort
+from native_bench import round2_cohort,identity_cohort
 
 PINNED={
     "staff":"0daaa0a75f244d82ba0ea52dadb724f265783fd503d97b5ab4174f9ca3b9c394",
@@ -59,7 +59,7 @@ def menu(gateway,output,owner=None,website=None):
         print("Public owner profiles:",output/"owner",flush=True)
         print("Owner proof is local synthetic MFA only, requires approved IPv6 and signed device request.",flush=True)
     while gateway.active():
-        print("1 Windows staff | 2 Android attendee | 3 Android staff | 4 status"+(" | 5 current Master Windows proof | 6 current Master Android proof" if owner else "")+" | 0 stop",flush=True)
+        print("1 Windows staff | 2 Android attendee | 3 Android staff | 4 status"+(" | 5 current Master Windows proof | 6 current Master Android proof" if owner else "")+(" | 7 export approved device profiles" if owner else "")+" | 0 stop",flush=True)
         while gateway.active():
             if select.select([sys.stdin],[],[],.5)[0]:break
         if not gateway.active():break
@@ -69,6 +69,13 @@ def menu(gateway,output,owner=None,website=None):
         if owner is not None and selection in ("5","6"):
             client="windows" if selection=="5" else "android"
             print("Current private synthetic Master "+client+" proof:",owner.proof(client),flush=True);continue
+        if owner is not None and selection=="7":
+            from lfc_foundation.values import new_id
+            directory=output/("owner-profiles-"+new_id())
+            try:
+                owner.export_public(directory);print("Public approved device profiles:",directory,flush=True)
+            except (ValueError,OSError):print("Approved profiles unavailable or bench expired.",flush=True)
+            continue
         client={"1":"windows-staff","2":"android-attendee","3":"android-staff"}.get(selection)
         if client:
             try:print("One-use",client,"code:",gateway.code(client),flush=True)
@@ -94,10 +101,18 @@ def run(args):
         if args.windows_paired_probe or args.android_jar or args.android_paired_probe or not args.bind or not args.client or args.output is None or not sys.stdin.isatty() or not sys.stdout.isatty():
             raise ValueError("Explicit private bind/client allowlist, new output and interactive local terminal required.")
         binding=(args.bind,tuple(args.client),args.lifetime,False)
-    current=args.cohort=="round2"
-    foundation=round2_cohort.FOUNDATION if current else FOUNDATION
-    providers=round2_cohort.PROVIDERS if current else PINNED
-    owner_digest=round2_cohort.OWNER if current else OWNER_SERVICE
+    identity=args.cohort=="round2-identity"
+    current=args.cohort!="legacy"
+    cohort=identity_cohort if identity else round2_cohort
+    foundation=cohort.FOUNDATION if current else FOUNDATION
+    providers=cohort.PROVIDERS if current else PINNED
+    owner_digest=cohort.OWNER if current else OWNER_SERVICE
+    promotion=(args.promotion_baseline,args.promotion_baseline_key,args.promotion_candidate,args.promotion_candidate_key)
+    level0=None
+    if any(promotion) or args.owner_candidate_inventory is not None:
+        if not identity or owner_binding is None or not all(promotion) or (not args.self_test and args.owner_candidate_inventory is None) or (args.self_test and args.owner_candidate_inventory is not None):
+            raise ValueError("Explicit current test-only Level 0 release and approved device inputs required.")
+        level0=tuple(p.absolute() for p in promotion)+(args.owner_candidate_inventory,)
     with TemporaryDirectory(prefix="lfc-account-bench-") as temp:
         work=Path(temp);root=work/"providers";root.mkdir(mode=0o700)
         candidate=work/"foundation";candidate.mkdir(mode=0o700)
@@ -110,7 +125,7 @@ def run(args):
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
         website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
-        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current) as state:
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0) as state:
             if args.self_test:
                 from native_bench.account_selftest import verify_gateway
                 verify_gateway(state,root,windows_probe=args.windows_paired_probe,android_jar=args.android_jar,android_probe=args.android_paired_probe)
@@ -130,9 +145,11 @@ def run(args):
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     for name in ("foundation","staff","reg","website"):p.add_argument("--"+name,type=Path,required=True)
-    p.add_argument("--cohort",choices=("legacy","round2"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
+    p.add_argument("--cohort",choices=("legacy","round2","round2-identity"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
     p.add_argument("--self-test",action="store_true");p.add_argument("--windows-paired-probe",type=Path,help="Optional local compiled C++ probe; self-test only.");p.add_argument("--android-jar",type=Path);p.add_argument("--android-paired-probe",type=Path);p.add_argument("--tiles",action="store_true",help="Onsite literal-loopback browser tiles instead of SSH menu.");p.add_argument("--bind");p.add_argument("--client",action="append",default=[])
     p.add_argument("--output",type=Path);p.add_argument("--lifetime",type=int,default=900)
     p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)
+    p.add_argument("--owner-candidate-inventory",type=Path)
+    for option in ("promotion-baseline","promotion-baseline-key","promotion-candidate","promotion-candidate-key"):p.add_argument("--"+option,type=Path)
     try:run(p.parse_args())
     except KeyboardInterrupt:pass
