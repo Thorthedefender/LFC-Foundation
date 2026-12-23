@@ -19,7 +19,8 @@ _COMMANDS = frozenset("""enroll session-open session-status step-up session-clos
 targets-list target-status server-preview server-approve server-execute server-diagnostics
 server-config-preview app-status app-preview app-approve app-execute db-status db-preview
 db-approve db-execute summary-status update-status
-device-admin-list device-admin-preview device-admin-approve device-admin-execute promotion-list promotion-preview promotion-approve promotion-execute""".split())
+device-admin-list device-admin-preview device-admin-approve device-admin-execute promotion-list promotion-preview promotion-approve promotion-execute
+bench-check-review bench-check-queue""".split())
 MAX_OWNER_BODY = 8192
 
 

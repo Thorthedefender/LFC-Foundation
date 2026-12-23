@@ -46,7 +46,7 @@ def main():
              str(ROOT/"native/android/lfc/connector/OwnerDeviceProof.java"),
              str(ROOT/"tests/native/android/lfc/connector/OwnerDeviceProofProbe.java")],check=True)
         for name,(private,registered,token) in devices.items():
-            for command in ("summary-status","device-admin-execute","promotion-execute"):
+            for command in ("summary-status","device-admin-execute","promotion-execute","bench-check-review","bench-check-queue"):
                 target=work/(name+"-"+command)
                 target.mkdir(mode=0o700)
                 path=f"/owner/v1/{name}/orgs/{new_id()}/events/{new_id()}/devices/{registered.device_id}/{command}"

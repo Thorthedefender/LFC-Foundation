@@ -1,0 +1,19 @@
+{
+  "provider": "LFC-Foundation",
+  "contract_version": "1.0.0",
+  "profile": "test",
+  "routes": {
+    "review": {"method": "GET", "route": "/internal/bench-check/v1/orgs/{org_id}/events/{event_id}/review", "request_fields": []},
+    "queue": {"method": "POST", "route": "/internal/bench-check/v1/orgs/{org_id}/events/{event_id}/queue", "request_fields": ["request_id", "expected_manifest_sha256"]}
+  },
+  "authentication": "dedicated registered host wake proof, separate from read-only status, fixed verified loopback TLS origin",
+  "response_fields": ["contract_version", "profile", "org_id", "event_id", "sampled_at_epoch", "operation", "value"],
+  "review_fields": ["manifest_sha256", "sequence", "release_id"],
+  "receipt_fields": ["request_id", "manifest_sha256", "queued_at", "expires_at", "claimed_at", "status", "result"],
+  "statuses": ["queued", "processing", "processed", "expired", "stale", "abandoned"],
+  "request_lifetime_seconds": 1800,
+  "scope": "exact reviewed committed host manifest, queue earlier ordinary approved-CI check only",
+  "cache": "no-store",
+  "production_enabled": false,
+  "actions_dispatch_enabled": false
+}

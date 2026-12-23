@@ -24,7 +24,7 @@ public final class OwnerDeviceProof {
     private static final Set<String> COMMANDS=Collections.unmodifiableSet(new HashSet<>(Arrays.asList("enroll","session-open","session-status","step-up","session-close","revoke",
             "targets-list","target-status","server-preview","server-approve","server-execute","server-diagnostics","server-config-preview",
             "app-status","app-preview","app-approve","app-execute","db-status","db-preview","db-approve","db-execute","summary-status","update-status",
-    "device-admin-list","device-admin-preview","device-admin-approve","device-admin-execute","promotion-list","promotion-preview","promotion-approve","promotion-execute")));
+    "device-admin-list","device-admin-preview","device-admin-approve","device-admin-execute","promotion-list","promotion-preview","promotion-approve","promotion-execute","bench-check-review","bench-check-queue")));
     private static GeneralSecurityException deny(){return new GeneralSecurityException("Exact owner request challenge denied");}
     private static boolean hex64(String s){return s!=null&&s.matches("[a-f0-9]{64}");}
     private static String digest(byte[] bytes)throws GeneralSecurityException{
