@@ -63,6 +63,8 @@ def menu(gateway,output,owner=None,website=None):
         short_clients={"11":"windows-staff","12":"android-attendee","13":"android-staff"}
         available={selection:client for selection,client in short_clients.items() if gateway.manual_available(client)}
         if available:print("Manual short code: "+" | ".join(selection+" "+client for selection,client in available.items()),flush=True)
+        qr_clients={selection:client for selection,client in {"21":"windows-staff","22":"android-attendee","23":"android-staff"}.items() if gateway.qr_available(client)}
+        if qr_clients:print("Scan QR: "+" | ".join(selection+" "+client for selection,client in qr_clients.items()),flush=True)
         while gateway.active():
             if select.select([sys.stdin],[],[],.5)[0]:break
         if not gateway.active():break
@@ -78,6 +80,13 @@ def menu(gateway,output,owner=None,website=None):
             try:
                 owner.export_public(directory);print("Public approved device profiles:",directory,flush=True)
             except (ValueError,OSError):print("Approved profiles unavailable or bench expired.",flush=True)
+            continue
+        if selection in qr_clients:
+            try:
+                from native_bench.pairing_qr import terminal
+                print("Scan only from this trusted local operator display; expires in 120 seconds.",flush=True)
+                print(terminal(gateway.qr(qr_clients[selection])),flush=True)
+            except (ValueError,RuntimeError):print("QR unavailable. Request a fresh manual code.",flush=True)
             continue
         client={"1":"windows-staff","2":"android-attendee","3":"android-staff"}.get(selection) or available.get(selection)
         if client:
