@@ -282,3 +282,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.66 — exact connected department affiliation cohort:** [Evidence](docs/transactions/020.66-DEPARTMENT_CONNECTED_COHORT.md). Explicit F61/Staff31/Reg26/Website28/Owner25 selector, reviewed Windows department operations with Android/browser isolation, actual same-event TLS and existing bound Master wake/owner authority.
 
 **020.67 — connected readiness diagnostics:** [Evidence](docs/transactions/020.67-CONNECTED_READINESS_REPORTS.md). Bounded UTC-stamped local gate failures distinguish account probe, owning diagnostic lane and continuity without raw error text or new authority.
+
+**020.68 — one-time offline signed test baseline:** [Evidence](docs/transactions/020.68-LOCAL_SIGNED_BOOTSTRAP.md). Explicit `bootstrap-local` requires new private roots, independent signed manifest and key hash, exact ABI, connected health and continuity. Incomplete roots stay blocked; subsequent updates still require approved CI.

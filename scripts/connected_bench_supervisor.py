@@ -25,6 +25,7 @@ from bench_update.ci_gate import ReadOnlyActions,_policy
 from bench_update.connected_runtime import ConnectedBenchRuntime,connected_arguments
 from bench_update.reports import record_safely
 from bench_update.github_source import GitHubReleaseSource
+from bench_update.local_bootstrap import initialize_local,require_no_local_bootstrap
 from bench_update.persistent_runtime import PersistentDiagnosticRuntime,private_read
 from bench_update.supervisor import BenchSupervisor
 from native_bench.supervised_status import sealed_status_context,sealed_wake_context
@@ -130,7 +131,14 @@ def execute(args):
         raise ReleaseError("Actual benchmark architecture/ABI mismatch")
     key=exact_file(args.trusted_key,32,args.trusted_key_sha256)
     if len(key)!=32:raise ReleaseError("Independent test public key required")
+    require_no_local_bootstrap(args.host_root)
     cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
+    if args.command=="bootstrap-local":
+        result,status=initialize_local(cache,args.baseline,args.expected_manifest_sha256,
+            args.trusted_key_sha256,args.host_root,args.runtime,args.cert,args.key)
+        # Only the existing redacted host status projection is returned.
+        print(encode_canonical({"result":result,"status":status}).decode(),flush=True)
+        return 0 if result=="activated" else 2
     if args.command in ("wake-plan","request-check"):
         host_binding(cache,args.host_root)
         supervisor=BenchSupervisor(cache,b"",None,args.host_root,TestHostRuntime(),None,None)
@@ -142,6 +150,7 @@ def execute(args):
         binding=host_binding(cache,args.host_root)
         supervisor=BenchSupervisor(cache,b"",None,args.host_root,TestHostRuntime(),None,None)
         with supervisor.session_release(inherit_lock=True) as (release,lease_fd):
+            require_no_local_bootstrap(args.host_root)
             cmd=[sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*session_arguments(release,args)]
             if supervised_status_enabled(cmd):
                 with sealed_status_context(args.host_root,key,args.host_platform,binding,release,lease_fd) as fd:
@@ -156,6 +165,7 @@ def execute(args):
     baseline=args.baseline.absolute()
     cache._verified(baseline,known_good=True)
     with watcher_lock(args.host_root):
+        require_no_local_bootstrap(args.host_root)
         binding=host_binding(cache,args.host_root,runtime=args.runtime,baseline=baseline)
         diagnostic=PersistentDiagnosticRuntime(args.runtime,args.cert,args.key,baseline,binding)
         runtime=ConnectedBenchRuntime(diagnostic,key,args.host_platform,
@@ -181,6 +191,9 @@ def main():
     watch=modes.add_parser("watch",help="Local automatic approved-CI activation monitor")
     for name in ("runtime","baseline","cert","key","ci-policy"):watch.add_argument("--"+name,required=True,type=Path)
     watch.add_argument("--ci-policy-sha256",required=True);watch.add_argument("--once",action="store_true")
+    local=modes.add_parser("bootstrap-local",help="One-time offline exact signed synthetic baseline initialization (new private roots only).")
+    for name in ("runtime","baseline","cert","key"):local.add_argument("--"+name,required=True,type=Path)
+    local.add_argument("--expected-manifest-sha256",required=True)
     modes.add_parser("wake-plan",help="Read current exact committed review for a local test-only check request.")
     wake=modes.add_parser("request-check",help="Queue an earlier normal CI check, not approval or activation.")
     wake.add_argument("--request-id",required=True);wake.add_argument("--expected-manifest-sha256",required=True)

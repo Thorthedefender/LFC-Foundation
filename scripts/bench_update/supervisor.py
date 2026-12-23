@@ -58,16 +58,25 @@ class BenchSupervisor:
         return {"manifest_sha256":sha256(read_artifact(directory,"manifest.json",MAX_MANIFEST)).hexdigest(),
                 "sequence":manifest["sequence"],"release_id":manifest["release_id"]}
 
+    def _guard_bootstrap(self):
+        # Lazy import: local bootstrap uses only the private exclusive lease.
+        from .local_bootstrap import require_no_local_bootstrap
+        require_no_local_bootstrap(self.root)
+
     def wake_plan(self):
+        self._guard_bootstrap()
         journal=self.journal()
         with journal.locked() as locked:
             if not locked:raise ReleaseError("Bench update in progress")
+            self._guard_bootstrap()
             return self._current_review(journal)
 
     def request_check(self,request_id,expected):
+        self._guard_bootstrap()
         journal=self.journal()
         with journal.locked() as locked:
             if not locked:raise ReleaseError("Bench update in progress")
+            self._guard_bootstrap()
             review=self._current_review(journal)
             if expected!=review["manifest_sha256"]:raise ReleaseError("Wake review no longer current")
             return self.mailbox.queue(request_id,expected)
@@ -77,6 +86,7 @@ class BenchSupervisor:
             if not acquired:return "session-active",None
             request=None
             try:
+                self._guard_bootstrap()
                 recovered=recover_pending(self.cache,self.root,self.runtime)
                 if recovered is not None:return recovered
                 journal=self.journal()
@@ -116,6 +126,7 @@ class BenchSupervisor:
         """
         with self.lease(exclusive=True,inherit=inherit_lock) as acquired:
             if acquired is None or acquired is False:raise ReleaseError("Bench update in progress")
+            self._guard_bootstrap()
             journal=self.journal()
             with journal.locked() as locked:
                 if not locked:raise ReleaseError("Bench update in progress")
