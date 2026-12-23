@@ -11,6 +11,9 @@ import java.security.PublicKey;
 import java.security.Signature;
 import java.security.interfaces.ECPublicKey;
 import java.util.Set;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Collections;
 import java.util.regex.Pattern;
 
 /** Shared portable challenge verification. Android OS key custody is a separate adapter. */
@@ -18,9 +21,9 @@ public final class OwnerDeviceProof {
     private OwnerDeviceProof() {}
     private static final String ID="[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
     private static final Pattern ROUTE=Pattern.compile("/owner/v1/(windows|android)/orgs/("+ID+")/events/("+ID+")/devices/("+ID+")/([a-z-]+)");
-    private static final Set<String> COMMANDS=Set.of("enroll","session-open","session-status","step-up","session-close","revoke",
+    private static final Set<String> COMMANDS=Collections.unmodifiableSet(new HashSet<>(Arrays.asList("enroll","session-open","session-status","step-up","session-close","revoke",
             "targets-list","target-status","server-preview","server-approve","server-execute","server-diagnostics","server-config-preview",
-            "app-status","app-preview","app-approve","app-execute","db-status","db-preview","db-approve","db-execute","summary-status","update-status");
+            "app-status","app-preview","app-approve","app-execute","db-status","db-preview","db-approve","db-execute","summary-status","update-status")));
     private static GeneralSecurityException deny(){return new GeneralSecurityException("Exact owner request challenge denied");}
     private static boolean hex64(String s){return s!=null&&s.matches("[a-f0-9]{64}");}
     private static String digest(byte[] bytes)throws GeneralSecurityException{
