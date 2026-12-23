@@ -14,7 +14,7 @@ from bench_preflight import probe
 from bench_profile import load_profile
 
 
-def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None):
+def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None):
     """Construct only fixed typed existing supervisor commands, no shell."""
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
@@ -25,6 +25,12 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         if mode=="generation-status" and profile.migration_sha:
             args+=["--migration-evidence-sha256",profile.migration_sha]
         return args
+    if mode=="reg-migration-preview":
+        if reg_review is None or profile.migration_sha is not None:
+            raise ReleaseError("Independent Registration migration review and nonlinked profile required")
+        candidate,current_sha,candidate_sha=reg_review
+        return base+[mode,"--candidate",str(candidate),"--expected-current-manifest-sha256",current_sha,
+                     "--expected-candidate-manifest-sha256",candidate_sha]
     runtime=["--runtime",str(profile.bench_root/"runtime"),"--baseline",str(profile.baseline),
              "--cert",str(profile.cert),"--key",str(profile.key)]
     if mode=="bootstrap":
@@ -59,6 +65,10 @@ def main(argv=None):
     parser.add_argument("--profile",required=True,type=Path,help="Private local TEST operator profile")
     modes=parser.add_subparsers(dest="mode",required=True)
     for name in ("profile-check","status","generation-status","service-status","service-start","service-stop"):modes.add_parser(name)
+    review=modes.add_parser("reg-migration-preview",help="Copy-only reviewed synthetic Registration12→13 rehearsal")
+    review.add_argument("--candidate",required=True,type=Path)
+    review.add_argument("--expected-current-manifest-sha256",required=True)
+    review.add_argument("--expected-candidate-manifest-sha256",required=True)
     service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
     service_plan.add_argument("--output-dir",type=Path,required=True)
     modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
@@ -101,8 +111,9 @@ def main(argv=None):
             # Fresh session trust output path; never replace existing output.
             parent=protected_dir(profile.bench_root/"sessions")
             output=parent/(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+str(uuid4()))
+        reg_review=(args.candidate,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256) if args.mode=="reg-migration-preview" else None
         cmd=command(profile,args.mode,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
-                    master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output)
+                    master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review)
         if output is not None:print("Disposable session trust output:",output,flush=True)
         return run(cmd,cwd=ROOT,check=False).returncode
     except (OSError,ValueError,TypeError,RuntimeError,ReleaseError):

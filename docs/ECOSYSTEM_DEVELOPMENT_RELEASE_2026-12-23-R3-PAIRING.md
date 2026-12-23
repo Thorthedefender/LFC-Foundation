@@ -37,3 +37,7 @@ service execution using fabricated CI evidence and offline transport.
 No actual CI, official signing, user trust rotation, physical Pi
 auto-fetch or production. Existing linked migrated-generation guard
 remains unchanged.
+
+## Later Round 3 owning-service witness (021.08)
+
+The [Registration schema13 boundary evidence](transactions/021.08-REGISTRATION_SCHEMA_BOUNDARY.md) records exact Reg29/Website32/Owner28 artifacts against F65/Staff33. A fresh isolated signed host is healthy; the ordinary watcher correctly rejects implicit schema12→13 updates and retains the prior release. Explicit owning copy-only migration preserves the original database. This is not a replacement for the immutable sequence9 pairing cohort, not a new native kit, and not an approved existing-host generation.
