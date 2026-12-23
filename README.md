@@ -340,3 +340,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **021.10 — independent Master TEST status relay:** [Evidence](docs/transactions/021.10-INDEPENDENT_OWNER_STATUS_RELAY.md). Exact local signed profile, distinct loopback TLS/read proof and redacted journal snapshot without holding ordinary session lease; busy update reports busy, no activation or real health claim. Native owner login and actual service setup remain separate.
 
 **021.11 — separate Master TEST status user service:** [Review and evidence](docs/transactions/021.11-INDEPENDENT_OWNER_STATUS_USER_UNIT.md). Exact configuration-pinned service export and typed status/start/stop with real parser and manager fixture; no service installation or physical acceptance. Registered Android18/Windows20 status-only clients verified separately.
+
+**021.12 — independent local Staff account candidate handoff:** [Exact pins and boundaries](docs/transactions/021.12-LOCAL_STAFF_ACCOUNT_CANDIDATE.md). Staff36/schema18 local invited MFA and private account/password management verified; no existing signed host or consumer adopted these pins yet.
