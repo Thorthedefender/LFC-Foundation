@@ -29,6 +29,8 @@ def build_providers(root:Path, candidate:Path, lifetime:int):
         from staff_system.integration.desk_client import RegDeskClient
         from staff_system.console import ConsoleProvider,ConsoleServer
         from staff_system.logistics.provider import LogisticsProvider
+        from staff_system.logistics.workboard import Workboard
+        from staff_system.logistics.inventory import Inventory
         from staff_system.logistics.server import LogisticsServer
         from staff_system.offline import RegOfflineClient
         from staff_system.offline.gateway import OfflineGateway
@@ -81,6 +83,12 @@ def build_providers(root:Path, candidate:Path, lifetime:int):
             department=new_id();r.create_department(staff_scope,department,"Test Operations")
             assert Shifts(StaffAuthority(store,staff_trust,si,clock=clock)).create(st,staff_scope,new_id(),department,"Test registration desk","2027-01-01T09:00:00.000Z","2027-01-01T11:00:00.000Z",4)=="created"
             auth=StaffAuthority(store,legacy_trust,li,clock=clock)
+            member=store.connection.execute("SELECT id FROM staff_memberships WHERE actor_id=? AND org_id=? AND edition_id=?",(staff_actor,org,event)).fetchone()[0]
+            board=Workboard(auth)
+            assert board.create_task(wt,staff_scope,new_id(),department,member,"Test desk preparation")=="assigned"
+            assert board.announce(wt,staff_scope,new_id(),"Test internal notice","Synthetic private workboard")=="published"
+            assert Inventory(auth).create(wt,staff_scope,new_id(),department,"Test radio",2)=="created"
+
             program=Programs(auth);room,app,item=new_id(),new_id(),new_id()
             assert program.room(wt,staff_scope,room,"Test Main Hall",40)=="created"
             assert program.apply(admin2,staff_scope,app,"Welcome panel","Synthetic opening session",60)=="pending"
