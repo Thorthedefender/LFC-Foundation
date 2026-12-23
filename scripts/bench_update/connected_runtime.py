@@ -14,7 +14,7 @@ from lfc_foundation.ecosystem.engine import TestHostRuntime
 from lfc_foundation.ecosystem.manifest import (MAX_MANIFEST, ReleaseError, parse_release,
     verify_artifacts,verify_compatibility,verify_release)
 from lfc_foundation.release.artifacts import read_artifact
-from native_bench import identity_cohort, round2_cohort, attendance_cohort, wake_cohort, department_cohort, role_cohort
+from native_bench import identity_cohort, round2_cohort, attendance_cohort, wake_cohort, department_cohort, role_cohort, pairing_cohort
 from .cache import CHANNEL
 from .reports import RESULTS,release_details
 from account_bench import FOUNDATION, PINNED, OWNER_SERVICE, WEBSITE_ROUND2
@@ -50,6 +50,7 @@ def connected_arguments(release):
         ("round2-wake",wake_cohort.FOUNDATION,wake_cohort.PROVIDERS,wake_cohort.LEVEL0_OWNER),
         ("round2-department",department_cohort.FOUNDATION,department_cohort.PROVIDERS,department_cohort.LEVEL0_OWNER),
         ("round2-role",role_cohort.FOUNDATION,role_cohort.PROVIDERS,role_cohort.LEVEL0_OWNER),
+        ("round3-pairing",pairing_cohort.FOUNDATION,pairing_cohort.PROVIDERS,pairing_cohort.LEVEL0_OWNER),
     )
     selected=next((name for name,core,provider,owner in known
                    if core==foundation and providers=={**provider,"owner-service":owner}),None)

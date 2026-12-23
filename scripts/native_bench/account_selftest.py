@@ -27,7 +27,17 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
         assert status==200,(method,path.rsplit("/",1)[-1],status)
         return value
     def pair(client):
-        code=gateway.code(client);session=ok("POST",client+"/exchange",{"code":code})
+        if state.get("pairing_cohort"):
+            if client=="windows-staff":
+                code=gateway.code(client,manual=True)
+                assert len(code)==9 and code.startswith("1")
+            else:
+                from lfc_foundation.connector.pairing_envelope import PairingEnvelope
+                envelope=PairingEnvelope.parse(gateway.qr(client).text())
+                assert envelope.client==client and envelope.origin==gateway.origin and envelope.fingerprint==gateway.fingerprint
+                code=envelope.code
+        else:code=gateway.code(client)
+        session=ok("POST",client+"/exchange",{"code":code})
         assert call("POST",client+"/exchange",{"code":code})[0]==403
         profile=ok("GET",client+"/profile",token=session["access_token"])
         assert (profile["org"],profile["event"],profile["expires_at"])==(org,event,session["expires_at"])
@@ -90,11 +100,14 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
         jar=android_jar.resolve();source=android_probe.resolve()
         allowed={"2fd2cd72a206e6526e9fe3611e21d8e2a16b246262bcb915c7556a015c87a0f0"}
         if state.get("wake_cohort"):allowed.add("756d50f2c9b62a24d2a867bd6c47deab56e739e70bef9b662925739b9630b2dd")
+        if state.get("pairing_cohort"):
+            allowed={"7e2f09bfe62d8b0af71a78ed946df3da108438cfa0884e8c7ccd4fd26c2114d6"}
         if sha256(jar.read_bytes()).hexdigest() not in allowed:
             raise ValueError("Exact reviewed Android paired artifact required.")
         probe=root/"android-paired-probe.json"
         fields={"origin":gateway.origin,"fingerprint":gateway.fingerprint,"staff_actor":staff_actor,
-                "attendee_code":gateway.code("android-attendee"),"staff_code":gateway.code("android-staff"),
+                "attendee_code":gateway.code("android-attendee",manual=True) if state.get("pairing_cohort") else gateway.code("android-attendee"),
+                "staff_code":gateway.code("android-staff",manual=True) if state.get("pairing_cohort") else gateway.code("android-staff"),
                 "attendee_ref":profile,"first_credential":first["credential"],"second_badge":second["badge_id"],
                 "android_device":sp["device"],"windows_device":wp["device"]}
         fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
@@ -123,7 +136,7 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
         with ZipFile(root.parent/"staff.pyz") as archive:contract.write_bytes(archive.read("staff_system/console/console-v1.json"))
         probe=root/"windows-paired-probe.json"
         fields={"origin":gateway.origin,"fingerprint":gateway.fingerprint,"certificate":str(gateway.certificate),
-                "org":org,"event":event,"actor":staff_actor,"code":gateway.code("windows-staff"),
+                "org":org,"event":event,"actor":staff_actor,"code":gateway.code("windows-staff",manual=True) if state.get("pairing_cohort") else gateway.code("windows-staff"),
                 "paired_device":wp["device"],"other_device":sp["device"],"attendee_ref":profile,
                 "badge_id":second["badge_id"],"lookup_operation":new_id(),"sync_operation":new_id(),"console_contract":str(contract),"round2_hr":state["round2_hr"]}
         fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
