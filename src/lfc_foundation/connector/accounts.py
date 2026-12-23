@@ -75,8 +75,13 @@ class AccountPairing:
     def manual_pairing_supported(self):
         return self._manual.supported
 
-    def create_local_code(self, subject, scopes="", *, manual=False):
-        if type(manual) is not bool or (manual and not self.manual_pairing_supported):
+    @property
+    def qr_pairing_supported(self):
+        return self._manual.supported
+
+    def create_local_code(self, subject, scopes="", *, manual=False, replace=False):
+        if (type(manual) is not bool or type(replace) is not bool or
+                (manual and not self.manual_pairing_supported) or (replace and not self.qr_pairing_supported)):
             _deny()
         parse_id(subject)
         _scopes(scopes)
@@ -93,6 +98,8 @@ class AccountPairing:
                 self._pending.clear()
                 return PairCode(self.client, self._manual.issue(pending, now, PAIR_SECONDS))
             self._manual.invalidate()
+            if replace:
+                self._pending.clear()
             if len(self._pending) >= self._capacity:
                 _deny()
             code = secrets.token_urlsafe(32)

@@ -21,6 +21,14 @@ class Gateway:
     def remaining(self):return max(0,int(self._server.deadline-monotonic()))
     def manual_available(self,client):
         return client in self._pairings and getattr(self._pairings[client],"manual_pairing_supported",False) is True
+    def qr_available(self,client):
+        return client in self._pairings and getattr(self._pairings[client],"qr_pairing_supported",False) is True
+    def qr(self,client):
+        if not self.active() or not self.qr_available(client):
+            raise ValueError("QR pairing requires reviewed current runtime.")
+        from lfc_foundation.connector.pairing_envelope import PairingEnvelope
+        code=self._pairings[client].create_local_code(self._subjects[client],replace=True).code
+        return PairingEnvelope(self.origin,self.fingerprint,client,code)
     def code(self,client,*,manual=False):
         if not self.active() or client not in self._pairings or type(manual) is not bool:
             raise ValueError("Current synthetic client required.")

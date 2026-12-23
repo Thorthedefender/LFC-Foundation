@@ -604,7 +604,7 @@
     {
       "id": "transitional-qr-generator",
       "name": "Nayuki QR Code generator",
-      "capability": "QR matrix rendering for signed Reg badge text",
+      "capability": "QR matrix rendering of signed Reg badge text and ordinary TEST account pairing envelope",
       "class": "transitional-replaceable",
       "status": "selected",
       "scope": [
@@ -618,7 +618,7 @@
       "version": "1.8.0",
       "origin": {
         "method": "lockfile",
-        "value": "config/qr-pin.json"
+        "value": "Consumer config/qr-pin.json; Foundation scripts/native_bench/vendor/qrcodegen.py SHA-256 b089855caf16185c61421ea4927c1b213cf9468940d71fa8ab11ef83662dcc84, upstream commit 720f62bddb7226106071d4728c292cb1df519ceb"
       },
       "license": {
         "id": "MIT",
@@ -631,11 +631,12 @@
         "LFC-owned QR encoder after independent decoding validation"
       ],
       "ownership_gap": "No LFC-owned validated QR implementation yet.",
-      "integration_contract": "Consumer repos pin exact encoder source in their own locks, independent Reg badge credential verification.",
+      "integration_contract": "Exact pinned source in each consumer; independent Reg credential or account pairing validation. No QR encoder authority.",
       "consumers": [
         "LFC-Website",
         "LFC-Windows",
-        "LFC-Android"
+        "LFC-Android",
+        "LFC-Foundation"
       ],
       "compatibility": "Exact pinned source and independent decoder tests in consumer repos, physical output acceptance pending.",
       "security_maintenance": "Track upstream fixes and verify all bundled license notices.",
@@ -652,7 +653,7 @@
       },
       "decision_ref": "Android 006.01, Website 011.04, Windows 007, Rule 1.1",
       "proof": "Exact prior source and license pins in consumers and independent decoded QR tests.",
-      "updated_at": "2026-12-22T17:45:00Z",
+      "updated_at": "2026-12-23T17:54:00Z",
       "unresolved": []
     },
     {

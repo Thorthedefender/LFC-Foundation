@@ -4,6 +4,8 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 
 ## Status
 
+**Round 3 Foundation dev.64 — 021.02:** [Local operator pairing QR](docs/transactions/021.02-LOCAL_PAIRING_QR.md). Canonical audience-bound ordinary TEST envelope, one-use replacement/expiry, private loopback SVG and terminal QR with exact pinned MIT generator and independent decode. Native scan/import and coordinated cohort follow separately; no Master or production authorization.
+
 **Round 3 Foundation dev.63 — 021.01:** [Short manual ordinary test pairing](docs/transactions/021.01-MANUAL_PAIRING_FALLBACK.md). Explicit nine-digit audience-bound local TEST fallback, five incorrect guesses, 120-second expiry, no repeats, unchanged 43-character access tokens; actual TLS and protected loopback tiles tested. Native clients and exact provider/cohort repins and QR UI follow separately. Existing signed sequence8 remains Foundation62, not silently upgraded.
 
 **Round 3 owner-approved execution scope:** [Final objectives and actual Round 2 test closure](docs/DEVELOPMENT_ROUND_3_OBJECTIVES.md). Physical Pi 2 Sequence 8 activation, Staff Windows operation and private Website HTTPS GET passed. Android pairing usability and Master ULA are deferred gates. Round 3 targets account and GUI usability, persistent registered Master connections, stable Android signing/update continuity, and a production-ready v0.0.1 candidate. Mandatory physical no-SSH/no-USB autonomous test-bench update/rollback. No new build artifact or production approval in this documentation transaction.

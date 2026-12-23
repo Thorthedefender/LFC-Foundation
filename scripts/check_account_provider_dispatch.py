@@ -40,7 +40,7 @@ class Directory:
         return None
 
 
-def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None,*,manual=False):
+def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None,*,manual=False,qr=False):
     cohort=(sha256(staff.read_bytes()).hexdigest(),sha256(reg.read_bytes()).hexdigest())
     known={(STAFF_SHA,REG_SHA):"Staff22/Reg20",(CURRENT_STAFF,CURRENT_REG):"Staff23/Reg21",
            (ROUND2_PROVIDERS["staff"],ROUND2_PROVIDERS["reg"]):"Staff25/Reg22",
@@ -180,7 +180,16 @@ def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None,*,manu
             der=x509.load_pem_x509_certificate(cert.read_bytes()).public_bytes(serialization.Encoding.DER)
             probe=root/"android-probe.json"
             fields={"origin":f"https://127.0.0.1:{port}","fingerprint":sha256(der).hexdigest(),"org":org,"event":event,
-                    "attendee_code":a.create_local_code(ca,manual=manual).code,"staff_code":s.create_local_code(cs,manual=manual).code,"staff_actor":staff_actor}
+                    "staff_actor":staff_actor}
+            if qr:
+                from lfc_foundation.connector.pairing_envelope import PairingEnvelope
+                from native_bench.pairing_qr import matrix
+                for label,lane,subject in (("attendee",a,ca),("staff",s,cs)):
+                    envelope=PairingEnvelope(fields["origin"],fields["fingerprint"],lane.client,lane.create_local_code(subject,replace=True).code)
+                    fields[label+"_qr"]=["".join("1" if pixel else "0" for pixel in row) for row in matrix(envelope)]
+            else:
+                fields["attendee_code"]=a.create_local_code(ca,manual=manual).code
+                fields["staff_code"]=s.create_local_code(cs,manual=manual).code
             fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
             with os.fdopen(fd,"w") as out:json.dump(fields,out)
             classes=root/"android-probe-classes";classes.mkdir()
@@ -228,6 +237,8 @@ if __name__=="__main__":
     parser.add_argument("staff",type=Path);parser.add_argument("reg",type=Path)
     parser.add_argument("android_jar",type=Path,nargs="?");parser.add_argument("android_probe",type=Path,nargs="?")
     parser.add_argument("--windows-probe",type=Path)
-    parser.add_argument("--manual",action="store_true",help="Use the new explicit short TEST pairing challenge.")
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument("--manual",action="store_true",help="Use the new explicit short TEST pairing challenge.")
+    mode.add_argument("--qr",action="store_true",help="Supply actual local QR matrices to the new Android scan probe.")
     args=parser.parse_args()
-    raise SystemExit(main(*(p.resolve() if p else None for p in (args.staff,args.reg,args.android_jar,args.android_probe,args.windows_probe)),manual=args.manual))
+    raise SystemExit(main(*(p.resolve() if p else None for p in (args.staff,args.reg,args.android_jar,args.android_probe,args.windows_probe)),manual=args.manual,qr=args.qr))
