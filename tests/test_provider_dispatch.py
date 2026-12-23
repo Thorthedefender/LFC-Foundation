@@ -78,12 +78,12 @@ class DispatchTests(unittest.TestCase):
                 d.call("windows-staff",self.token,"windows-staff","POST",self.prefix+"desk",b"{}")
         self.assertFalse(self.up.calls)
 
-    def test_department_routes_use_only_staff_proof(self):
+    def test_department_and_role_routes_use_only_staff_proof(self):
         # Even with an invalid linked Reg actor, only the owning Staff proof
         # is needed. The upstream must never see the Reg credential.
         for reg in (None,self.wrong,self.reg):
             d=self.dispatcher(reg)
-            for command in ("hr-department-roster","hr-department-preview","hr-department-confirm"):
+            for command in ("hr-department-roster","hr-department-preview","hr-department-confirm","hr-role-roster","hr-role-preview","hr-role-request","hr-role-review","hr-role-approve","hr-role-commit"):
                 path=self.prefix+command
                 self.assertEqual(d.call("windows-staff",self.token,"windows-staff","POST",path,b"{}").status,200)
                 self.assertEqual(self.up.calls[-1],(path,"Bearer "+self.primary_raw,None))
@@ -91,4 +91,4 @@ class DispatchTests(unittest.TestCase):
                     d.call("windows-staff",self.token,"windows-staff","POST",path+"-unknown",b"{}")
                 with self.assertRaises(IdentityError):
                     d.call("windows-staff",self.token,"windows-staff","GET",path,None)
-        self.assertEqual(len(self.up.calls),9)
+        self.assertEqual(len(self.up.calls),27)

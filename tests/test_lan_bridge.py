@@ -31,7 +31,7 @@ class TestNativeBenchBridge(TestCase):
         for path in ("/staff"+scope+"/console/shifts","/android-staff"+scope+"/console/finance","/android-staff"+scope+"/console/shifts?token=bad",f"/android-staff/v1/orgs/{new_id()}/events/{event}/console/shifts"):
             self.assertIsNone(lane.route("POST",path))
         windows=BenchLane("windows-staff",org,event)
-        for hr in ("hr-roster","hr-personnel-label","hr-shift-review","hr-identity-roster","hr-invite-request","hr-invite-approve","hr-invite-issue","hr-offboard","hr-attendance-roster","hr-attendance-transition","hr-department-roster","hr-department-preview","hr-department-confirm"):
+        for hr in ("hr-roster","hr-personnel-label","hr-shift-review","hr-identity-roster","hr-invite-request","hr-invite-approve","hr-invite-issue","hr-offboard","hr-attendance-roster","hr-attendance-transition","hr-department-roster","hr-department-preview","hr-department-confirm","hr-role-roster","hr-role-preview","hr-role-request","hr-role-review","hr-role-approve","hr-role-commit"):
             self.assertEqual(windows.route("POST","/staff"+scope+"/console/"+hr).proof,"single")
             self.assertIsNone(windows.route("GET","/staff"+scope+"/console/"+hr))
             self.assertIsNone(lane.route("POST","/android-staff"+scope+"/console/"+hr))
@@ -48,11 +48,11 @@ class TestNativeBenchBridge(TestCase):
         off=BenchLane("windows-offline",org,event,device)
         self.assertEqual(off.route("POST","/staff"+scope+f"/offline-console/{device}/sync").proof,"paired")
 
-    def test_department_routes_are_exact_and_windows_only(self):
+    def test_department_and_role_routes_are_exact_and_windows_only(self):
         org,event,device=new_id(),new_id(),new_id()
         scope=f"/v1/orgs/{org}/events/{event}"
         windows=BenchLane("windows-staff",org,event)
-        for name in ("hr-department-roster","hr-department-preview","hr-department-confirm"):
+        for name in ("hr-department-roster","hr-department-preview","hr-department-confirm","hr-role-roster","hr-role-preview","hr-role-request","hr-role-review","hr-role-approve","hr-role-commit"):
             path="/staff"+scope+"/console/"+name
             route=windows.route("POST",path)
             self.assertEqual((route.proof,route.content_type,route.response_limit),("single","application/json",262144))
@@ -116,7 +116,7 @@ class TestNativeBenchBridge(TestCase):
                             self.assertEqual(call(route=read_path,values={"Authorization":"Bearer synthetic","Content-Type":"application/json"})[0],200)
                             self.assertEqual(seen[-1],(read_path,b"{}","Bearer synthetic",None))
                             self.assertEqual(len(seen),2)
-                            for command in ("hr-department-roster","hr-department-preview","hr-department-confirm"):
+                            for command in ("hr-department-roster","hr-department-preview","hr-department-confirm","hr-role-roster","hr-role-preview","hr-role-request","hr-role-review","hr-role-approve","hr-role-commit"):
                                 single={"Authorization":"Bearer synthetic","Content-Type":"application/json"}
                                 self.assertEqual(call(route=path.replace("/desk","/"+command),values=single)[0],404)
                             self.assertEqual(len(seen),2)
@@ -130,7 +130,7 @@ class TestNativeBenchBridge(TestCase):
                     with NativeBenchBridge(Config(profile="test"),binding=binding,lane=BenchLane("windows-staff",org,event),upstream_port=source.server_port,upstream_tls=client,client_tls=tls) as bridge:
                         b=Thread(target=bridge.serve_forever,daemon=True);b.start()
                         try:
-                            for command in ("hr-department-roster","hr-department-preview","hr-department-confirm"):
+                            for command in ("hr-department-roster","hr-department-preview","hr-department-confirm","hr-role-roster","hr-role-preview","hr-role-request","hr-role-review","hr-role-approve","hr-role-commit"):
                                 path=f"/staff/v1/orgs/{org}/events/{event}/console/{command}"
                                 single={"Authorization":"Bearer synthetic","Content-Type":"application/json"}
                                 self.assertEqual(call(route=path,values=single)[0],200)
@@ -139,6 +139,6 @@ class TestNativeBenchBridge(TestCase):
                                 self.assertEqual(call(route=path,values={"Content-Type":"application/json"})[0],400)
                                 self.assertEqual(call(route=path+"-unknown",values=single)[0],404)
                                 self.assertEqual(call(route=path.replace("/staff/","/android-staff/"),values=single)[0],404)
-                            self.assertEqual(len(seen),3)
+                            self.assertEqual(len(seen),9)
                         finally:bridge.shutdown();b.join(3)
                 finally:source.shutdown();t.join(3)
