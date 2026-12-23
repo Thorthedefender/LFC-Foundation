@@ -286,3 +286,7 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.68 — one-time offline signed test baseline:** [Evidence](docs/transactions/020.68-LOCAL_SIGNED_BOOTSTRAP.md). Explicit `bootstrap-local` requires new private roots, independent signed manifest and key hash, exact ABI, connected health and continuity. Incomplete roots stay blocked; subsequent updates still require approved CI.
 
 **020.69 — ARM313 original signed input / x64 semantic CI only:** [Evidence](docs/transactions/020.69-ARM313_SIGNED_SEMANTIC_CI.md). Distinct read-only manual workflow verifies exact ARM313 release bytes and runs isolated x64 semantic simulations, not ARM execution, ABI or physical Pi acceptance. The existing signed owner CI evidence gate remains independent; no workflow dispatched.
+
+**020.70 — externally held TEST signing continuity:** [Evidence](docs/transactions/020.70-STABLE_TEST_SIGNING.md). Ephemeral assembly remains default; independently pinned owner-held raw Ed25519 and P-256 test keys may optionally sign exact bench candidates across review/CI evidence stages. Private keys never enter source, candidate outputs or GitHub; no production trust, approval or Actions are implied.
+
+**020.70.01 — owner-local TEST key provisioning:** [Explicit local-only command and custody instructions](docs/transactions/020.70.01-OWNER_LOCAL_TEST_SIGNER_PROVISIONING.md). Generates a new private external directory only with explicit TEST confirmation; prints public digests, never private bytes. No production keys or external service calls.

@@ -17,11 +17,18 @@ from lfc_foundation.ecosystem.native import verify_native_offer
 from lfc_foundation.ecosystem.native_receipt import issue_receipt,verify_receipt,verify_receipt_binding,MAX_RECEIPT
 from lfc_foundation.ecosystem.native_p256 import public_point,issue_p256_signature,verify_p256_receipt
 from lfc_foundation.release.artifacts import MAX_ARTIFACT,read_artifact
+from bench_update.test_signing import read_test_signer
+from bench_update.atomic_publish import publish_no_replace
 
 
-def _assemble(recipe,output,channel,host,sequence):
+def _recipe(recipe):
     spec=json.loads(recipe.read_text())
     if type(spec) is not dict or set(spec)!={"components","checks"} or set(spec["components"])!=set(LANES):raise ValueError("Exact component recipe and evidence required.")
+    for entry in spec["components"].values():
+        if type(entry) is not dict or set(entry)!={"file","sha256","version","source_commit"}:raise ValueError("Exact independent file and hash required.")
+    return spec
+
+def _assemble(spec,output,channel,host,sequence,signers=None):
     output=protected_dir(output.absolute())
     components={}
     for lane,entry in spec["components"].items():
@@ -31,13 +38,13 @@ def _assemble(recipe,output,channel,host,sequence):
         write_new(output/source.name,raw)
         components[lane]={"name":source.name,"version":entry["version"],"source_commit":entry["source_commit"]}
     evidence=compatibility_evidence(output,components,spec["checks"])
-    private=Ed25519PrivateKey.generate();public=private.public_key().public_bytes_raw()
+    private,companion=signers if signers is not None else (Ed25519PrivateKey.generate(),ec.generate_private_key(ec.SECP256R1()))
+    public=private.public_key().public_bytes_raw()
     moment=datetime.now(timezone.utc).replace(microsecond=0)
     raw=build_release(output,release_id=new_id(),sequence=sequence,channel=channel,approval_id=new_id(),created_at=format_timestamp(moment),
         expires_at=format_timestamp(moment+timedelta(days=1)),host_platform=host,public_key=public,compatibility_sha256=sha256(evidence).hexdigest(),components=components)
     verify_service_runtime_pins(output,parse_release(raw))
     signature=sign_release(raw,SecretValue(private.private_bytes_raw()),profile="test")
-    companion=ec.generate_private_key(ec.SECP256R1())
     write_new(output/"native-p256-test-public-key.bin",public_point(companion))
     for lane in ("staff-windows","attendee-staff-android","owner-windows","owner-android"):
         receipt,receipt_signature=issue_receipt(raw,signature,evidence,SecretValue(private.private_bytes_raw()),lane=lane,channel=channel,host_platform=host,profile="test")
@@ -45,19 +52,38 @@ def _assemble(recipe,output,channel,host,sequence):
         write_new(output/(lane+".offer.json"),receipt);write_new(output/(lane+".offer.ed25519"),receipt_signature)
         write_new(output/(lane+".offer.p256"),companion_signature)
     write_new(output/"manifest.json",raw);write_new(output/"manifest.ed25519",signature);write_new(output/"compatibility.json",evidence);write_new(output/"test-public-key.bin",public)
-    # Disposable private key is not saved. Test metadata is not actual Thor approval.
+    # Private keys are never written to the candidate. Test metadata is not actual Thor approval.
     data=verify_release(raw,signature,public,channel=channel,host_platform=host)
     verify_artifacts(output,data);verify_compatibility(evidence,data)
     return data["release_id"],sha256(raw).hexdigest()
 
 
-def assemble(recipe,output,channel,host,sequence):
+def assemble(recipe,output,channel,host,sequence,*,test_ed25519_key=None,test_ed25519_public_sha256=None,
+             test_p256_key=None,test_p256_public_sha256=None):
     output=output.absolute()
+    recipe=recipe.absolute()
     if output.exists() or output.is_symlink():raise ValueError("New output directory required.")
+    spec=_recipe(recipe)
+    inputs=(test_ed25519_key,test_ed25519_public_sha256,test_p256_key,test_p256_public_sha256)
+    signers=None
+    if any(value is not None for value in inputs):
+        if channel!="bench-fixture-test" or not all(value is not None for value in inputs):
+            raise ValueError("Stable signing requires both explicitly pinned TEST signers and the bench-fixture-test channel.")
+        # Keys must live outside the source tree, recipe directory, original
+        # component directories, and destination. Capture the reviewed recipe
+        # once; it is not reread after the private key admission check.
+        forbidden=[ROOT,recipe.parent,recipe.resolve(strict=True).parent,output]
+        forbidden.extend(Path(entry["file"]).absolute().parent for entry in spec["components"].values())
+        ed=read_test_signer(test_ed25519_key,test_ed25519_public_sha256,forbidden=forbidden)
+        p256=read_test_signer(test_p256_key,test_p256_public_sha256,kind="p256",forbidden=forbidden)
+        if (Path(test_ed25519_key).absolute()==Path(test_p256_key).absolute()
+                or ed.private_bytes_raw()==p256.private_numbers().private_value.to_bytes(32,"big")):
+            raise ValueError("Independent distinct TEST signing keys required.")
+        signers=(ed,p256)
     with tempfile.TemporaryDirectory(prefix=".lfc-release-",dir=output.parent) as temp:
-        stage=Path(temp);identity,digest=_assemble(recipe,stage,channel,host,sequence)
+        stage=Path(temp);identity,digest=_assemble(spec,stage,channel,host,sequence,signers)
         verify(stage,stage/"test-public-key.bin",channel,host,require_native_receipts=True,p256_key=stage/"native-p256-test-public-key.bin",require_p256=True)
-        sync_dir(stage);os.rename(stage,output);sync_dir(output.parent)
+        sync_dir(stage);publish_no_replace(stage,output)
     print("Signed TEST-only coordinated candidate",identity,"SHA-256",digest,"; explicit public trust and no installation.")
 
 
@@ -100,8 +126,11 @@ def verify(directory,public_key,channel,host,require_native_receipts=False,p256_
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__);sub=p.add_subparsers(dest="command",required=True)
     a=sub.add_parser("assemble");a.add_argument("--recipe",type=Path,required=True);a.add_argument("--output",type=Path,required=True);a.add_argument("--sequence",type=int,required=True)
+    a.add_argument("--test-ed25519-key",type=Path);a.add_argument("--test-ed25519-public-sha256");a.add_argument("--test-p256-key",type=Path);a.add_argument("--test-p256-public-sha256")
     b=sub.add_parser("verify");b.add_argument("--directory",type=Path,required=True);b.add_argument("--trusted-test-public-key",type=Path,required=True);b.add_argument("--require-native-receipts",action="store_true");b.add_argument("--trusted-native-p256-public-key",type=Path);b.add_argument("--require-p256",action="store_true")
     for c in (a,b):c.add_argument("--channel",choices=("development-test","bench-fixture-test"),required=True);c.add_argument("--host-platform",choices=("linux-x86_64-cpython312","linux-armv7-cpython312","linux-aarch64-cpython312","linux-armv7-cpython313"),required=True)
     args=p.parse_args()
-    if args.command=="assemble":assemble(args.recipe,args.output,args.channel,args.host_platform,args.sequence)
+    if args.command=="assemble":assemble(args.recipe,args.output,args.channel,args.host_platform,args.sequence,
+        test_ed25519_key=args.test_ed25519_key,test_ed25519_public_sha256=args.test_ed25519_public_sha256,
+        test_p256_key=args.test_p256_key,test_p256_public_sha256=args.test_p256_public_sha256)
     else:verify(args.directory,args.trusted_test_public_key,args.channel,args.host_platform,args.require_native_receipts,args.trusted_native_p256_public_key,args.require_p256)
