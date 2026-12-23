@@ -11,3 +11,7 @@ __all__=["IdentityError","Principal","TrustPolicy","SubjectBinding","IdentityVal
 # Dedicated owner evidence is deliberately not interchangeable with generic Principal.
 from .owner import OwnerTrust, OwnerBinding, OwnerPrincipal, OwnerIdentityValidator, OwnerTestIssuer
 __all__ += ["OwnerTrust", "OwnerBinding", "OwnerPrincipal", "OwnerIdentityValidator", "OwnerTestIssuer"]
+
+from .account_connection import ACCOUNT_ACCESS_SECONDS, account_trust, account_validator
+__all__ += ["ACCOUNT_ACCESS_SECONDS", "account_trust", "account_validator"]
+# Import the cryptography-backed device gate from identity.owner_device explicitly.

@@ -22,6 +22,7 @@ from lfc_foundation.ecosystem.lan_native_offers import exact_offers,NativeOfferB
 from lfc_foundation.ecosystem.manifest import verify_release,verify_artifacts,verify_compatibility,MAX_MANIFEST
 from lfc_foundation.release.artifacts import read_artifact
 from lfc_foundation.values import new_id
+from native_bench.startup_diagnostics import startup_location
 
 ROLES={"android-attendee":"port_attendee","android-staff":"port_console","android-offline":"port_offline",
        "staff-public":"port_staff_public","website-public":"port_website_public",
@@ -87,7 +88,7 @@ def start_child(cleanup,work,foundation,packages,lifetime,script):
     while monotonic()<deadline:
         if process.poll() is not None:
             # Fixture code has no request logging; disclose no proof content.
-            raise RuntimeError("Synthetic provider startup failed; run isolated diagnostic first.")
+            raise RuntimeError("Synthetic provider startup failed. " + startup_location(root/"child-log.txt"))
         path=root/"ready.json"
         if path.is_file():
             try:
@@ -111,7 +112,7 @@ def start_summary(cleanup,work,provider_root,foundation21,packages,lifetime):
     cleanup.callback(stop_process,process)
     end=monotonic()+60
     while monotonic()<end:
-        if process.poll() is not None:raise RuntimeError("Owning summary provider startup failed.")
+        if process.poll() is not None:raise RuntimeError("Owning summary provider startup failed. " + startup_location(root/"child-log.txt"))
         path=root/"summary.json"
         if path.is_file():
             try:
