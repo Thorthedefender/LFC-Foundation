@@ -24,6 +24,10 @@ public final class UnifiedBenchTest {
     private static String id(){return UUID.randomUUID().toString();}
     private static void require(boolean good){if(!good)throw new IllegalStateException("Unified bench invariant");}
     private static String read(String path)throws Exception{return new String(Files.readAllBytes(Paths.get(path)),StandardCharsets.US_ASCII).trim();}
+    private static Workboard.Task taskByTitle(Workboard.View view,String title){
+        for(Workboard.Task task:view.tasks)if(title.equals(task.title))return task;
+        throw new IllegalStateException("Expected synthetic task missing");
+    }
     public static void main(String[] a)throws Exception{
         String ca=Base64.getEncoder().encodeToString(Files.readAllBytes(Paths.get(a[7]))),org=a[5],event=a[6];
         String attendee=read(a[8]),staff=read(a[9]),reg=read(a[10]),legacy=read(a[11]);
@@ -43,13 +47,13 @@ public final class UnifiedBenchTest {
             String credential=flow.badge(review.order,(String)line.get("hold_id"),1);
             sc.connect(staff,reg);require(Boolean.TRUE.equals(sc.session().get("staff_mfa")));
             require(!((List<?>)sc.shifts().get("items")).isEmpty());
-            Workboard.View board=sc.workboard();require(board.tasks.size()==1&&board.announcements.size()==1&&board.inventory.size()==1&&!board.limited);
-            Workboard.Task task=board.tasks.get(0);require("Test desk preparation".equals(task.title)&&"assigned".equals(task.state));
+            Workboard.View board=sc.workboard();require(board.tasks.size()==2&&board.announcements.size()==1&&board.inventory.size()==1&&!board.limited);
+            Workboard.Task task=taskByTitle(board,"Test desk preparation");require("assigned".equals(task.state));
             require("in-progress".equals(sc.advanceTask(task,"in-progress",false)));
             try{sc.advanceTask(task,"in-progress",false);throw new IllegalStateException("Stale task revision accepted");}catch(java.io.IOException expected){}
-            Workboard.Task current=sc.workboard().tasks.get(0);require(current.revision==task.revision+1&&"in-progress".equals(current.state));
+            Workboard.Task current=taskByTitle(sc.workboard(),"Test desk preparation");require(current.revision==task.revision+1&&"in-progress".equals(current.state));
             require("completed".equals(sc.advanceTask(current,"completed",false)));
-            require("completed".equals(sc.workboard().tasks.get(0).state));
+            require("completed".equals(taskByTitle(sc.workboard(),"Test desk preparation").state));
 
             StaffOperations.Program program=sc.program();require(program.items.size()==1&&program.rooms.size()==1&&program.panels.size()==1);
             require("published".equals(program.items.get(0).state)&&"Test Main Hall".equals(program.rooms.get(0).name));
