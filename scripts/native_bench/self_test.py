@@ -8,13 +8,13 @@ from time import monotonic,sleep
 from lfc_foundation.security import TlsClientPolicy
 from lfc_foundation.values import encode_canonical
 
-ANDROID19_JAR="c418aa76b95d7a071ff4e334460b2df7c593bc051f1c852f80bc911a5a307b28"
-OWNER10_JAR="abebe7da084f347e6335b12002589954ea0ea342cb0f470bde914ce192866e1b"
+ANDROID20_JAR="2d498a2080230665fc9f54b6f132e69fc1e2b63a5e03922d5fa4fb18aadb3c60"
+OWNER11_JAR="1da5ef789827528caed18dd4c97d76c730f15da603834d9791a5ad0e2d41daa5"
 
 def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
-    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID19_JAR:raise ValueError("Exact Android19 portable test candidate required.")
+    if jar is None or sha256(jar.read_bytes()).hexdigest()!=ANDROID20_JAR:raise ValueError("Exact Android20 portable test candidate required.")
     jar=jar.absolute()
-    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER10_JAR:raise ValueError("Exact owner Android10 portable test candidate required.")
+    if owner_jar is None or sha256(owner_jar.read_bytes()).hexdigest()!=OWNER11_JAR:raise ValueError("Exact owner Android11 portable test candidate required.")
     owner_jar=owner_jar.absolute()
     with tempfile.TemporaryDirectory(prefix="lfc-unified-client-") as temp:
         classes=Path(temp)
@@ -90,13 +90,21 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         assert m["architecture"] in ("x86_64","armv7l","aarch64") and 0<=m["memory_available_kib"]<=m["memory_total_kib"] and 0<=m["fixture_disk_free_bytes"]<=m["fixture_disk_total_bytes"]
         assert owner("android","server-diagnostics",android_owner,{"session":ws,"target_id":server})[0]==403
         assert owner("windows","server-diagnostics",windows_owner,{"session":ws,"target_id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"})[0]==403
-        print("Actual owner scoped OS-visible host diagnostics passed; no real host change and no claim of physical ARM.")
+        app=next(row["target_id"] for row in inventory["targets"] if row["kind"]=="application")
+        db=next(row["target_id"] for row in inventory["targets"] if row["kind"]=="database")
+        code,app_report=owner("windows","app-status",windows_owner,{"session":ws,"target_id":app})
+        assert code==200 and app_report["health"]=="running" and app_report["current"]["version"]=="0.1.0-test" and len(app_report["candidates"])==2
+        code,db_report=owner("windows","db-status",windows_owner,{"session":ws,"target_id":db})
+        assert code==200 and db_report["fixture"] is True and db_report["engine"]=="sqlite" and db_report["source"]["schema_version"]==1 and db_report["source"]["integrity"]=="verified"
+        assert owner("windows","app-status",windows_owner,{"session":ws,"target_id":db})[0]==403
+        assert owner("android","db-status",android_owner,{"session":ws,"target_id":db})[0]==403
+        print("Actual owner scoped OS-visible host diagnostics and registered test application/database resource views passed; no real host change and no claim of physical ARM.")
 
         code,report=owner("windows","summary-status",windows_owner,{"session":ws})
         assert code==200 and report["status"]=="ready" and report["reference_aligned"] is True,report
         staff=report["providers"]["LFC-Staff-System"]["data"];reg=report["providers"]["LFC-Reg-System"]["data"]
-        assert staff["program_published"]==1 and reg["confirmed_orders"]==1 and reg["checked_in"]==1
-        assert reg["finance"]["captured_minor"]==1000 and reg["finance"]["reconciled"] is True
+        assert staff["program_published"]==1 and reg["confirmed_orders"]==2 and reg["checked_in"]==1
+        assert reg["finance"]["captured_minor"]==2000 and reg["finance"]["reconciled"] is True
         code,status=owner("windows","update-status",windows_owner,{"session":ws})
         assert code==200 and status["update"]["host_platform"]=="linux-armv7-cpython313"
         journal=status["update"]
@@ -112,7 +120,7 @@ def self_test(state,root,ca,ports,jar,owner_jar,owner_proofs,release_id):
         assert path.read_text()!=android_owner and not marker.exists()
         assert owner("android","enroll",android_owner)[0]==403
         subprocess.run(["java","-cp",str(owner_jar),"lfc.owner.android.PortableMain",origin("android-owner"),str(ca),state["org"],state["event"],state["android_owner_device"],str(path),"workflow"],check=True,timeout=50)
-        print("Owner shared Staff/Reg summary reflects actual paid synthetic order and check-in; actual signed diagnostic ARM313 journal exposed by scoped owner route, not live health; native owner workflow and local proof renewal passed.")
+        print("Owner shared Staff/Reg summary reflects two actual distinct paid synthetic orders and one check-in; actual signed diagnostic ARM313 journal exposed by scoped owner route, not live health; native owner workflow and local proof renewal passed.")
     print(json.dumps({"status":"shared-native-fixture-loopback-passed","release_id":release_id,"lanes":sorted(ports),"actual_lan":False,"owner_control":True,"updater_status":True},indent=2))
 
 
