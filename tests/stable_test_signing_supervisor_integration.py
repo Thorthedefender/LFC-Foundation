@@ -166,6 +166,20 @@ def run(recipe, next_recipe=None):
                 else:raise AssertionError("Changed staged data accepted")
                 staged_reg.write_bytes(valid)
                 assert verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)==verified
+                # The separately generated private backup key and empty backup
+                # directory must match the independently reviewed evidence.
+                key_path=generation/"backup-key.bin";valid_key=key_path.read_bytes()
+                key_path.write_bytes(bytes([valid_key[0]^1])+valid_key[1:])
+                try:verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)
+                except ReleaseError:pass
+                else:raise AssertionError("Changed staged backup key accepted")
+                key_path.write_bytes(valid_key)
+                stray=generation/"backups"/"synthetic-stray";stray.write_bytes(b"synthetic")
+                try:verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)
+                except ReleaseError:pass
+                else:raise AssertionError("Unexpected staged backup accepted")
+                stray.unlink()
+                assert verify_inert_generation(host,cache.root,public.read_bytes(),HOST,second,evidence_sha)==verified
             print("Inert generation independently reverified: exact signed source, target, evidence, all source/target data, tampering denied.")
             gen_before={str(path.relative_to(generation)):sha256(path.read_bytes()).hexdigest()
                         for path in generation.rglob("*") if path.is_file()}

@@ -79,7 +79,7 @@ def verify_inert_generation(root,cache,key,host,target,expected_evidence,*,clock
     expected={"schema_version":1,"profile":"test","generation_id":generation_id,
               "source_manifest_sha256":old_digest,"target_manifest_sha256":target_digest,
               "host_binding_sha256":binding_sha,"activation_authorized":False}
-    _require(type(evidence) is dict and set(evidence)==set(expected)|{"source_stores","target_stores"}
+    _require(type(evidence) is dict and set(evidence)==set(expected)|{"source_stores","target_stores","source_backup_key_sha256","target_backup_key_sha256"}
              and type(evidence["schema_version"]) is int and evidence["activation_authorized"] is False
              and all(evidence[k]==v for k,v in expected.items()))
     original,staged=(_projection(evidence[name]) for name in ("source_stores","target_stores"))
@@ -99,8 +99,10 @@ def verify_inert_generation(root,cache,key,host,target,expected_evidence,*,clock
              {name:row["schema_sha256"] for name,row in original.items()})
     old_key=private_read(source_root,"backup-key.bin",32)
     new_key=private_read(generation,"backup-key.bin",32)
-    _require(len(old_key)==len(new_key)==32 and old_key!=new_key)
-    _root(generation/"backups")
+    _require(len(old_key)==len(new_key)==32 and old_key!=new_key and
+             _hash(old_key)==evidence["source_backup_key_sha256"] and
+             _hash(new_key)==evidence["target_backup_key_sha256"])
+    _require(not any(_root(generation/"backups").iterdir()))
     _require(all(private_read(path,"test-config.json",1024)==CONFIG for path in (source_root,generation)))
     for path,projection in ((source_root,original),(generation,staged)):
         schemas={name:row["schema_sha256"] for name,row in projection.items()}
@@ -116,6 +118,9 @@ def verify_inert_generation(root,cache,key,host,target,expected_evidence,*,clock
              and private_read(source_root,"runtime-marker.json",2048)==old_marker
              and private_read(generation,"runtime-marker.json",2048)==new_marker
              and private_read(generation,"generation-evidence.json",8192)==evidence_raw
+             and private_read(source_root,"backup-key.bin",32)==old_key
+             and private_read(generation,"backup-key.bin",32)==new_key
+             and not any(_root(generation/"backups").iterdir())
              and journal._existing(state["current"])==(source,old)
              and _candidate(target,key,host,target_digest)==candidate)
     return {"generation":generation,"source_runtime":source_root,"source_continuity":continuity,

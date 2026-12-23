@@ -126,6 +126,8 @@ def preview(root,cache,key,host,candidate,expected_current,expected_candidate,*,
         runtime=_root(binding["runtime_root"])
         _check(candidate!=runtime and candidate not in runtime.parents and runtime not in candidate.parents)
         marker=private_read(runtime,"runtime-marker.json",2048)
+        backup_key=private_read(runtime,"backup-key.bin",32)
+        _check(len(backup_key)==32)
         schemas=decode_canonical(marker)["schemas"]
         old_schema=schemas["staff"]
         originals={store:_snapshot(runtime,store,owner,schemas[store])
@@ -188,14 +190,15 @@ def preview(root,cache,key,host,candidate,expected_current,expected_candidate,*,
                 _check(private_read(root,"state.json",8192)==state_bytes and
                        private_read(runtime,"runtime-marker.json",2048)==marker and
                        private_read(root,"host-binding.json",4096)==binding_bytes)
-                _check(private_read(runtime,"test-config.json",1024)==config_raw)
+                _check(private_read(runtime,"test-config.json",1024)==config_raw and
+                       private_read(runtime,"backup-key.bin",32)==backup_key)
                 _check(journal._existing(state["current"])==(previous,old))
                 _check(_candidate(candidate,key,host,expected_candidate)==target)
             recheck()
             stage=None
             if staging:
                 stage=stage_generation(root,target,release,expected_current,expected_candidate,
-                                       _digest(binding_bytes),originals,schemas,migrated,new_schema,
+                                       _digest(binding_bytes),_digest(backup_key),originals,schemas,migrated,new_schema,
                                        _snapshot,recheck)
         return {"profile":"test","operation":"isolated-staff-migration-preview" if stage is None else "isolated-store-generation-stage","status":"verified-copy-only" if stage is None else "staged-not-activated",
                 "current_manifest_sha256":expected_current,"candidate_manifest_sha256":expected_candidate,
