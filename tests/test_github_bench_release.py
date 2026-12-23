@@ -160,6 +160,13 @@ class Tests(TestCase):
                 source.files=release(root,3,key);cache.poll()
                 status,report=activate(cache.state()["manifest_sha256"]);self.assertEqual(status,"activated");self.assertEqual(report["current"]["sequence"],3)
                 self.assertEqual(runtime.data.read_bytes(),b"synthetic persistent state")
+                from bench_update.reports import BenchReportLog
+                logs=[row for _,_,_,row in BenchReportLog(cache.root/"reports")._records()]
+                rollback=next(row for row in logs if row["result"]=="rollback-verified")
+                self.assertEqual(rollback["release"]["sequence"],2)
+                self.assertEqual(rollback["recovery"],"known-good-restored")
+                self.assertIn("activation-error",[row["result"] for row in logs])
+                self.assertEqual(len(logs),7)
             finally:runtime.stop()
 
 if __name__=="__main__":main()

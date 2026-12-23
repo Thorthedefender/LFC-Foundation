@@ -40,7 +40,11 @@ def run(release,key,host):
             current=root/"host"/"releases"/cache.state()["release"]
             assert runtime.health(current)
             assert activate_cached(cache,digest,root/"host",runtime,cert,private)[0]=="current"
-            print("Actual signed cohort local staging, wrong approval denial, exact approved activation of four packaged services, live health and no-op verified.")
+            from bench_update.reports import BenchReportLog
+            logs=[row for _,_,_,row in BenchReportLog(cache.root/"reports")._records()]
+            assert [row["result"] for row in logs]==["activation-error","activated","current"]
+            assert logs[-1]["release"]["sequence"]==cache.state()["sequence"]
+            print("Actual signed cohort local staging, wrong approval denial, exact approved activation of four packaged services, live health, no-op and UTC reports verified.")
         finally:runtime.stop()
 
 if __name__=="__main__":
