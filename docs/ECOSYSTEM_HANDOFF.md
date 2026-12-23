@@ -76,3 +76,12 @@ The [R2 coordinated release evidence](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-22-R
 ## Round 2 current bound-wake checkpoint — 2026-12-23
 
 See the [exact current Foundation60/Staff29/Reg25/Website26/Owner24 coordinated local cohort](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R2-WAKE.md), with separate current Staff Windows28 and Master Windows19/Android17. The prior checkpoints above are historical, not current production acceptance. All seven original/present repositories remain independently versioned.
+
+## Round 3 pairing development checkpoint — 2026-12-23
+
+See [the exact current Round 3 pairing release](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-PAIRING.md)
+and [owner-approved objectives](DEVELOPMENT_ROUND_3_OBJECTIVES.md).
+F65/Staff33/Reg28/Website30/Owner27, Windows31/Android25 and
+Master Windows19/Android17 verified as a separate disposable sequence9.
+Round 2 physical results are retained; no current hardware acceptance,
+stable owner key, GitHub Actions or production authorization is implied.

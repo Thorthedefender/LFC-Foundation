@@ -30,7 +30,9 @@ button.stop{background:#973b48}input{box-sizing:border-box;display:block;backgro
 color:white;border:1px solid #91a8c3;border-radius:6px;padding:10px;margin:6px 0 14px;width:100%}
 label{display:block}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#152235;padding:12px;
 border-radius:7px;font-size:.9rem}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffdd7d}
-.notice{border-left:4px solid #92dbc6;padding:12px;background:#182c37}.muted{font-size:.9rem}"""
+.notice{border-left:4px solid #92dbc6;padding:12px;background:#182c37}.muted{font-size:.9rem}
+code,dd{overflow-wrap:anywhere}dt{color:#c8d5e5;font-size:.85rem}dd{margin:0 0 8px;font-weight:600}form+form{margin-top:8px}
+@media(max-width:480px){body{padding:14px}.grid{grid-template-columns:minmax(0,1fr)}.tile{padding:14px}}"""
 
 
 class LocalAccess:
@@ -158,7 +160,10 @@ class TileHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
+        # A no-referrer navigation form makes Chromium send Origin: null.
+        # Same-origin keeps the exact POST Origin check and never sends a
+        # referrer off this literal-loopback origin.
+        self.send_header("Referrer-Policy", "same-origin")
         self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         self.send_header("Connection", "close")
         if cookie is not None:

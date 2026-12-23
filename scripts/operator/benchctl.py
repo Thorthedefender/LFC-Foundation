@@ -20,7 +20,7 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
           "--trusted-key",str(profile.trusted),"--trusted-key-sha256",profile.trusted_sha,
           "--host-platform",profile.host_platform]
-    if mode in ("status","generation-status"):
+    if mode in ("status","generation-status","wake-plan"):
         args=base+[mode]
         if mode=="generation-status" and profile.migration_sha:
             args+=["--migration-evidence-sha256",profile.migration_sha]
@@ -59,6 +59,7 @@ def main(argv=None):
     parser.add_argument("--profile",required=True,type=Path,help="Private local TEST operator profile")
     modes=parser.add_subparsers(dest="mode",required=True)
     for name in ("profile-check","status","generation-status"):modes.add_parser(name)
+    modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
     boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
     boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
     watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
@@ -77,6 +78,10 @@ def main(argv=None):
                 "generation_review_configured":profile.migration_sha is not None,"owner_session_configured":profile.owner_bind is not None,
                 "actual_target_approval":False,"deployment_authorized":False},sort_keys=True))
             return 0
+        if args.mode=="dashboard":
+            if not sys.stdin.isatty() or not sys.stdout.isatty():raise ReleaseError("Interactive local terminal required")
+            from profile_dashboard import run_dashboard
+            return run_dashboard(args.profile,profile)
         output=None
         if args.mode=="session":
             if not sys.stdin.isatty() or not sys.stdout.isatty():
