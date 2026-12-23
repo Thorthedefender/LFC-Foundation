@@ -78,3 +78,29 @@ Round 3 objectives remain a draft for Thor in
 [the Round 2 plan](DEVELOPMENT_ROUND_2_AND_DRAFT_ROUND_3.md). Canonical
 production domain and redirect are still deferred. Test data and all payment
 fixtures remain synthetic.
+
+
+## Sequence 6 — ordinary Android regression-only replacement
+
+The independently reviewed Android23 source `10b45fa3fb078e45c6143db6cf287bf6e800c33d`
+repairs only the observed fresh signed replacement receipt fixture clock-second
+boundary. Strict generic badge validity, signature/scope/device/revision and
+encrypted recovery remain unchanged. The exact new ordinary Android APK SHA-256
+is `f0f05ab70a2f7e32b0159ac68098a0faa70ab302dda501b16a3e038d94055d5e`;
+portable JAR SHA-256 is `756d50f2c9b62a24d2a867bd6c47deab56e739e70bef9b662925739b9630b2dd`.
+Both are byte-identical clean merged readback builds. The new signed local x64
+sequence 6 changes only the Android native lane; the sequence 5 current
+Foundation60/provider and other client pins remain unchanged.
+
+- Release ID `764ae329-1252-4a6e-873e-e59e8dda6692`
+- Manifest SHA-256 `4d8922e67d1add8fe6f6d3513806352afe179f1e530a73c3b5aee5fded3d0725`
+- Test Ed25519 public-key SHA-256 `63f3dcf7fe27dd9316ba8e363bd66ad6fcab455742d6d54a39d78f872c84e835`
+- All four noninstalling native receipt lanes verified. No private signers saved.
+- The actual paired Windows28 and Android23 current one-origin account fixture
+  passed signed badge replacement, private scope, exact offline lease/replay and
+  reviewed HR. The prior Android22 sequence5 boundary denial remains historical.
+
+Physical testing remains paused, no official signing, Actions or production.
+Staff30/31 reviewed department affiliation and Foundation61 newly scoped routes
+are a separate development increment; the coherent sequence 6 remains
+Foundation60/Staff29 until all new department consumers are repinned and tested.

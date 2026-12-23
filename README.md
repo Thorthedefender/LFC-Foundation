@@ -276,3 +276,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 
 
 **Foundation 020.64 — dev.61 exact Windows department affiliation routes:** [Evidence](docs/transactions/020.64-WINDOWS_DEPARTMENT_ROUTES.md). Three Windows-only scoped Staff single-proof POST commands for named affiliation roster, exact preview and owning confirmation. No Android, browser, owner, Reg or generic routing expansion; exact downstream consumer integration remains separate.
+
+**020.65 — Android23 paired regression only:** [Evidence](docs/transactions/020.65-ANDROID23_PAIRED_REGRESSION.md). Exact signed replacement clock-boundary repair, current explicit Android23 paired test allowance and signed local sequence6; older selectors retain their exact original probe.
