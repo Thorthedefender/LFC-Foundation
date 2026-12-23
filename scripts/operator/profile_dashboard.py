@@ -14,6 +14,7 @@ import re
 
 from bench_profile import load_profile
 from benchctl import command,ROOT
+from profile_service import service_command
 from bench_update.operator_status import _locked,_root
 from bench_update.reports import BenchReportLog,MAX_REPORTS
 from lfc_foundation.ecosystem.manifest import ReleaseError
@@ -50,6 +51,13 @@ class ProfileController:
 
     def stores(self):
         return self._run("generation-status")
+
+    def watcher_status(self):
+        return service_command(self.path,self._profile(),"service-status")
+
+    def watcher_control(self,operation):
+        if operation not in ("start","stop"):raise ReleaseError("Unknown TEST watcher operation")
+        return service_command(self.path,self._profile(),"service-"+operation)
 
     def reports(self):
         profile=self._profile()
@@ -128,6 +136,17 @@ def render(controller,csrf,*,message="",section="status",review=None):
         for row in result["wake_history"][-10:]:
             history+="<li>"+_text(row["status"])+(" · "+_text(row["result"]) if row.get("result") else "")+"</li>"
     update+="<h3>Recent check requests</h3><ul>"+(history or "<li>None recorded</li>")+"</ul>"
+    watcher=_show(controller,"watcher_status")
+    service="<p>Reviewed local user service. Not a live release health claim.</p>"
+    if watcher:
+        state=watcher["process_state"]
+        service+="<p>Process state: <strong>"+_text(state)+"</strong><br>Enabled for user manager startup: "+("Yes" if watcher["boot_enabled"] else "No")+"</p>"
+        if state in ("inactive","failed") and current and not journal["blocked"]:
+            service+=button("start-watcher","Start approved-CI watcher")
+        if state=="active":
+            service+=button("stop-watcher","Stop watcher")
+    else:
+        service+="<p>Exact reviewed user service unavailable. One-time local setup remains separate.</p>"
     details=""
     if section=="stores":
         info=_show(controller,"stores")
@@ -138,6 +157,7 @@ def render(controller,csrf,*,message="",section="status",review=None):
     return html_page(("<p role='status' class='notice'>"+_text(message)+"</p>" if message else "")+
         "<div class='grid'><section class='tile'><h2>Release status</h2>"+status_html+"<a class='button' href='/'>Refresh status</a></section>"+
         "<section class='tile'><h2>Signed update checks</h2>"+update+"</section>"+
+        "<section class='tile'><h2>Persistent watcher</h2>"+service+"</section>"+
         "<section class='tile'><h2>Database stores</h2><p>Inspect owning synthetic store continuity.</p><a class='button' href='/stores'>Verify store status</a></section>"+
         "<section class='tile'><h2>Update logs</h2><p>Bounded, redacted UTC outcome reports.</p><a class='button' href='/reports'>View reports</a></section>"+
         "<section class='tile'><h2>Local operator</h2><p>Separate account pairing and Master terminal sessions use the reviewed profile. No browser owner control. Closing this dashboard never stops the watcher.</p>"+button("signout","Sign out")+"</section></div>"+details)
@@ -195,6 +215,13 @@ class DashboardHandler(TileHandler):
             else:
                 try:s.controller.request(plan["manifest_sha256"]);s.message="Early normal update check queued; not an activation authorization."
                 except (OSError,ValueError,TypeError,KeyError,RuntimeError,TimeoutExpired):s.message="Check request not confirmed. Refresh status before retrying."
+        elif action in ("start-watcher","stop-watcher"):
+            s.review=None
+            try:
+                state=s.controller.watcher_control(action.removesuffix("-watcher"))["process_state"]
+                s.message="Observed watcher process state: "+state+". Release health is separate."
+            except (OSError,ValueError,TypeError,KeyError,RuntimeError,TimeoutExpired):
+                s.message="Watcher operation not confirmed. Refresh status before retrying."
         else:return self._reply(400)
         return self._reply(303,redirect="/")
 

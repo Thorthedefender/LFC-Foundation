@@ -78,9 +78,19 @@ class BenchProfile:
     promotion:tuple|None
 
 
-def load_profile(path):
+def _profile_bytes(path):
     path=_path(str(Path(path).absolute()),private=True)
-    raw=private_read(path.parent,path.name,16384)
+    return private_read(path.parent,path.name,16384)
+
+
+def profile_digest(path):
+    return sha256(_profile_bytes(path)).hexdigest()
+
+
+def load_profile(path,*,expected_sha=None):
+    raw=_profile_bytes(path)
+    if expected_sha is not None:
+        _check(sha256(raw).hexdigest()==_sha(expected_sha))
     value=json.loads(raw,object_pairs_hook=_pairs,parse_constant=lambda _: _check(False))
     _check(type(value) is dict and set(value)=={
         "schema_version","profile","host_platform","bench_root","baseline","baseline_manifest_sha256",

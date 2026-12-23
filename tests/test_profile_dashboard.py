@@ -17,6 +17,7 @@ class Controller:
         self.current="1"*64
         self.denied=False
         self.blocked=False
+        self.watcher="inactive"
     def status(self):
         return {"observed_at":1760000000,"journal":{"current":{"sequence":9,"components":{"staff-service":"0.1.0-dev.33"}},"blocked":self.blocked,"pending":None,"journal_result":"manual-recovery-required" if self.blocked else "activated","highwater":9},"wake_history":[]}
     def plan(self):
@@ -27,6 +28,13 @@ class Controller:
         if expected!=self.current:raise ReleaseError("private stale details")
         self.calls.append(("queue",expected))
         return {"status":"queued"}
+    def watcher_status(self):
+        return {"process_state":self.watcher,"boot_enabled":True}
+    def watcher_control(self,operation):
+        if operation=="start" and self.blocked:raise ReleaseError("Blocked")
+        self.calls.append(("watcher",operation))
+        self.watcher="active" if operation=="start" else "inactive"
+        return {"process_state":self.watcher}
     def stores(self):
         return {"status":"verified-committed-generation","current_sequence":9,"selected_migrated_generation":False}
     def reports(self):
@@ -97,6 +105,16 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn("Review an early update check",self.call()[1])
         self.controller.profile.ci_policy="configured";self.controller.blocked=True
         page=self.call()[1];self.assertNotIn("Review an early update check",page);self.assertIn("Manual recovery required",page)
+    def test_watcher_controls_are_explicit_local_actions(self):
+        self.login();page=self.call()[1];self.assertIn("Start approved-CI watcher",page)
+        self.assertNotIn("Stop watcher",page);self.assertEqual(self.controller.calls,[])
+        csrf=self.server.access.csrf
+        self.assertEqual(self.post("start-watcher",csrf)[0],303)
+        self.assertEqual(self.post("start-watcher",csrf)[0],403)
+        self.assertIn("Stop watcher",self.call()[1]);self.assertEqual(self.controller.calls,[("watcher","start")])
+        self.assertEqual(self.post("stop-watcher")[0],303)
+        self.assertIn("Start approved-CI watcher",self.call()[1]);self.assertEqual(self.controller.calls,[("watcher","start"),("watcher","stop")])
+        self.post("signout");self.assertEqual(len(self.controller.calls),2)
     def test_failed_review_has_no_submit(self):
         self.login();self.controller.denied=True;self.post("review")
         page=self.call()[1];self.assertNotIn("private internal",page);self.assertNotIn("Queue this check",page)
