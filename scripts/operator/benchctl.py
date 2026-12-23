@@ -25,9 +25,9 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         if mode=="generation-status" and profile.migration_sha:
             args+=["--migration-evidence-sha256",profile.migration_sha]
         return args
-    if mode=="reg-migration-preview":
+    if mode in ("reg-migration-preview","credential-migration-preview"):
         if reg_review is None or profile.migration_sha is not None:
-            raise ReleaseError("Independent Registration migration review and nonlinked profile required")
+            raise ReleaseError("Independent migration review and nonlinked profile required")
         candidate,current_sha,candidate_sha=reg_review
         return base+[mode,"--candidate",str(candidate),"--expected-current-manifest-sha256",current_sha,
                      "--expected-candidate-manifest-sha256",candidate_sha]
@@ -69,6 +69,10 @@ def main(argv=None):
     review.add_argument("--candidate",required=True,type=Path)
     review.add_argument("--expected-current-manifest-sha256",required=True)
     review.add_argument("--expected-candidate-manifest-sha256",required=True)
+    cred_review=modes.add_parser("credential-migration-preview",help="Copy-only reviewed Staff16→18 and optional Registration12→13 rehearsal")
+    cred_review.add_argument("--candidate",required=True,type=Path)
+    cred_review.add_argument("--expected-current-manifest-sha256",required=True)
+    cred_review.add_argument("--expected-candidate-manifest-sha256",required=True)
     service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
     service_plan.add_argument("--output-dir",type=Path,required=True)
     modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
@@ -134,7 +138,7 @@ def main(argv=None):
             # Fresh session trust output path; never replace existing output.
             parent=protected_dir(profile.bench_root/"sessions")
             output=parent/(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+str(uuid4()))
-        reg_review=(args.candidate,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256) if args.mode=="reg-migration-preview" else None
+        reg_review=(args.candidate,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256) if args.mode in ("reg-migration-preview","credential-migration-preview") else None
         cmd=command(profile,args.mode,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
                     master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review)
         if output is not None:print("Disposable session trust output:",output,flush=True)

@@ -162,6 +162,14 @@ def execute(args):
         except (TypeError,RuntimeError):raise ReleaseError("Generation inspection denied") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
+    if args.command == "credential-migration-preview":
+        from bench_update.credential_migration_preview import preview
+        try:
+            result=preview(args.host_root,args.cache,key,args.host_platform,args.candidate,
+                           args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256)
+        except Exception:raise ReleaseError("Local credential schema migration rehearsal denied") from None
+        print(encode_canonical(result).decode(),flush=True)
+        return 0
     if args.command == "reg-migration-preview":
         from bench_update.reg_migration_preview import preview
         try:
@@ -268,6 +276,10 @@ def main():
     reg_preview.add_argument("--candidate",required=True,type=Path)
     reg_preview.add_argument("--expected-current-manifest-sha256",required=True)
     reg_preview.add_argument("--expected-candidate-manifest-sha256",required=True)
+    cred_preview=modes.add_parser("credential-migration-preview",help="Copy-only reviewed Staff16→18 and optional Registration12→13 rehearsal")
+    cred_preview.add_argument("--candidate",required=True,type=Path)
+    cred_preview.add_argument("--expected-current-manifest-sha256",required=True)
+    cred_preview.add_argument("--expected-candidate-manifest-sha256",required=True)
     stage=modes.add_parser("migration-stage",help="Stage exact reviewed isolated TEST stores; never activate.")
     stage.add_argument("--candidate",required=True,type=Path)
     stage.add_argument("--expected-current-manifest-sha256",required=True)
