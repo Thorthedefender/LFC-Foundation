@@ -23,6 +23,18 @@ RESULTS = {
         "verify-denied": ("CACHE_VERIFY_DENIED", "prior-stage-retained"),
         "ci-denied": ("CACHE_CI_DENIED", "stage-only"),
     },
+    "connected-readiness": {
+        "cohort-denied": ("CONNECTED_COHORT_DENIED", "gate-denied"),
+        "account-probe-timeout": ("CONNECTED_ACCOUNT_PROBE_TIMEOUT", "gate-denied"),
+        "account-probe-denied": ("CONNECTED_ACCOUNT_PROBE_DENIED", "gate-denied"),
+        "diagnostic-activation-denied": ("CONNECTED_DIAGNOSTIC_ACTIVATION_DENIED", "gate-denied"),
+        "diagnostic-health-denied": ("CONNECTED_DIAGNOSTIC_HEALTH_DENIED", "gate-denied"),
+        "backup-preflight-denied": ("CONNECTED_BACKUP_PREFLIGHT_DENIED", "gate-denied"),
+        "continuity-denied": ("CONNECTED_CONTINUITY_DENIED", "gate-denied"),
+        **{f"{lane}-{phase}": (f"CONNECTED_{lane.upper().replace('-', '_')}_{phase.upper().replace('-', '_')}", "gate-denied")
+           for lane in ("staff-service", "registration-service", "website-service", "owner-service")
+           for phase in ("doctor-denied", "startup-denied", "endpoint-denied", "process-denied")},
+    },
     "host-updater": {
         "activated": ("UPDATE_ACTIVATED", "health-checked"),
         "current": ("UPDATE_CURRENT", "no-change"),
