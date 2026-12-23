@@ -11,6 +11,7 @@ import lfc.android.api.AttendeeClient;
 import lfc.android.api.AttendeeFlow;
 import lfc.android.api.StaffClient;
 import lfc.android.api.StaffOperations;
+import lfc.android.api.Workboard;
 import lfc.android.api.StaffDesk;
 import lfc.android.api.StaffDeskStore;
 import lfc.android.api.BadgeDisplay;
@@ -42,6 +43,14 @@ public final class UnifiedBenchTest {
             String credential=flow.badge(review.order,(String)line.get("hold_id"),1);
             sc.connect(staff,reg);require(Boolean.TRUE.equals(sc.session().get("staff_mfa")));
             require(!((List<?>)sc.shifts().get("items")).isEmpty());
+            Workboard.View board=sc.workboard();require(board.tasks.size()==1&&board.announcements.size()==1&&board.inventory.size()==1&&!board.limited);
+            Workboard.Task task=board.tasks.get(0);require("Test desk preparation".equals(task.title)&&"assigned".equals(task.state));
+            require("in-progress".equals(sc.advanceTask(task,"in-progress",false)));
+            try{sc.advanceTask(task,"in-progress",false);throw new IllegalStateException("Stale task revision accepted");}catch(java.io.IOException expected){}
+            Workboard.Task current=sc.workboard().tasks.get(0);require(current.revision==task.revision+1&&"in-progress".equals(current.state));
+            require("completed".equals(sc.advanceTask(current,"completed",false)));
+            require("completed".equals(sc.workboard().tasks.get(0).state));
+
             StaffOperations.Program program=sc.program();require(program.items.size()==1&&program.rooms.size()==1&&program.panels.size()==1);
             require("published".equals(program.items.get(0).state)&&"Test Main Hall".equals(program.rooms.get(0).name));
             StaffOperations.Vendors vendors=sc.vendors();require(vendors.applications.size()==1&&"Synthetic artist".equals(vendors.applications.get(0).name)&&"published".equals(vendors.applications.get(0).allocation));
@@ -72,6 +81,6 @@ public final class UnifiedBenchTest {
             require(sc.lease(a[12],300).containsKey("lease"));
             flow.close();
         }
-        System.out.println("Shared provider actual native Android account, checkout, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease, staff program/vendor projections and public vendor/Website workflows passed.");
+        System.out.println("Shared provider actual native Android account, checkout, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease, staff program/vendor projections, scoped workboard task progress and public vendor/Website workflows passed.");
     }
 }

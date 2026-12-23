@@ -23,10 +23,10 @@ class TestNativeBenchBridge(TestCase):
         lane=BenchLane("android-staff",org,event)
         scope=f"/v1/orgs/{org}/events/{event}"
         self.assertIsNotNone(lane.route("POST","/android-staff"+scope+"/console/shifts"))
-        for read in ("program-admin","vendor-admin"):
+        for read in ("program-admin","vendor-admin","operations-dashboard","task-advance"):
             self.assertEqual(lane.route("POST","/android-staff"+scope+"/console/"+read).proof,"single")
             self.assertIsNone(lane.route("GET","/android-staff"+scope+"/console/"+read))
-        for forbidden in ("room-create","vendor-review","directory","incident-queue"):
+        for forbidden in ("room-create","vendor-review","directory","incident-queue","task-create","equipment-checkout","announcement-publish"):
             self.assertIsNone(lane.route("POST","/android-staff"+scope+"/console/"+forbidden))
         for path in ("/staff"+scope+"/console/shifts","/android-staff"+scope+"/console/finance","/android-staff"+scope+"/console/shifts?token=bad",f"/android-staff/v1/orgs/{new_id()}/events/{event}/console/shifts"):
             self.assertIsNone(lane.route("POST",path))
