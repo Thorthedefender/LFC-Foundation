@@ -2,7 +2,8 @@
 
 The existing HostUpdater journal remains the sole durable selection authority.
 The operator's independently reviewed evidence digest is a prerequisite, not
-a mutable active-generation pointer. Before commit, the candidate may run
+a mutable active-generation pointer. An exact artifact-identical successor
+may use an immutable journal-bound link to the committed generation. Before commit, the candidate may run
 only in its isolated staged stores under the normal supervisor locks.
 """
 from pathlib import Path
@@ -38,6 +39,7 @@ class GenerationDiagnosticRuntime(TestHostRuntime):
         self.active=None
         self.active_release=None
         self.pending_generation=False
+        self.pending_link=None
 
     @property
     def last_readiness_failure(self):
@@ -65,19 +67,19 @@ class GenerationDiagnosticRuntime(TestHostRuntime):
             if (Path(release).absolute()!=target or args[1]!="round2-department"
                     or digest!=self.original.bootstrap_digest):
                 raise ReleaseError("Exact original department bootstrap required")
-            return self.original,False
+            return self.original,False,None
         current,_=journal._existing(state["current"])
         _,current_args=connected_arguments(current)
         candidate=Path(release).absolute()
         pending=state["pending"]
         if candidate==current:
             if current_args[1]!="round2-role":
-                return self.original,False
+                return self.original,False,None
             if self.evidence_sha256 is None:
                 raise ReleaseError("Committed generation requires reviewed evidence")
             proof=verify_committed_generation(self.root,self.cache,self.key,self.host,current,
                                               self.evidence_sha256,clock=self.clock)
-            return self._open(proof,current),False
+            return self._open(proof),False,None
         if pending is None or pending["previous"]!=state["current"]:
             raise ReleaseError("No exact pending TEST release")
         target,_=journal._existing(pending["candidate"])
@@ -85,32 +87,38 @@ class GenerationDiagnosticRuntime(TestHostRuntime):
             raise ReleaseError("Candidate is not the journaled TEST release")
         _,args=connected_arguments(target)
         if current_args[1]=="round2-role":
-            # Only the exact previously committed generation is supported at
-            # this boundary; later transitions require a new reviewed route.
-            raise ReleaseError("Further generation transition not reviewed")
+            if args[1]!="round2-role" or self.evidence_sha256 is None:
+                raise ReleaseError("Further generation transition not reviewed")
+            from .generation_links import publish_link
+            proof=verify_committed_generation(self.root,self.cache,self.key,self.host,current,
+                                               self.evidence_sha256,clock=self.clock)
+            linked=publish_link(self.root,journal,current,target,proof,self.evidence_sha256,
+                                self.original.host_binding)
+            return self._open(proof),False,linked
         if args[1]!="round2-role":
-            return self.original,False
+            return self.original,False,None
         if current_args[1]!="round2-department" or self.evidence_sha256 is None:
             raise ReleaseError("Explicit reviewed isolated generation required")
         proof=verify_inert_generation(self.root,self.cache,self.key,self.host,target,
                                       self.evidence_sha256,clock=self.clock)
         if not proof["pending"]:
             raise ReleaseError("Generation is not the journaled pending candidate")
-        return self._open(proof,target),True
+        return self._open(proof),True,None
 
-    def _open(self,proof,release):
+    def _open(self,proof):
         runtime=PersistentDiagnosticRuntime(proof["generation"],self.original.cert,
-                                            self.original.key,release,self.original.host_binding,allow_fresh=False)
+                                            self.original.key,proof["anchor_release"],self.original.host_binding,allow_fresh=False)
         if runtime.fresh:
             raise ReleaseError("Never initialize missing generation stores")
         return runtime
 
     def activate(self,release):
         self.stop()
-        runtime,pending=self._route(release)
+        runtime,pending,linked=self._route(release)
         self.active=runtime
         self.active_release=Path(release).absolute()
         self.pending_generation=pending
+        self.pending_link=linked
         try:runtime.activate(release)
         except BaseException:
             self.stop()
@@ -127,7 +135,17 @@ class GenerationDiagnosticRuntime(TestHostRuntime):
             if state["blocked"]:return False
             if state["current"] is not None and self.active_release==journal._dir(state["current"]):
                 # Once committed, the in-memory pending flag is no authority.
+                # Reverify committed generation evidence/chain on every
+                # ordinary health tick, not just restart/next activation.
+                current,_=journal._existing(state["current"])
+                _,args=connected_arguments(current)
+                if args[1]=="round2-role":
+                    if self.evidence_sha256 is None:return False
+                    proof=verify_committed_generation(self.root,self.cache,self.key,self.host,current,
+                                                     self.evidence_sha256,clock=self.clock)
+                    if proof["generation"]!=self.active.root:return False
                 self.pending_generation=False
+                self.pending_link=None
             elif (state["pending"] is None
                   or self.active_release!=journal._dir(state["pending"]["candidate"])):
                 return False
@@ -136,7 +154,7 @@ class GenerationDiagnosticRuntime(TestHostRuntime):
             return False
 
     def prepare(self,current):
-        if not self.health(current) or self.pending_generation:
+        if not self.health(current) or self.pending_generation or self.pending_link is not None:
             raise ReleaseError("Committed TEST runtime required for backup")
         if current is None:
             return self.original.prepare(None)
@@ -150,6 +168,21 @@ class GenerationDiagnosticRuntime(TestHostRuntime):
             state=journal.state()
             return (state["current"] is None and state["pending"] is not None
                     and self.original.continuity(expected))
+        if self.pending_link is not None:
+            from .generation_links import resolve_anchor
+            journal=self._journal();state=journal.state();pending=state["pending"]
+            if (state["blocked"] or pending is None or pending["previous"]!=state["current"]
+                    or pending["continuity"]!=expected
+                    or self.active_release!=journal._dir(pending["candidate"])):
+                return False
+            current,_=journal._existing(state["current"])
+            proof=verify_committed_generation(self.root,self.cache,self.key,self.host,current,
+                                               self.evidence_sha256,clock=self.clock)
+            linked=resolve_anchor(self.root,journal,self.active_release,self.evidence_sha256,
+                                  self.original.host_binding)
+            return (linked==self.pending_link and linked["links"][0][2]==expected
+                    and proof["generation"]==self.active.root
+                    and proof["selected_continuity"]==expected and self.active.continuity(expected))
         if not self.pending_generation:
             return self.active.continuity(expected)
         # Verify both complete unchanged source and staged target images AFTER
@@ -164,5 +197,6 @@ class GenerationDiagnosticRuntime(TestHostRuntime):
         self.active=None
         self.active_release=None
         self.pending_generation=False
+        self.pending_link=None
         if runtime is not None:runtime.stop()
         if runtime is not self.original:self.original.stop()

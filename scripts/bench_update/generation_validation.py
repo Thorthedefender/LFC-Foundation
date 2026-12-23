@@ -81,13 +81,23 @@ def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
     state_raw=private_read(root,"state.json",8192)
     state=journal.state()
     _require(state["current"] is not None and not state["blocked"])
-    target_digest,args=connected_arguments(target)
+    selected=target
+    selected_digest,args=connected_arguments(selected)
     _require(args[1]=="round2-role")
     pending=state["pending"]
+    binding_raw=private_read(root,"host-binding.json",4096)
+    binding_sha=_hash(binding_raw)
+    lineage=None
     if committed:
-        actual,candidate=journal._existing(state["current"])
-        _require(actual==target and state["highwater"]>=candidate["sequence"])
+        actual,selected_manifest=journal._existing(state["current"])
+        _require(actual==selected and state["highwater"]>=selected_manifest["sequence"])
+        from .generation_links import resolve_anchor
+        lineage=resolve_anchor(root,journal,selected,expected_evidence,binding_sha)
+        target,candidate=lineage["anchor"],lineage["anchor_manifest"]
+        target_digest,args=connected_arguments(target)
+        _require(args[1]=="round2-role")
     else:
+        target_digest=selected_digest
         candidate=_candidate(target,key,host,target_digest)
         name=journal._name(candidate)
         if pending is None:
@@ -108,8 +118,6 @@ def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
         source,old=journal._existing(state["current"])
     old_digest,args=connected_arguments(source)
     _require(args[1]=="round2-department" and candidate["sequence"]>old["sequence"])
-    binding_raw=private_read(root,"host-binding.json",4096)
-    binding_sha=_hash(binding_raw)
     expected={"schema_version":1,"profile":"test","generation_id":generation_id,
               "source_manifest_sha256":old_digest,"target_manifest_sha256":target_digest,
               "host_binding_sha256":binding_sha,"activation_authorized":False}
@@ -142,8 +150,12 @@ def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
     for path,projection in ((source_root,original),(generation,staged)):
         schemas={name:row["schema_sha256"] for name,row in projection.items()}
         images={name:_snapshot(path,name,owner,schemas[name]) for name,owner in _STORES.items()}
+        actual_projection=store_state(images,schemas)
         if path==source_root or not committed:
-            _require(store_state(images,schemas)==projection)
+            _require(actual_projection==projection)
+        if path==generation:
+            selected_continuity=_hash(encode_canonical({name:[row["schema_sha256"],row["store_sha256"]]
+                                                       for name,row in actual_projection.items()}))
     continuity=_hash(encode_canonical({name:[row["schema_sha256"],row["store_sha256"]]
                                        for name,row in original.items()}))
     if not committed and pending is not None:
@@ -158,9 +170,12 @@ def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
              and private_read(generation,"backup-key.bin",32)==new_key
              and (committed or not any(backups.iterdir()))
              and journal._existing(journal._name(old))==(source,old)
-             and ((journal._existing(state["current"])==(target,candidate))
+             and ((journal._existing(state["current"])==(selected,selected_manifest)
+                   and resolve_anchor(root,journal,selected,expected_evidence,binding_sha)==lineage)
                   if committed else (journal._existing(state["current"])==(source,old)
                   and _candidate(target,key,host,target_digest)==candidate)))
     return {"generation":generation,"source_runtime":source_root,"source_continuity":continuity,
             "source_manifest_sha256":old_digest,"target_manifest_sha256":target_digest,
-            "evidence_sha256":expected_evidence,"pending":pending is not None,"committed":committed}
+            "evidence_sha256":expected_evidence,"pending":pending is not None,"committed":committed,
+            "anchor_release":target,"selected_manifest_sha256":selected_digest,
+            "selected_continuity":selected_continuity}

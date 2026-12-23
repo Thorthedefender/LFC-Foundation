@@ -191,8 +191,10 @@ For the exact department→role copied TEST store transition only, add
 watch command, using the independently reviewed digest returned by the
 inert stage. The existing journal controls selection; missing or wrong
 digest after commit is a fail-closed error, not permission to recreate
-the original runtime. Later distinct release generations need separate
-engineering review. The connected account session is a bounded disposable
+the original runtime. An exact artifact-identical signed successor can reuse the selected
+generation with the same evidence digest under the normal CI gate
+([020.81](transactions/020.81-LINKED_TEST_GENERATION_CONTINUITY.md)).
+Changed artifact sets require a reviewed route. The connected account session is a bounded disposable
 fixture; it does not expose or prove the persistent diagnostic store.
 There is no GitHub Actions dispatch command. A local bench-check request from
 an approved Master client only schedules an earlier ordinary CI-approved
