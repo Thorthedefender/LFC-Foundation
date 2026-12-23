@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from unittest import TestCase,main
 from urllib.error import HTTPError
 from email.message import Message
-import json,sys
+import json,sys,subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"src"));sys.path.insert(0,str(ROOT/"scripts"))
@@ -37,7 +37,7 @@ class Source:
         if self.corrupt==row["name"]:return bytes([raw[0]^1])+raw[1:]
         return raw
 
-def release(root,seq,key,*,host=HOST,expires=NOW+600,website_ver=None,wrong_website_pin=False):
+def release(root,seq,key,*,host=HOST,expires=NOW+600,website_ver=None,wrong_website_pin=False,fail_worker=False):
     directory=root/(str(seq)+"-"+new_id());directory.mkdir()
     components={}
     for lane,(_,extension,_) in LANES.items():
@@ -54,7 +54,13 @@ def release(root,seq,key,*,host=HOST,expires=NOW+600,website_ver=None,wrong_webs
         pair=("foundation-core","foundation-shared") if common else ("foundation-legacy-core","foundation-legacy-shared")
         pin={"schema_version":1,"status":"development-only","provider":"LFC-Foundation","consumer":LANES[lane][0],
              "version":components[pair[0]]["version"],"source_commit":components[pair[0]]["source_commit"],"artifacts":[row(name) for name in pair]}
-        with ZipFile(directory/components[lane]["name"],"w") as archive:archive.writestr(module+"/foundation-pin.json",json.dumps(pin))
+        with ZipFile(directory/components[lane]["name"],"w") as archive:
+            archive.writestr(module+"/foundation-pin.json",json.dumps(pin))
+            if lane=="owner-service":
+                version=components[lane]["version"]
+                code="raise SystemExit(1)\n" if fail_worker else ("from pathlib import Path\nimport os,sys,time,json\np=Path(sys.argv[1]);parent=int(sys.argv[2])\n"
+                    "while os.getppid()==parent:\n t=p.with_suffix('.new');t.write_text(json.dumps({'version':"+repr(version)+",'monotonic':time.monotonic()}));t.replace(p);time.sleep(.1)\n")
+                archive.writestr("__main__.py",code)
     evidence=compatibility_evidence(directory,components,["synthetic verified test transport"])
     stamp=lambda value:format_timestamp(datetime.fromtimestamp(value,timezone.utc))
     manifest=build_release(directory,release_id=new_id(),sequence=seq,channel=CHANNEL,approval_id=new_id(),created_at=stamp(NOW-1),
@@ -130,4 +136,30 @@ class Tests(TestCase):
             with self.assertRaises(ReleaseError):parse_release(encode_canonical(manifest))
             (path3/"owner-windows.exe").write_bytes(b"corrupt")
             with self.assertRaises(ReleaseError):cache.poll()
+    def test_exact_approval_existing_host_engine_and_rollback(self):
+        from lfc_foundation.ecosystem.fixture import FixtureRuntime
+        from bench_update.activation import activate_cached
+        with TemporaryDirectory() as temp:
+            root=Path(temp);key=Ed25519PrivateKey.generate();source=Source(release(root,1,key))
+            cache=GitHubBenchCache(root/"cache",source,key.public_key().public_bytes_raw(),HOST,clock=lambda:NOW)
+            cache.poll();first=cache.state();runtime=FixtureRuntime(root/"runtime")
+            cert,private=root/"cert.pem",root/"key.pem"
+            subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-sha256","-keyout",str(private),"-out",str(cert),"-days","1","-subj","/CN=cache-loopback",
+                "-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],check=True,capture_output=True,timeout=20)
+            private.chmod(0o600)
+            try:
+                def activate(digest):return activate_cached(cache,digest,root/"host",runtime,cert,private)
+                with self.assertRaises(ReleaseError):activate("0"*64)
+                self.assertFalse((root/"host").exists())
+                status,report=activate(first["manifest_sha256"]);self.assertEqual(status,"activated");self.assertEqual(report["current"]["sequence"],1)
+                self.assertEqual(activate(first["manifest_sha256"])[0],"current")
+                source.files=release(root,2,key,fail_worker=True);cache.poll();second=cache.state()
+                with self.assertRaises(ReleaseError):activate(first["manifest_sha256"])
+                status,report=activate(second["manifest_sha256"]);self.assertEqual(status,"rollback-verified");self.assertEqual(report["current"]["sequence"],1)
+                self.assertEqual(activate(second["manifest_sha256"])[0],"replay-denied")
+                source.files=release(root,3,key);cache.poll()
+                status,report=activate(cache.state()["manifest_sha256"]);self.assertEqual(status,"activated");self.assertEqual(report["current"]["sequence"],3)
+                self.assertEqual(runtime.data.read_bytes(),b"synthetic persistent state")
+            finally:runtime.stop()
+
 if __name__=="__main__":main()
