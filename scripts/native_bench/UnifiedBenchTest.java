@@ -12,6 +12,7 @@ import lfc.android.api.AttendeeFlow;
 import lfc.android.api.StaffClient;
 import lfc.android.api.StaffOperations;
 import lfc.android.api.Workboard;
+import lfc.android.api.StaffShifts;
 import lfc.android.api.StaffDesk;
 import lfc.android.api.StaffDeskStore;
 import lfc.android.api.BadgeDisplay;
@@ -47,7 +48,11 @@ public final class UnifiedBenchTest {
             Map<?,?> line=(Map<?,?>)((List<?>)ac.orderLines(review.order).get("lines")).get(0);
             String credential=flow.badge(review.order,(String)line.get("hold_id"),1);
             sc.connect(staff,reg);require(Boolean.TRUE.equals(sc.session().get("staff_mfa")));
-            require(!((List<?>)sc.shifts().get("items")).isEmpty());
+            StaffShifts.View shiftView=sc.shiftView();require(shiftView.shifts.size()==1&&!shiftView.limited);
+            StaffShifts.Shift shift=shiftView.shifts.get(0);require("Test registration desk".equals(shift.name)&&shift.capacity==4);
+            try{sc.requestShift(shift,false);throw new IllegalStateException("Unreviewed shift request accepted");}catch(java.io.IOException expected){}
+            StaffShifts.Request requested=sc.requestShift(shift,true);require("pending".equals(requested.state));
+            require(requested.id.equals(sc.requestShift(shift,true).id));
             Workboard.View board=sc.workboard();require(board.tasks.size()==2&&board.announcements.size()==1&&board.inventory.size()==1&&!board.limited);
             Workboard.Task task=taskByTitle(board,"Test desk preparation");require("assigned".equals(task.state));
             require("in-progress".equals(sc.advanceTask(task,"in-progress",false)));
@@ -91,6 +96,6 @@ public final class UnifiedBenchTest {
             require("confirmed".equals(flow.finishOrder())&&flow.orderHistory().orders.size()==2&&!flow.orderHistory().truncated);
             flow.close();
         }
-        System.out.println("Shared provider actual native Android account, two final-receipt-gated distinct checkouts, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease, staff program/vendor projections, scoped workboard task progress and public vendor/Website workflows passed.");
+        System.out.println("Shared provider actual native Android account, two final-receipt-gated distinct checkouts, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease, staff program/vendor projections, reviewed shift request and scoped workboard task progress and public vendor/Website workflows passed.");
     }
 }
