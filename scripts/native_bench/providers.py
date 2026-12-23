@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -82,7 +82,8 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
             seed_test_operator(store,staff_trust,staff_scope,staff_subject,staff_actor,epoch+1800)
             seed_test_operator(store,staff_trust,staff_scope,admin2_subject,admin2_actor,epoch+1800)
             department=new_id();r.create_department(staff_scope,department,"Test Operations")
-            assert Shifts(StaffAuthority(store,staff_trust,si,clock=clock)).create(st,staff_scope,new_id(),department,"Test registration desk","2027-01-01T09:00:00.000Z","2027-01-01T11:00:00.000Z",4)=="created"
+            shift_id=new_id()
+            assert Shifts(StaffAuthority(store,staff_trust,si,clock=clock)).create(st,staff_scope,shift_id,department,"Test registration desk","2027-01-01T09:00:00.000Z","2027-01-01T11:00:00.000Z",4)=="created"
             auth=StaffAuthority(store,legacy_trust,li,clock=clock)
             member=store.connection.execute("SELECT id FROM staff_memberships WHERE actor_id=? AND org_id=? AND edition_id=?",(staff_actor,org,event)).fetchone()[0]
             board=Workboard(auth)
@@ -112,6 +113,18 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                 assert invitations.accept(gift.secret,staffproof)=="accepted"
                 return SecretValue(staffproof.encode()),SecretValue(webproof.encode())
             editor,publisher=invite("editor"),invite("publisher")
+            if round2_hr:
+                from staff_system.operations.hr import Personnel
+                hr=Personnel(auth)
+                volunteer_subject=new_id()
+                request=invitations.request(wt,staff_scope,volunteer_subject,"volunteer",epoch+1500)
+                assert invitations.approve(admin2,staff_scope,request)=="approved"
+                gift=invitations.issue(wt,staff_scope,request)
+                volunteer=li.issue(volunteer_subject,"staff.shift.read").access
+                assert invitations.accept(gift.secret,volunteer)=="accepted"
+                volunteer_member=next(row for row in hr.roster(wt,staff_scope)["personnel"] if row["role"]=="volunteer")
+                assert hr.set_label(wt,staff_scope,volunteer_member["membership_id"],0,"Synthetic volunteer Rowan")=="updated"
+                assert Shifts(auth).apply(volunteer,staff_scope,shift_id)["state"]=="pending"
 
         class Directory:
             def resolve(self,seen_issuer,subject):
@@ -178,7 +191,7 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
         public_client=PublicStaffClient(public,client_tls,profile="test",scopes=(Scope(org,event),))
         endpoints["website-public"]=serve(LocalServer(0,runtime,tls,assets,webroot,staff_public=public_client))
 
-        state={"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
+        state={"round2_hr":round2_hr,"org":org,"event":event,"fixture_epoch_base":epoch,"wall_epoch_base":wall_base,"android_device":new_id(),"windows_device":new_id(),
                "badge_public_key":badge_key.public_key().public_bytes_raw().hex(),"ports":{k:int(v.rsplit(":",1)[1]) for k,v in endpoints.items()}}
         if account_binding is None:
             # Historical explicitly signed kit only; new account mode never creates these files.
