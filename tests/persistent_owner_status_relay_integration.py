@@ -1,0 +1,124 @@
+"""Real signed TEST host status relay survives ordinary connected-session lease."""
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import time
+import json
+import socket
+import ssl
+import subprocess
+import sys
+import urllib.request
+import urllib.error
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(ROOT/"src"),str(ROOT/"scripts"),str(ROOT/"tests")]
+from bench_update.cache import CHANNEL,GitHubBenchCache
+from bench_update.local_bootstrap import initialize_local
+from bench_update.operator_status import _locked
+from ecosystem_release import assemble,verify
+from provision_test_signing import provision_test_signing
+from local_bootstrap_integration import Offline
+from stable_test_signing_supervisor_integration import HOST
+from lfc_foundation.values import encode_canonical,new_id
+
+
+def digest(data):return sha256(data).hexdigest()
+
+
+def certificate(root,name):
+    cert,key=root/(name+".pem"),root/(name+".key")
+    subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-sha256","-keyout",str(key),
+                    "-out",str(cert),"-days","1","-subj","/CN=synthetic-status-relay",
+                    "-addext","subjectAltName=IP:127.0.0.1","-addext","basicConstraints=critical,CA:TRUE"],
+                   check=True,capture_output=True,timeout=20)
+    key.chmod(0o600)
+    return cert,key
+
+
+def run(recipe):
+    with TemporaryDirectory(prefix="lfc-persistent-status-") as td:
+        root=Path(td);signers=root/"signers";pins=provision_test_signing(signers,confirm_test_only=True)
+        trusted=signers/"release-ed25519.pub";release=root/"release"
+        assemble(recipe,release,CHANNEL,HOST,1,test_ed25519_key=signers/"release-ed25519.seed",
+                 test_ed25519_public_sha256=pins["ed25519_public_sha256"],test_p256_key=signers/"native-p256.scalar",
+                 test_p256_public_sha256=pins["p256_public_sha256"])
+        verify(release,trusted,CHANNEL,HOST,require_native_receipts=True,p256_key=signers/"native-p256.pub",require_p256=True)
+        manifest=digest((release/"manifest.json").read_bytes())
+        bench=root/"bench";bench.mkdir(mode=0o700)
+        host,cache_path,runtime=(bench/name for name in ("host","cache","runtime"))
+        cert,key=certificate(root,"diagnostic")
+        cache=GitHubBenchCache(cache_path,Offline(),trusted.read_bytes(),HOST)
+        result,status=initialize_local(cache,release,manifest,pins["ed25519_public_sha256"],host,runtime,cert,key)
+        assert result=="activated" and status["current"]["sequence"]==1
+        profile=root/"profile.json"
+        profile.write_bytes(encode_canonical({"schema_version":1,"profile":"test","host_platform":HOST,"bench_root":str(bench),
+            "baseline":str(release),"baseline_manifest_sha256":manifest,"trusted_key":str(trusted),"trusted_key_sha256":digest(trusted.read_bytes()),
+            "tls_cert":str(cert),"tls_key":str(key),"ci_policy":None,"ci_policy_sha256":None,"migration_evidence_sha256":None,
+            "session":{"bind":"192.168.2.2","clients":["192.168.2.3"],"lifetime":900,
+                       "owner_bind_ipv6":None,"owner_inventory":None,"promotion":None}}))
+        profile.chmod(0o600)
+        protected=root/"status";protected.mkdir(mode=0o700)
+        ca,tls_key=certificate(protected,"status")
+        proof=protected/"proof.txt";proof.write_text("synthetic-read-only-status-proof-1234567890");proof.chmod(0o600)
+        org,event=new_id(),new_id()
+        with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+        origin=f"https://127.0.0.1:{port}"
+        config=protected/"gateway.json";config.write_bytes(encode_canonical({"org_id":org,"event_id":event,"origin":origin,
+                  "ca_file":ca.name,"read_proof":proof.name}));config.chmod(0o600)
+        gateway_sha=digest(config.read_bytes())
+        cert_sha=digest(ssl.PEM_cert_to_DER_cert(ca.read_text()))
+        command=[sys.executable,str(ROOT/"scripts/operator/benchctl.py"),"--profile",str(profile),"owner-status-relay",
+                 "--expected-profile-sha256",digest(profile.read_bytes()),"--status-config",str(config),
+                 "--expected-status-config-sha256",gateway_sha,"--status-certificate-sha256",cert_sha,
+                 "--status-tls-key",str(tls_key)]
+        wrong=command.copy();wrong[wrong.index("--expected-profile-sha256")+1]="0"*64
+        assert subprocess.run(wrong,capture_output=True,timeout=20).returncode==2
+        wrong=command.copy();wrong[wrong.index("--expected-status-config-sha256")+1]="0"*64
+        assert subprocess.run(wrong,capture_output=True,timeout=20).returncode==2
+        wrong=command.copy();wrong[wrong.index("--status-certificate-sha256")+1]="0"*64
+        assert subprocess.run(wrong,capture_output=True,timeout=20).returncode==2
+        tracked=[host/"state.json",host/"host-binding.json",runtime/"runtime-marker.json",
+                 runtime/"reg"/"reg.sqlite3",runtime/"staff"/"staff.sqlite3",runtime/"website"/"website.sqlite3"]
+        before={p:digest(p.read_bytes()) for p in tracked}
+        proc=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        try:
+            import select
+            assert select.select([proc.stdout],[],[],25)[0]
+            first=json.loads(proc.stdout.readline());assert first["status"]=="readonly-master-status-relay"
+            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(ca))))
+            route=f"/internal/update-status/v1/orgs/{org}/events/{event}"
+            def read(token=None,path=route,headers=None):
+                request=urllib.request.Request(origin+path,headers={"Authorization":"Bearer "+(token or proof.read_text()),**(headers or {})})
+                try:
+                    with opener.open(request,timeout=5) as res:return res.status,json.load(res)
+                except urllib.error.HTTPError as res:return res.code,json.load(res)
+            with _locked(host/"connected-session.lock"):
+                code,value=read();assert code==200 and value["update"]["current"]["sequence"]==1
+                assert value["update"]["current"]["components"]["owner-service"]=="0.1.0-dev.29"
+                assert not value["update"]["live_health_verified"]
+                with _locked(host/"update.lock"):
+                    code,busy=read();assert code==200 and busy["update"]["status"]=="busy" and busy["update"]["current"] is None
+                assert read()[1]["update"]["status"]=="available"
+            assert read("x"*43)[0]==403
+            assert read(path="/healthz")[0]==403
+            assert read(headers={"Origin":"https://synthetic.invalid"})[0]==403
+            assert read(headers={"X-Forwarded-For":"127.0.0.1"})[0]==403
+            valid=config.read_bytes();config.write_bytes(valid+b" ")
+            assert read()[0]==503
+            config.write_bytes(valid)
+            assert read()[0]==200
+            old=proof.read_bytes();proof.write_bytes(b"x"*43)
+            assert read()[0]==503
+            proof.write_bytes(old)
+            assert read()[0]==200
+            assert before=={p:digest(p.read_bytes()) for p in tracked}
+            print("Actual signed Owner29 host: separate private status relay during ordinary session lease, busy update lock, wrong proof/route/headers/config denial, journal and stores unchanged.")
+        finally:
+            proc.terminate()
+            try:proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=5)
+            if proc.returncode not in (0,-15):raise RuntimeError(proc.stderr.read())
+
+
+if __name__=="__main__":run(Path(sys.argv[1]).resolve())

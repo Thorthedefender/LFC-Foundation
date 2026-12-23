@@ -72,6 +72,13 @@ def main(argv=None):
     service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
     service_plan.add_argument("--output-dir",type=Path,required=True)
     modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
+    relay=modes.add_parser("owner-status-relay",help="Separate private read-only Master TEST status provider")
+    relay.add_argument("--expected-profile-sha256",required=True)
+    relay.add_argument("--status-config",required=True,type=Path)
+    relay.add_argument("--expected-status-config-sha256",required=True)
+    relay.add_argument("--status-certificate-sha256",required=True)
+    relay.add_argument("--status-tls-key",required=True,type=Path)
+
     boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
     boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
     watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
@@ -98,6 +105,10 @@ def main(argv=None):
                 "generation_review_configured":profile.migration_sha is not None,"owner_session_configured":profile.owner_bind is not None,
                 "actual_target_approval":False,"deployment_authorized":False},sort_keys=True))
             return 0
+        if args.mode=="owner-status-relay":
+            from owner_status_relay import serve
+            return serve(args.profile,args.expected_profile_sha256,args.status_config,args.expected_status_config_sha256,
+                         args.status_certificate_sha256,args.status_tls_key)
         if args.mode=="dashboard":
             if not sys.stdin.isatty() or not sys.stdout.isatty():raise ReleaseError("Interactive local terminal required")
             from profile_dashboard import run_dashboard
