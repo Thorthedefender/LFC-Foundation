@@ -263,3 +263,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **Foundation 020.58 — actual supervised owner update journal:** [Evidence](docs/transactions/020.58-SUPERVISED_OWNER_UPDATE_STATUS.md). Existing separate TLS status read and owner device proof connected to the verified committed synthetic supervisor journal for bound round2-level0 owner sessions only; no update mutation or new core version.
 
 **Foundation 020.59 — dev.59 exact Windows attendance routes:** [Evidence](docs/transactions/020.59-WINDOWS_ATTENDANCE_ROUTE.md). Windows-only scoped Staff single-proof POST additions; no Android, owner, Reg or generic routing expansion.
+
+**020.59.01 — development matrix alignment:** dev.59 compatibility metadata now matches the core version for signed consumer pin export. No change to historical pins, core routes or product-acceptance status.
