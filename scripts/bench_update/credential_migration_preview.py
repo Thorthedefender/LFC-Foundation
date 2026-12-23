@@ -47,10 +47,10 @@ def _pins(manifest,pins):
     _check(all((rows[lane]["version"],rows[lane]["sha256"])==pin for lane,pin in pins.items()))
 
 
-def _candidate(path,key,host,expected):
+def _candidate(path,key,host,expected,*,known_good=False):
     raw=read_artifact(path,"manifest.json",MAX_MANIFEST)
     _check(_digest(raw)==expected)
-    result=verify_release(raw,read_artifact(path,"manifest.ed25519",64),key,channel=CHANNEL,host_platform=host)
+    result=verify_release(raw,read_artifact(path,"manifest.ed25519",64),key,channel=CHANNEL,host_platform=host,known_good=known_good)
     digest,args=connected_arguments(path)
     _check(digest==expected and args[1]==SELECTOR)
     _pins(result,TARGET)

@@ -27,23 +27,32 @@ def _source_kind(source,old):
 
 def verify_inert(root,cache,key,host,target,expected_evidence,*,clock=time):
     """Caller holds session and update locks. Includes exact pending candidate."""
+    return _verify(root,cache,key,host,target,expected_evidence,clock=clock,committed=False)
+
+
+def verify_committed(root,cache,key,host,target,expected_evidence,*,clock=time):
+    """Reopen exactly the committed target; source stays frozen, target writes may evolve."""
+    return _verify(root,cache,key,host,target,expected_evidence,clock=clock,committed=True)
+
+
+def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
     _require(type(key) is bytes and len(key)==32 and _sha(expected_evidence))
     root,cache,target=_root(root),_root(cache),_root(target)
     require_no_local_bootstrap(root)
     _binding(root,cache,key,host)
     journal=_ExistingJournal(root,key,host,clock);state_raw=private_read(root,"state.json",8192);state=journal.state()
     _require(state["current"] is not None and not state["blocked"])
-    previous,old=journal._existing(state["current"])
-    source_digest,reg_changed=_source_kind(previous,old)
+    current,current_manifest=journal._existing(state["current"])
     binding_raw=private_read(root,"host-binding.json",4096);binding=decode_canonical(binding_raw)
     initial,_=_retained_source(journal,binding["bootstrap_manifest_sha256"])
     _,initial_args=connected_arguments(initial)
     _require(initial_args[1] in ("round2-role",SELECTOR))
     target_digest,_=connected_arguments(target)
-    candidate=_candidate(target,key,host,target_digest)
-    verify_successor(old,candidate);_require(candidate["sequence"]>old["sequence"])
+    candidate=_candidate(target,key,host,target_digest,known_good=committed)
     pending=state["pending"];name=journal._name(candidate)
-    if pending is None:_require(candidate["sequence"]>state["highwater"])
+    if committed:
+        _require(current==target and current_manifest==candidate and state["highwater"]>=candidate["sequence"])
+    elif pending is None:_require(candidate["sequence"]>state["highwater"])
     else:_require(pending["candidate"]==name and pending["previous"]==state["current"]
                   and state["highwater"]==candidate["sequence"] and target==journal._dir(name))
     gen_id=f"g-{candidate['sequence']:010d}-{candidate['release_id']}"
@@ -51,6 +60,12 @@ def verify_inert(root,cache,key,host,target,expected_evidence,*,clock=time):
     evidence_raw=private_read(generation,"generation-evidence.json",8192)
     _require(_hash(evidence_raw)==expected_evidence)
     evidence=decode_canonical(evidence_raw)
+    if committed:
+        _require(type(evidence) is dict and _sha(evidence.get("source_manifest_sha256")))
+        previous,old=_retained_source(journal,evidence["source_manifest_sha256"])
+    else:previous,old=current,current_manifest
+    source_digest,reg_changed=_source_kind(previous,old)
+    verify_successor(old,candidate);_require(candidate["sequence"]>old["sequence"])
     expected={"schema_version":2,"profile":"test","generation_id":gen_id,
               "transition":"credential-schema-18-13","source_manifest_sha256":source_digest,
               "target_manifest_sha256":target_digest,"host_binding_sha256":_hash(binding_raw),"activation_authorized":False}
@@ -76,23 +91,29 @@ def verify_inert(root,cache,key,host,target,expected_evidence,*,clock=time):
     old_key=private_read(source_root,"backup-key.bin",32);new_key=private_read(generation,"backup-key.bin",32)
     _require(len(old_key)==len(new_key)==32 and old_key!=new_key and _hash(old_key)==evidence["source_backup_key_sha256"]
              and _hash(new_key)==evidence["target_backup_key_sha256"])
-    backups=_root(generation/"backups");_require(not any(backups.iterdir()))
+    backups=_root(generation/"backups")
+    if not committed:_require(not any(backups.iterdir()))
     _require(all(private_read(path,"test-config.json",1024)==CONFIG for path in (source_root,generation)))
     for path,projection in ((source_root,original),(generation,staged)):
         schemas={name:row["schema_sha256"] for name,row in projection.items()}
         images={name:_snapshot(path,name,owner,schemas[name]) for name,owner in STORES.items()}
-        _require(store_state(images,schemas)==projection)
+        actual=store_state(images,schemas)
+        if path==source_root or not committed:_require(actual==projection)
+        if path==generation:selected_continuity=_hash(encode_canonical({name:[row["schema_sha256"],row["store_sha256"]] for name,row in actual.items()}))
     continuity=_hash(encode_canonical({name:[row["schema_sha256"],row["store_sha256"]] for name,row in original.items()}))
-    if pending is not None:_require(pending["continuity"]==continuity)
+    if pending is not None and not committed:_require(pending["continuity"]==continuity)
     _require(private_read(root,"state.json",8192)==state_raw and private_read(root,"host-binding.json",4096)==binding_raw
              and private_read(source_root,"runtime-marker.json",2048)==old_marker and private_read(generation,"runtime-marker.json",2048)==new_marker
              and private_read(generation,"generation-evidence.json",8192)==evidence_raw and private_read(source_root,"backup-key.bin",32)==old_key
-             and private_read(generation,"backup-key.bin",32)==new_key and not any(backups.iterdir())
-             and journal._existing(state["current"])==(previous,old) and _candidate(target,key,host,target_digest)==candidate)
+             and private_read(generation,"backup-key.bin",32)==new_key and (committed or not any(backups.iterdir()))
+             and journal._existing(journal._name(old))==(previous,old)
+             and journal._existing(state["current"])==(current,current_manifest)
+             and _candidate(target,key,host,target_digest,known_good=committed)==candidate)
     require_no_local_bootstrap(root)
     return {"generation":generation,"source_runtime":source_root,"source_continuity":continuity,
             "source_manifest_sha256":source_digest,"target_manifest_sha256":target_digest,
-            "evidence_sha256":expected_evidence,"pending":pending is not None,"target_stores":staged}
+            "evidence_sha256":expected_evidence,"pending":pending is not None,"committed":committed,"target_stores":staged,
+            "selected_continuity":selected_continuity,"anchor_release":target}
 
 
 def status(root,cache,key,host,target,expected_evidence):
