@@ -28,7 +28,7 @@ def payload(directory):
     return {p.name:p.read_bytes() for p in directory.iterdir() if p.is_file()}
 
 
-def run(recipe):
+def run(recipe, next_recipe=None):
     # Provision outside the checkout/workspace in an isolated temporary root,
     # exactly the same external protected-key path as the owner-local tooling.
     with TemporaryDirectory(prefix="lfc-stable-keys-",dir="/tmp") as td:
@@ -41,7 +41,7 @@ def run(recipe):
                         "test_p256_key":p_key,"test_p256_public_sha256":p_digest}
         first,second=root/"sequence1",root/"sequence2"
         for sequence,directory in ((1,first),(2,second)):
-            assemble(recipe,directory,CHANNEL,HOST,sequence,**signer_options)
+            assemble(recipe if sequence==1 or next_recipe is None else next_recipe,directory,CHANNEL,HOST,sequence,**signer_options)
             verify(directory,public,CHANNEL,HOST,require_native_receipts=True,p256_key=p256,require_p256=True)
             assert (directory/"test-public-key.bin").read_bytes()==public.read_bytes()
             assert (directory/"native-p256-test-public-key.bin").read_bytes()==p256.read_bytes()
@@ -50,7 +50,8 @@ def run(recipe):
         assert first_sha!=second_sha
         from lfc_foundation.ecosystem.manifest import parse_release
         first_manifest=parse_release(first_files["manifest.json"]);second_manifest=parse_release(second_files["manifest.json"])
-        assert first_manifest["artifacts"]==second_manifest["artifacts"]
+        if next_recipe is None:assert first_manifest["artifacts"]==second_manifest["artifacts"]
+        else:assert first_manifest["artifacts"]!=second_manifest["artifacts"]
         assert first_manifest["sequence"]==1 and second_manifest["sequence"]==2
         assert first_manifest["key_id"]==second_manifest["key_id"]==ed_digest
         cert,key=root/"tls-cert.pem",root/"tls-key.pem"
@@ -99,19 +100,59 @@ def run(recipe):
                 # locally prepared/test-signed proof with fresh fake metadata.
                 reader.results["jobs"][1]["conclusion"]="success"
                 outcome,report=supervisor.tick()
-                assert outcome=="activated" and report["current"]["sequence"]==2
-                assert report["current"]["release_id"]==second_manifest["release_id"] and report["pending"] is None and not report["blocked"]
-                assert diagnostic.continuity(data_before)
-                with supervisor.session_release() as committed:
-                    assert digest((committed/"manifest.json").read_bytes())==second_sha and runtime.health(committed)
-                old=host/"releases"/f"r-{1:010d}-{first_manifest['release_id']}"
-                assert digest((old/"manifest.json").read_bytes())==first_sha
-                assert cache.state()["manifest_sha256"]==second_sha
-                final=(host/"state.json").read_bytes()
-                assert supervisor.tick()[0]=="current"
-                assert (host/"state.json").read_bytes()==final and diagnostic.continuity(data_before)
+                if next_recipe is not None:
+                    # A changed owning schema is denied rather than implicitly
+                    # migrated in the persistent host. The consumed sequence
+                    # cannot be replayed, and the old release remains healthy.
+                    assert outcome=="rollback-verified",outcome
+                    assert report["current"]["release_id"]==first_manifest["release_id"] and report["pending"] is None and not report["blocked"]
+                    assert diagnostic.continuity(data_before)
+                    with supervisor.session_release() as committed:
+                        assert digest((committed/"manifest.json").read_bytes())==first_sha and runtime.health(committed)
+                    final=(host/"state.json").read_bytes()
+                    assert supervisor.tick()[0]=="replay-denied"
+                    assert (host/"state.json").read_bytes()==final and diagnostic.continuity(data_before)
+                else:
+                    assert outcome=="activated" and report["current"]["sequence"]==2
+                    assert report["current"]["release_id"]==second_manifest["release_id"] and report["pending"] is None and not report["blocked"]
+                    assert diagnostic.continuity(data_before)
+                    with supervisor.session_release() as committed:
+                        assert digest((committed/"manifest.json").read_bytes())==second_sha and runtime.health(committed)
+                    old=host/"releases"/f"r-{1:010d}-{first_manifest['release_id']}"
+                    assert digest((old/"manifest.json").read_bytes())==first_sha
+                    assert cache.state()["manifest_sha256"]==second_sha
+                    final=(host/"state.json").read_bytes()
+                    assert supervisor.tick()[0]=="current"
+                    assert (host/"state.json").read_bytes()==final and diagnostic.continuity(data_before)
             finally:
                 runtime.stop()
+        if next_recipe is not None:
+            # The owning migrator operates only on a new isolated copy of the
+            # synthetic test store. No implicit or real host migration.
+            import sqlite3
+            from contextlib import closing
+            from lfc_foundation.values import new_id
+            original=runtime_path/"staff"/"staff.sqlite3"
+            before=sha256(original.read_bytes()).hexdigest()
+            isolated=root/"isolated-staff-migration";isolated.mkdir(mode=0o700)
+            copied=isolated/"staff.sqlite3"
+            with closing(sqlite3.connect(original.as_uri()+"?mode=ro",uri=True)) as src, closing(sqlite3.connect(copied)) as dst:
+                src.backup(dst)
+                assert [row[0] for row in dst.execute("SELECT number FROM lfc_schema_migrations ORDER BY number")]==list(range(1,16))
+                org=new_id();dst.execute("INSERT INTO organizations(id,name) VALUES(?,?)",(org,"Synthetic migration continuity witness"));dst.commit()
+            copied.chmod(0o600)
+            new_staff=next(row for row in second_manifest["artifacts"] if row["id"]=="staff-service")
+            cmd=[sys.executable,str(second/new_staff["name"]),"--foundation-candidate",str(second),"--config",str(runtime_path/"test-config.json"),"--store-root",str(isolated)]
+            subprocess.run([*cmd,"migrate"],check=True,capture_output=True,timeout=30)
+            subprocess.run([*cmd,"doctor"],check=True,capture_output=True,timeout=30)
+            with closing(sqlite3.connect(copied.as_uri()+"?mode=ro",uri=True)) as conn:
+                assert conn.execute("SELECT name FROM organizations WHERE id=?",(org,)).fetchone()==("Synthetic migration continuity witness",)
+                assert [row[0] for row in conn.execute("SELECT number FROM lfc_schema_migrations ORDER BY number")]==list(range(1,17))
+                assert conn.execute("SELECT count(*) FROM staff_role_change_events").fetchone()==(0,)
+                assert conn.execute("PRAGMA integrity_check").fetchone()==("ok",)
+                assert conn.execute("PRAGMA foreign_key_check").fetchone() is None
+            assert sha256(original.read_bytes()).hexdigest()==before
+            print("Cross-schema stable signer: normal watcher denied unsafe implicit migration, verified rollback and replay denial. Explicit owning Staff migration 15→16 on independent synthetic copy preserved data; no original store mutation.")
         assert payload(first)==first_files and payload(second)==second_files
         assert immutable=={p.name:sha256(p.read_bytes()).hexdigest() for p in private.iterdir()}
         secrets=(ed_key.read_bytes(),p_key.read_bytes())
@@ -120,8 +161,9 @@ def run(recipe):
                 if path.is_file():
                     raw=path.read_bytes()
                     assert all(secret not in raw for secret in secrets)
-        print("Actual stable TEST-key sequence1 bootstrap → tampered evidence and failed job stage-only → reviewed sequence2 normal watcher activation; same immutable artifact bytes, healthy persistent DB continuity, prior release retained, private keys absent outside holder. No external network/Actions.")
+        if next_recipe is None:print("Actual stable TEST-key sequence1 bootstrap → tampered evidence and failed job stage-only → reviewed sequence2 normal watcher activation; same immutable artifact bytes, healthy persistent DB continuity, prior release retained, private keys absent outside holder. No external network/Actions.")
 
 
 if __name__=="__main__":
-    run(Path(sys.argv[1]).resolve())
+    if len(sys.argv) not in (2,3):raise SystemExit("Usage: stable_test_signing_supervisor_integration.py recipe [schema-change-recipe]")
+    run(Path(sys.argv[1]).resolve(),Path(sys.argv[2]).resolve() if len(sys.argv)==3 else None)
