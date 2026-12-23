@@ -11,7 +11,8 @@ const std::regex route("/owner/v1/(windows|android)/orgs/("+id+")/events/("+id+"
 const std::set<std::string> commands={"enroll","session-open","session-status","step-up","session-close","revoke",
     "targets-list","target-status","server-preview","server-approve","server-execute","server-diagnostics",
     "server-config-preview","app-status","app-preview","app-approve","app-execute","db-status","db-preview",
-    "db-approve","db-execute","summary-status","update-status"};
+    "db-approve","db-execute","summary-status","update-status",
+    "device-admin-list","device-admin-preview","device-admin-approve","device-admin-execute","promotion-list","promotion-preview","promotion-approve","promotion-execute"};
 bool match(std::string_view s,const std::regex&r){return std::regex_match(s.begin(),s.end(),r);}
 bool hex64(std::string_view s){static const std::regex r("[a-f0-9]{64}");return match(s,r);}
 std::string digest(std::string_view raw,const Sha256& sha){
