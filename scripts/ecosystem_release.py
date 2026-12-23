@@ -11,6 +11,8 @@ from lfc_foundation.security import SecretValue
 from lfc_foundation.values import new_id,format_timestamp
 from lfc_foundation.ecosystem.manifest import LANES,build_release,sign_release,verify_release,verify_artifacts,compatibility_evidence,verify_compatibility
 from lfc_foundation.ecosystem.engine import protected_dir,write_new,sync_dir
+from lfc_foundation.ecosystem.compatibility import verify_service_runtime_pins
+from lfc_foundation.ecosystem.manifest import parse_release
 from lfc_foundation.ecosystem.native import verify_native_offer
 from lfc_foundation.ecosystem.native_receipt import issue_receipt,verify_receipt,verify_receipt_binding,MAX_RECEIPT
 from lfc_foundation.ecosystem.native_p256 import public_point,issue_p256_signature,verify_p256_receipt
@@ -33,6 +35,7 @@ def _assemble(recipe,output,channel,host,sequence):
     moment=datetime.now(timezone.utc).replace(microsecond=0)
     raw=build_release(output,release_id=new_id(),sequence=sequence,channel=channel,approval_id=new_id(),created_at=format_timestamp(moment),
         expires_at=format_timestamp(moment+timedelta(days=1)),host_platform=host,public_key=public,compatibility_sha256=sha256(evidence).hexdigest(),components=components)
+    verify_service_runtime_pins(output,parse_release(raw))
     signature=sign_release(raw,SecretValue(private.private_bytes_raw()),profile="test")
     companion=ec.generate_private_key(ec.SECP256R1())
     write_new(output/"native-p256-test-public-key.bin",public_point(companion))
@@ -62,7 +65,7 @@ def verify(directory,public_key,channel,host,require_native_receipts=False,p256_
     directory=directory.absolute();public=public_key.read_bytes();raw=read_artifact(directory,"manifest.json",128*1024)
     sig=read_artifact(directory,"manifest.ed25519",64);evidence=read_artifact(directory,"compatibility.json",128*1024)
     result=verify_release(raw,sig,public,channel=channel,host_platform=host)
-    verify_artifacts(directory,result);verify_compatibility(evidence,result)
+    verify_artifacts(directory,result);verify_compatibility(evidence,result);verify_service_runtime_pins(directory,result)
     from time import time
     lanes=("staff-windows","attendee-staff-android","owner-windows","owner-android")
     receipt_names=[lane+extension for lane in lanes for extension in (".offer.json",".offer.ed25519")]

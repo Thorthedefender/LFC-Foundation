@@ -18,11 +18,12 @@ from ..values import encode_canonical,format_timestamp,new_id
 from ..release.artifacts import read_artifact,ReleaseError
 from .engine import TestHostRuntime,protected_dir,write_new
 from .manifest import parse_release,MAX_MANIFEST
+from .compatibility import verify_service_runtime_pins
 
 SERVICES={
     "staff-service":("LFC-Staff-System","foundation-core","staff"),
     "registration-service":("LFC-Reg-System","foundation-core","reg"),
-    "website-service":("LFC-Website","foundation-legacy-core","website"),
+    "website-service":("LFC-Website",None,"website"),
     "owner-service":("LFC-Thor-Master-Control-Panel","foundation-core",None)
 }
 
@@ -42,6 +43,18 @@ class DiagnosticBenchRuntime(TestHostRuntime):
         meta=parse_release(read_artifact(Path(release),"manifest.json",MAX_MANIFEST))
         return next(r for r in meta["artifacts"] if r["id"]==lane)
 
+    @classmethod
+    def _foundation_lane(cls,release,lane):
+        row=cls._row(release,lane)
+        matches=[d["id"] for d in row["dependencies"] if d["id"] in ("foundation-core","foundation-legacy-core")]
+        if len(matches)!=1:raise ReleaseError("Unambiguous signed service runtime required.")
+        return matches[0]
+
+    @staticmethod
+    def _verify_runtime(release):
+        data=parse_release(read_artifact(Path(release),"manifest.json",MAX_MANIFEST))
+        verify_service_runtime_pins(release,data)
+
     def _args(self,release,lane):
         row=self._row(release,lane);_,_,store=SERVICES[lane]
         args=[sys.executable,str(release/row["name"]),"--foundation-candidate",str(release),"--config",str(self.config)]
@@ -50,6 +63,7 @@ class DiagnosticBenchRuntime(TestHostRuntime):
 
     def setup_fresh(self,release):
         """Explicit initial migration of empty test-owned stores only."""
+        self._verify_runtime(release)
         for lane,(_,_,store) in SERVICES.items():
             if store is None:continue
             path=self.root/store
@@ -86,10 +100,11 @@ class DiagnosticBenchRuntime(TestHostRuntime):
         return self._state()==expected
 
     def activate(self,release):
+        self._verify_runtime(release)
         self.stop()
         try:
             for lane,(owner,foundation_lane,store) in SERVICES.items():
-                row=self._row(release,lane);foundation=self._row(release,foundation_lane)["version"]
+                row=self._row(release,lane);foundation=self._row(release,self._foundation_lane(release,lane))["version"]
                 doctor=subprocess.run([*self._args(release,lane),"doctor"],cwd=self.root,capture_output=True,text=True,check=True,timeout=20)
                 status=json.loads(doctor.stdout)
                 if not status["ready"] or (status["service"],status["version"],status["foundation_version"])!=(owner,row["version"],foundation):
@@ -112,7 +127,7 @@ class DiagnosticBenchRuntime(TestHostRuntime):
             if set(self.processes)!=set(SERVICES):return False
             for lane,(process,url) in self.processes.items():
                 if process.poll() is not None or url is None:return False
-                owner,foundation_lane,_=SERVICES[lane];version=self._row(release,lane)["version"];foundation=self._row(release,foundation_lane)["version"]
+                owner,foundation_lane,_=SERVICES[lane];version=self._row(release,lane)["version"];foundation=self._row(release,self._foundation_lane(release,lane))["version"]
                 for path in ("/healthz","/readyz"):
                     opener=self.https if url.startswith("https:") else self.http
                     with opener.open(url+path,timeout=3) as response:
