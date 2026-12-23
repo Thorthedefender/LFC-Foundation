@@ -269,3 +269,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.60 — exact attendance cohort selector:** [Evidence](docs/transactions/020.60-EXACT_ATTENDANCE_COHORT.md). Foundation59 / Staff28 / Reg24 / Website25 / Owner23; actual reviewed Windows attendance gateway and unchanged legacy selectors.
 
 **020.61 — local reviewed early CI check:** [Evidence](docs/transactions/020.61-LOCAL_REVIEWED_CI_CHECK_WAKE.md). Local trusted operator `wake-plan` and exact-manifest `request-check` enqueue an earlier normal approved CI check for the supervisor; durable replay protection, exclusive session deferral and recovery-first behavior. No Action dispatch, native remote command or production activation.
+
+**020.62 — dev.60 dedicated bench-check contract:** [Design and evidence](docs/transactions/020.62-BOUND_BENCH_CHECK_CONTRACT.md). Exact bound owner-device proof admits two new typed check request names; dedicated fixed loopback TLS review and queue lane does not dispatch Actions, approve or activate any release. Owning Master authorization and verified host adapter integration follow.
