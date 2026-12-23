@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "provider": "LFC-Foundation",
-  "provider_version": "0.1.0-dev.62",
+  "provider_version": "0.1.0-dev.65",
   "release_status": "development-candidate",
   "product_acceptance": "pending-owner",
   "edges": [
@@ -17,7 +17,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev62 adds exactly six Windows-only Staff single-proof dual-reviewed role-transition console POST routes. All other lane vocabularies and bound owner proof contracts remain unchanged. Independently reviewed exact consumer repins are required; historical exact consumer pins remain unchanged.",
+      "evidence": "Round 3 dev65 coordinates independently reviewed consumer runtime repins after dev63 manual and dev64 ordinary local QR pairing. Test-only audience/TTL/authority and existing provider/owner contracts preserved. Prior signed sequence8 remains immutable, local/physical acceptance independently required.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -34,7 +34,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev62 adds exactly six Windows-only Staff single-proof dual-reviewed role-transition console POST routes. All other lane vocabularies and bound owner proof contracts remain unchanged. Independently reviewed exact consumer repins are required; historical exact consumer pins remain unchanged.",
+      "evidence": "Round 3 dev65 coordinates independently reviewed consumer runtime repins after dev63 manual and dev64 ordinary local QR pairing. Test-only audience/TTL/authority and existing provider/owner contracts preserved. Prior signed sequence8 remains immutable, local/physical acceptance independently required.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -48,7 +48,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev62 adds exactly six Windows-only Staff single-proof dual-reviewed role-transition console POST routes. All other lane vocabularies and bound owner proof contracts remain unchanged. Independently reviewed exact consumer repins are required; historical exact consumer pins remain unchanged.",
+      "evidence": "Round 3 dev65 coordinates independently reviewed consumer runtime repins after dev63 manual and dev64 ordinary local QR pairing. Test-only audience/TTL/authority and existing provider/owner contracts preserved. Prior signed sequence8 remains immutable, local/physical acceptance independently required.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -62,7 +62,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev62 adds exactly six Windows-only Staff single-proof dual-reviewed role-transition console POST routes. All other lane vocabularies and bound owner proof contracts remain unchanged. Independently reviewed exact consumer repins are required; historical exact consumer pins remain unchanged.",
+      "evidence": "Round 3 dev65 coordinates independently reviewed consumer runtime repins after dev63 manual and dev64 ordinary local QR pairing. Test-only audience/TTL/authority and existing provider/owner contracts preserved. Prior signed sequence8 remains immutable, local/physical acceptance independently required.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -75,7 +75,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev62 adds exactly six Windows-only Staff single-proof dual-reviewed role-transition console POST routes. All other lane vocabularies and bound owner proof contracts remain unchanged. Independently reviewed exact consumer repins are required; historical exact consumer pins remain unchanged.",
+      "evidence": "Round 3 dev65 coordinates independently reviewed consumer runtime repins after dev63 manual and dev64 ordinary local QR pairing. Test-only audience/TTL/authority and existing provider/owner contracts preserved. Prior signed sequence8 remains immutable, local/physical acceptance independently required.",
       "rollback": "retain exact prior compatible tested artifact; no promotion or data overwrite"
     },
     {
@@ -90,7 +90,7 @@
       ],
       "status": "pending-consumer-runtime",
       "compatible_range": "exact-development-pin-only",
-      "evidence": "Foundation dev62 adds exactly six Windows-only Staff single-proof dual-reviewed role-transition console POST routes. All other lane vocabularies and bound owner proof contracts remain unchanged. Independently reviewed exact consumer repins are required; historical exact consumer pins remain unchanged.",
+      "evidence": "Round 3 dev65 coordinates independently reviewed consumer runtime repins after dev63 manual and dev64 ordinary local QR pairing. Test-only audience/TTL/authority and existing provider/owner contracts preserved. Prior signed sequence8 remains immutable, local/physical acceptance independently required.",
       "rollback": "retain former independently pinned artifacts; no promotion or data overwrite"
     }
   ]

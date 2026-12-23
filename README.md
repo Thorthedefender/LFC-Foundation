@@ -4,6 +4,8 @@ Upstream foundation for Louisiana Furry Convention, LLC: governance, architectur
 
 ## Status
 
+**Round 3 Foundation dev.65 — 021.03:** [Exact consumer candidate matrix for revised pairing](docs/transactions/021.03-ROUND3_PAIRING_CANDIDATE.md). New version records the reviewable six-edge compatibility matrix for manual/QR pairing; no changed authorization, route, schema or build scope. Earlier signed cohort and version pins stay immutable.
+
 **Round 3 Foundation dev.64 — 021.02:** [Local operator pairing QR](docs/transactions/021.02-LOCAL_PAIRING_QR.md). Canonical audience-bound ordinary TEST envelope, one-use replacement/expiry, private loopback SVG and terminal QR with exact pinned MIT generator and independent decode. Native scan/import and coordinated cohort follow separately; no Master or production authorization.
 
 **Round 3 Foundation dev.63 — 021.01:** [Short manual ordinary test pairing](docs/transactions/021.01-MANUAL_PAIRING_FALLBACK.md). Explicit nine-digit audience-bound local TEST fallback, five incorrect guesses, 120-second expiry, no repeats, unchanged 43-character access tokens; actual TLS and protected loopback tiles tested. Native clients and exact provider/cohort repins and QR UI follow separately. Existing signed sequence8 remains Foundation62, not silently upgraded.
