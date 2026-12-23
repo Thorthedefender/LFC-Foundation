@@ -42,6 +42,7 @@ public final class UnifiedBenchTest {
             AttendeeFlow.Account profile=flow.register("Synthetic unified attendee");require(profile.registered);
             List<AttendeeFlow.Tier> tiers=flow.catalog();require(tiers.size()==1);
             AttendeeFlow.Review review=flow.prepare(tiers.get(0).id,1,null);
+            try{flow.finishOrder();throw new IllegalStateException("Pending order was discarded");}catch(AttendeeFlow.UnresolvedOrderException expected){}
             require("captured".equals(flow.confirmPayment(review.order,true)));
             Map<?,?> line=(Map<?,?>)((List<?>)ac.orderLines(review.order).get("lines")).get(0);
             String credential=flow.badge(review.order,(String)line.get("hold_id"),1);
@@ -83,8 +84,13 @@ public final class UnifiedBenchTest {
             }finally{Files.deleteIfExists(folder.resolve("replacement.lfc"));Files.deleteIfExists(folder);}
             require("enrolled".equals(sc.enroll(a[12]).get("state")));
             require(sc.lease(a[12],300).containsKey("lease"));
+            require("confirmed".equals(flow.finishOrder()));
+            AttendeeFlow.Review second=flow.prepare(tiers.get(0).id,1,null);
+            require(!review.order.equals(second.order)&&second.total==review.total&&second.paymentRequired());
+            require("captured".equals(flow.confirmPayment(second.order,true)));
+            require("confirmed".equals(flow.finishOrder())&&flow.orderHistory().orders.size()==2&&!flow.orderHistory().truncated);
             flow.close();
         }
-        System.out.println("Shared provider actual native Android account, checkout, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease, staff program/vendor projections, scoped workboard task progress and public vendor/Website workflows passed.");
+        System.out.println("Shared provider actual native Android account, two final-receipt-gated distinct checkouts, badge, staff admission/duplicate, scoped lookup and signed replacement, device lease, staff program/vendor projections, scoped workboard task progress and public vendor/Website workflows passed.");
     }
 }
