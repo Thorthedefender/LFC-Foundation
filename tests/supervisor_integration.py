@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess,sys
 import os,time
+from contextlib import ExitStack
 from zipfile import ZipFile
 from argparse import Namespace
 
@@ -20,8 +21,9 @@ from bench_update.cache import GitHubBenchCache,CHANNEL
 from bench_update.connected_runtime import ConnectedBenchRuntime
 from bench_update.persistent_runtime import PersistentDiagnosticRuntime
 from bench_update.supervisor import BenchSupervisor
-from connected_bench_supervisor import session_arguments,watcher_lock,host_binding,supervised_status_enabled
-from native_bench.supervised_status import sealed_status_context,status_reader
+from connected_bench_supervisor import session_arguments,watcher_lock,host_binding,supervised_status_enabled,supervised_wake_enabled
+from native_bench.supervised_status import sealed_status_context,status_reader,sealed_wake_context
+from native_bench.supervised_wake import wake_control
 from bench_update.connected_runtime import connected_arguments
 from bench_update.github_source import SourceError
 
@@ -46,9 +48,11 @@ from test_ci_gate import POLICY,Reader,proof
 
 
 def run(cohort,public_key):
-    for selector in ("legacy","round2","round2-identity","round2-level0","round2-attendance"):
+    for selector in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake"):
         assert not supervised_status_enabled(["--cohort",selector])
-        assert supervised_status_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-level0","round2-attendance"))
+        assert supervised_status_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-level0","round2-attendance","round2-wake"))
+        assert not supervised_wake_enabled(["--cohort",selector])
+        assert supervised_wake_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector=="round2-wake")
     host="linux-x86_64-cpython312"
     data=verify_release(read_artifact(cohort,"manifest.json",MAX_MANIFEST),read_artifact(cohort,"manifest.ed25519",64),
         read_artifact(public_key.parent,public_key.name,32),channel=CHANNEL,host_platform=host)
@@ -80,10 +84,11 @@ def run(cohort,public_key):
             r=ConnectedBenchRuntime(d,public,host)
             if d.fresh:r.setup_fresh(baseline)
             return r
-        def supervised_probe(supervisor):
+        def supervised_probe(supervisor,*,wake=False):
             with supervisor.session_release(inherit_lock=True) as (active,lease):
                 _,args=connected_arguments(active)
-                if args[1] not in ("round2-level0","round2-attendance"):return
+                if args[1] not in ("round2-level0","round2-attendance","round2-wake"):return
+                wake=wake and args[1]=="round2-wake"
                 digest=host_binding(cache,root/"host")
                 journal=root/"host"/"state.json";before=journal.read_bytes()
                 lane_paths={lane:Path(args[args.index("--"+option)+1]) for lane,option in (
@@ -98,17 +103,56 @@ def run(cohort,public_key):
                         try:status_reader(os.dup(wrong),baseline if changed=="release" else active,paths);raise AssertionError("Invalid local status context accepted")
                         except (OSError,ValueError):pass
                 assert journal.read_bytes()==before
-                with sealed_status_context(root/"host",public,host,digest,active,lease) as fd:
-                    run=subprocess.run([sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*args,"--supervisor-status-fd",str(fd)],
-                          cwd=ROOT/"scripts",pass_fds=(fd,lease),timeout=180,capture_output=True,text=True)
+                with ExitStack() as context:
+                    fd=context.enter_context(sealed_status_context(root/"host",public,host,digest,active,lease))
+                    cmd=[sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*args,"--supervisor-status-fd",str(fd)]
+                    inherited=[fd,lease]
+                    if wake:
+                        # A read-only status context must never authorize queue;
+                        # the separate sealed purpose is also not a status descriptor.
+                        try:wake_control(os.dup(fd),active,lane_paths);raise AssertionError("Status context acquired wake authority")
+                        except (ValueError,OSError):pass
+                        for changed in ("binding","key","lease","provider","release","map"):
+                            actual_key=bytes(32) if changed=="key" else public
+                            actual_binding="0"*64 if changed=="binding" else digest
+                            actual_lease=0 if changed=="lease" else lease
+                            with sealed_wake_context(root/"host",actual_key,host,actual_binding,active,actual_lease) as wrong:
+                                paths={} if changed=="map" else dict(lane_paths)
+                                if changed=="provider":paths["staff-service"]=lane_paths["registration-service"]
+                                try:wake_control(os.dup(wrong),baseline if changed=="release" else active,paths);raise AssertionError("Invalid local wake context accepted")
+                                except (ValueError,OSError):pass
+                        # A valid adapter cannot outlive its inherited lease descriptor.
+                        local_lease=os.dup(lease)
+                        try:
+                            with sealed_wake_context(root/"host",public,host,digest,active,local_lease) as local_fd:
+                                adapter,ledger=wake_control(os.dup(local_fd),active,lane_paths)
+                                assert adapter.review()==supervisor.wake_plan()
+                                assert ledger==root/"host"/"owner-wake-ledger" and not ledger.exists()
+                        finally:os.close(local_lease)
+                        try:adapter.review();raise AssertionError("Closed wake lease admitted")
+                        except (ValueError,OSError):pass
+                        assert not (root/"host"/"wake-request.json").exists()
+                        wake_fd=context.enter_context(sealed_wake_context(root/"host",public,host,digest,active,lease))
+                        try:status_reader(os.dup(wake_fd),active,lane_paths);raise AssertionError("Wake context accepted as status authority")
+                        except (ValueError,OSError):pass
+                        cmd.extend(("--supervisor-wake-fd",str(wake_fd)));inherited.append(wake_fd)
+                    downloads=src.downloads
+                    run=subprocess.run(cmd,cwd=ROOT/"scripts",pass_fds=tuple(inherited),timeout=180,capture_output=True,text=True)
                     if run.returncode:raise AssertionError(run.stdout+run.stderr)
                     assert "Both exact bound owner clients read current committed" in run.stdout
+                    if wake:
+                        assert "Actual bound owner supervised wake review/queue" in run.stdout
+                        assert supervisor.mailbox.pending()["manifest_sha256"]==supervisor.wake_plan()["manifest_sha256"]
+                        assert (root/"host"/"owner-wake-ledger"/"owner-bench-check.sqlite3").is_file()
+                        assert supervisor.tick(wake_only=True)==("session-active",None) and src.downloads==downloads
                 assert journal.read_bytes()==before
                 assert supervisor.tick()==("session-active",None)
         r=runtime();s=BenchSupervisor(cache,policy,Reader(),root/"host",r,cert,key)
         try:
             first_result=s.tick();assert first_result[0]=="activated",first_result[0]
-            supervised_probe(s)
+            supervised_probe(s,wake=True)
+            wake_ledger=root/"host"/"owner-wake-ledger"/"owner-bench-check.sqlite3"
+            wake_ledger_hash=sha256(wake_ledger.read_bytes()).hexdigest() if wake_ledger.is_file() else None
             try:host_binding(cache,root/"host",runtime=root/"wrong-runtime",baseline=baseline);raise AssertionError("Wrong runtime accepted")
             except ReleaseError:pass
             assert not (root/"wrong-runtime").exists()
@@ -134,10 +178,12 @@ def run(cohort,public_key):
                     return subprocess.run([*cmd,*args],cwd=ROOT,timeout=30,capture_output=True)
                 reply=local_command("wake-plan")
                 assert reply.returncode==0,reply.stderr
-                plan=decode_canonical(reply.stdout.rstrip(b"\n"));request_id=new_id()
+                plan=decode_canonical(reply.stdout.rstrip(b"\n"))
+                existing=s.mailbox.pending()
+                request_id=existing["request_id"] if existing is not None else new_id()
                 assert plan==s.wake_plan()
                 bad=local_command("request-check","--request-id",new_id(),"--expected-manifest-sha256","0"*64)
-                assert bad.returncode==2 and s.mailbox.pending() is None
+                assert bad.returncode==2 and s.mailbox.pending()==existing
                 reply=local_command("request-check","--request-id",request_id,"--expected-manifest-sha256",plan["manifest_sha256"])
                 assert reply.returncode==0,reply.stderr
                 queued=decode_canonical(reply.stdout.rstrip(b"\n"))
@@ -163,6 +209,8 @@ def run(cohort,public_key):
             assert r.diagnostic.secret.reveal_bytes()==backup_key and r.continuity(state)
             assert s.tick()[0]=="current"
             supervised_probe(s)
+            if wake_ledger_hash is not None:
+                assert sha256(wake_ledger.read_bytes()).hexdigest()==wake_ledger_hash
             with s.session_release() as active:assert active.name.startswith("r-0000000002")
             assert r.continuity(state)
             with watcher_lock(root/"host"):

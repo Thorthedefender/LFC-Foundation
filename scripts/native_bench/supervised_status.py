@@ -1,4 +1,4 @@
-"""Local inherited read-only supervisor status context, never a network credential."""
+"""Local inherited purpose-specific sealed supervisor contexts; never network credentials."""
 from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
@@ -12,20 +12,30 @@ _FIELDS={"schema_version","host_root","key_hex","host_platform","binding_sha256"
 
 
 @contextmanager
-def sealed_status_context(root,key,host,binding,release,lease_fd):
+def _sealed_context(root,key,host,binding,release,lease_fd,*,wake=False):
     from lfc_foundation.values import encode_canonical
     from lfc_foundation.ecosystem.manifest import MAX_MANIFEST
     from lfc_foundation.release.artifacts import read_artifact
     value={"schema_version":1,"host_root":str(Path(root).resolve()),"key_hex":key.hex(),
         "host_platform":host,"binding_sha256":binding,"manifest_sha256":sha256(read_artifact(release,"manifest.json",MAX_MANIFEST)).hexdigest(),"lease_fd":lease_fd}
+    if wake:value["purpose"]="bench-check"
     if sys.platform!="linux":raise ValueError("Linux sealed supervisor descriptor required")
-    fd=os.memfd_create("lfc-supervised-status",os.MFD_ALLOW_SEALING|os.MFD_CLOEXEC)
+    fd=os.memfd_create("lfc-supervised-wake" if wake else "lfc-supervised-status",os.MFD_ALLOW_SEALING|os.MFD_CLOEXEC)
     try:
         raw=encode_canonical(value)
         if len(raw)>4096 or os.write(fd,raw)!=len(raw):raise ValueError("Invalid status context")
         fcntl.fcntl(fd,_ADD,_SEALS)
         yield fd
     finally:os.close(fd)
+
+
+def sealed_status_context(root,key,host,binding,release,lease_fd):
+    return _sealed_context(root,key,host,binding,release,lease_fd)
+
+
+def sealed_wake_context(root,key,host,binding,release,lease_fd):
+    """Separate purpose-scoped local descriptor; status-only cannot queue."""
+    return _sealed_context(root,key,host,binding,release,lease_fd,wake=True)
 
 
 def _private(path,kind):
@@ -35,7 +45,7 @@ def _private(path,kind):
     return info
 
 
-def status_reader(fd,release,provider_paths):
+def _read_context(fd,release,provider_paths,*,wake=False):
     """Load only after the verified cohort's Foundation runtime is imported."""
     from lfc_foundation.config import Config
     from lfc_foundation.values import decode_canonical
@@ -50,7 +60,9 @@ def status_reader(fd,release,provider_paths):
     if not 1<=size<=4096:raise ValueError("Invalid status context length")
     try:value=decode_canonical(os.pread(fd,size,0))
     finally:os.close(fd)
-    if type(value) is not dict or set(value)!=_FIELDS or type(value["schema_version"]) is not int or value["schema_version"]!=1:
+    fields=_FIELDS|({"purpose"} if wake else set())
+    if (type(value) is not dict or set(value)!=fields or type(value["schema_version"]) is not int
+            or value["schema_version"]!=1 or (wake and value["purpose"]!="bench-check")):
         raise ValueError("Invalid status context")
     root=Path(value["host_root"])
     if not root.is_absolute() or root.resolve()!=root:raise ValueError("Noncanonical status root")
@@ -92,4 +104,8 @@ def status_reader(fd,release,provider_paths):
         for lane,path in provider_paths.items():
             if Path(path).resolve()!=(current/rows[lane]).resolve():
                 raise ValueError("Status provider differs from committed cohort")
-    return updater
+    return updater,lease,value["manifest_sha256"]
+
+
+def status_reader(fd,release,provider_paths):
+    return _read_context(fd,release,provider_paths)[0]

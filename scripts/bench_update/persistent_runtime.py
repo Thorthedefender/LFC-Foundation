@@ -2,12 +2,13 @@
 from hashlib import sha256
 from pathlib import Path
 import os
-import ssl
+import json
+import subprocess
+from time import monotonic
 import sqlite3
 from contextlib import closing
 import stat
 import sys
-import urllib.request
 
 from lfc_foundation.ecosystem.bench import DiagnosticBenchRuntime,SERVICES
 from lfc_foundation.ecosystem.engine import protected_dir,write_new,sync_dir
@@ -16,6 +17,9 @@ from lfc_foundation.release.artifacts import read_artifact
 from lfc_foundation.security import SecretValue
 from lfc_foundation.recovery.health import verify_connection
 from lfc_foundation.values import encode_canonical,decode_canonical
+
+from .readiness import (STARTUP_SECONDS,DOCTOR_SECONDS,HEALTH_SECONDS,
+    read_startup,verify_endpoint,bounded_health,fixed_openers)
 
 CONFIG=b'{"schema_version":1,"profile":"test","log_level":"INFO"}'
 
@@ -46,6 +50,7 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
         self.fresh=not any(root.iterdir())
         if self.fresh:
             super().__init__(root,cert,key)
+            self.http,self.https=fixed_openers(self.cert)
             # Marker is published only after all fresh migrations succeed.
             return
         stored=decode_canonical(private_read(root,"runtime-marker.json",2048))
@@ -66,9 +71,7 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
         self.secret=SecretValue(raw)
         self.processes={}
         self.initial_versions={lane:self._row(baseline,lane)["version"] for lane,(_,_,store) in SERVICES.items() if store}
-        self.http=urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        self.https=urllib.request.build_opener(urllib.request.ProxyHandler({}),
-            urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(self.cert))))
+        self.http,self.https=fixed_openers(self.cert)
         self._verify_runtime(baseline)
         for _,(owner,_,store) in SERVICES.items():
             if store is not None:
@@ -90,6 +93,48 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
         original=super()._args(release,lane)
         launcher=Path(__file__).with_name("diagnostic_child.py").absolute()
         return [sys.executable,"-E",str(launcher),str(os.getpid()),*original[1:]]
+
+    def activate(self,release):
+        """Exact local diagnostics with bounded complete-line startup readiness."""
+        self._verify_runtime(release)
+        self.stop()
+        try:
+            for lane,(owner,_,store) in SERVICES.items():
+                row=self._row(release,lane)
+                foundation=self._row(release,self._foundation_lane(release,lane))["version"]
+                args=self._args(release,lane)
+                doctor=subprocess.run([*args,"doctor"],cwd=self.root,capture_output=True,
+                    text=True,check=True,timeout=DOCTOR_SECONDS)
+                status=json.loads(doctor.stdout)
+                if (type(status) is not dict or status.get("ready") is not True or
+                    (status.get("service"),status.get("version"),status.get("foundation_version"))!=(owner,row["version"],foundation)):
+                    raise ReleaseError("Diagnostic service or schema readiness mismatch")
+                tls=lane in ("website-service","owner-service")
+                if lane=="website-service":args+=["--cert",str(self.cert),"--key",str(self.key)]
+                if lane=="owner-service":args+=["--test-tls-cert",str(self.cert),"--test-tls-key",str(self.key)]
+                process=subprocess.Popen([*args,"serve"],cwd=self.root,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+                self.processes[lane]=(process,None)
+                port=read_startup(process,deadline=monotonic()+STARTUP_SECONDS)
+                self.processes[lane]=(process,("https" if tls else "http")+"://127.0.0.1:"+str(port))
+            if not self.health(release):raise ReleaseError("Bounded diagnostic health failed")
+        except Exception:
+            self.stop()
+            raise
+
+    def health(self,release):
+        if release is None:return not self.processes
+        def probe(deadline):
+            if set(self.processes)!=set(SERVICES):raise ReleaseError("Missing diagnostic service")
+            for lane,(process,url) in self.processes.items():
+                if process.poll() is not None or url is None:raise ReleaseError("Diagnostic process unavailable")
+                owner,_,_=SERVICES[lane]
+                expected=(owner,self._row(release,lane)["version"],self._row(release,self._foundation_lane(release,lane))["version"])
+                opener=self.https if url.startswith("https:") else self.http
+                for route in ("/healthz","/readyz"):
+                    remaining=deadline-monotonic()
+                    if remaining<=0:raise ReleaseError("Diagnostic readiness deadline")
+                    verify_endpoint(opener,url+route,expected,min(3,remaining))
+        return bounded_health(probe,seconds=HEALTH_SECONDS)
 
     def setup_fresh(self,release):
         if not self.fresh:raise ReleaseError("Existing synthetic runtime cannot be initialized again")

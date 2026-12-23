@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import json,select,sys,os,stat
 from native_bench.providers import build_providers
-from native_bench import round2_cohort,identity_cohort,attendance_cohort
+from native_bench import round2_cohort,identity_cohort,attendance_cohort,wake_cohort
 
 PINNED={
     "staff":"0daaa0a75f244d82ba0ea52dadb724f265783fd503d97b5ab4174f9ca3b9c394",
@@ -95,10 +95,15 @@ def run(args):
     elif args.owner_bind_ipv6 or args.owner_inventory:raise ValueError("Exact owner service required.")
     status_context=None
     if getattr(args,"supervisor_status_fd",None) is not None:
-        if owner_binding is None or args.cohort not in ("round2-level0","round2-attendance"):
+        if owner_binding is None or args.cohort not in ("round2-level0","round2-attendance","round2-wake"):
             raise ValueError("Supervised status requires exact bound owner cohort")
         status_context=(args.supervisor_status_fd,args.foundation,{
             "staff-service":args.staff,"registration-service":args.reg,"website-service":args.website,"owner-service":args.owner_service})
+    wake_context=None
+    if getattr(args,"supervisor_wake_fd",None) is not None:
+        if owner_binding is None or args.cohort!="round2-wake" or status_context is None or args.supervisor_wake_fd==args.supervisor_status_fd:
+            raise ValueError("Distinct supervised wake context requires exact new bound owner cohort")
+        wake_context=(args.supervisor_wake_fd,args.foundation,status_context[2])
     if not 60<=args.lifetime<=900:raise ValueError("Test lifetime must be 60–900 seconds.")
     if args.self_test:
         if sys.flags.optimize:raise ValueError("Account self-test requires enabled assertions.")
@@ -108,13 +113,13 @@ def run(args):
         if args.windows_paired_probe or args.android_jar or args.android_paired_probe or not args.bind or not args.client or args.output is None or not sys.stdin.isatty() or not sys.stdout.isatty():
             raise ValueError("Explicit private bind/client allowlist, new output and interactive local terminal required.")
         binding=(args.bind,tuple(args.client),args.lifetime,False)
-    attendance=args.cohort=="round2-attendance"
-    identity=args.cohort in ("round2-identity","round2-level0","round2-attendance")
+    attendance=args.cohort in ("round2-attendance","round2-wake")
+    identity=args.cohort in ("round2-identity","round2-level0","round2-attendance","round2-wake")
     current=args.cohort!="legacy"
-    cohort=attendance_cohort if attendance else identity_cohort if identity else round2_cohort
+    cohort=wake_cohort if args.cohort=="round2-wake" else attendance_cohort if attendance else identity_cohort if identity else round2_cohort
     foundation=cohort.FOUNDATION if current else FOUNDATION
     providers=cohort.PROVIDERS if current else PINNED
-    owner_digest=(cohort.LEVEL0_OWNER if args.cohort in ("round2-level0","round2-attendance") else cohort.OWNER) if current else OWNER_SERVICE
+    owner_digest=(cohort.LEVEL0_OWNER if args.cohort in ("round2-level0","round2-attendance","round2-wake") else cohort.OWNER) if current else OWNER_SERVICE
     promotion=(args.promotion_baseline,args.promotion_baseline_key,args.promotion_candidate,args.promotion_candidate_key)
     level0=None
     if any(promotion) or args.owner_candidate_inventory is not None:
@@ -133,7 +138,7 @@ def run(args):
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
         website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
-        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance) as state:
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=args.cohort=="round2-wake") as state:
             if args.self_test:
                 from native_bench.account_selftest import verify_gateway
                 verify_gateway(state,root,windows_probe=args.windows_paired_probe,android_jar=args.android_jar,android_probe=args.android_paired_probe)
@@ -153,12 +158,13 @@ def run(args):
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     for name in ("foundation","staff","reg","website"):p.add_argument("--"+name,type=Path,required=True)
-    p.add_argument("--cohort",choices=("legacy","round2","round2-identity","round2-level0","round2-attendance"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
+    p.add_argument("--cohort",choices=("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
     p.add_argument("--self-test",action="store_true");p.add_argument("--windows-paired-probe",type=Path,help="Optional local compiled C++ probe; self-test only.");p.add_argument("--android-jar",type=Path);p.add_argument("--android-paired-probe",type=Path);p.add_argument("--tiles",action="store_true",help="Onsite literal-loopback browser tiles instead of SSH menu.");p.add_argument("--bind");p.add_argument("--client",action="append",default=[])
     p.add_argument("--output",type=Path);p.add_argument("--lifetime",type=int,default=900)
     p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)
     p.add_argument("--owner-candidate-inventory",type=Path)
     p.add_argument("--supervisor-status-fd",type=int,help="Inherited sealed local supervisor context only.")
+    p.add_argument("--supervisor-wake-fd",type=int,help="Distinct inherited purpose-sealed wake context only.")
     for option in ("promotion-baseline","promotion-baseline-key","promotion-candidate","promotion-candidate-key"):p.add_argument("--"+option,type=Path)
     try:run(p.parse_args())
     except KeyboardInterrupt:pass
