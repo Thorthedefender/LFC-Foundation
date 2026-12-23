@@ -33,6 +33,26 @@ def verify_owner(state):
         assert reg["finance"]["captured_minor"]==2000 and reg["synthetic_only"] is True
         assert "Synthetic connected attendee" not in json.dumps(report)
     assert invoke("android","summary-status",{"session":sessions["windows"]})[0]==403
+    reader=state.get("supervised_update_reader")
+    if reader is not None:
+        expected=reader.report()
+        assert expected["status"]=="available" and expected["current"] is not None
+        for c in devices:
+            code,envelope=invoke(c,"update-status",{"session":sessions[c]})
+            assert code==200 and envelope["update"]==expected
+            assert envelope["org_id"]==state["org"] and envelope["event_id"]==state["event"]
+            assert envelope["update"]["live_health_verified"] is False
+            assert str(reader.root) not in json.dumps(envelope) and reader.public_key.hex() not in json.dumps(envelope)
+        assert invoke("android","update-status",{"session":sessions["windows"]})[0]==403
+        with reader.locked() as locked:
+            assert locked
+            code,envelope=invoke("windows","update-status",{"session":sessions["windows"]})
+            assert code==200 and envelope["update"]["status"]=="busy"
+            assert envelope["update"]["current"] is None
+        assert reader.report()==expected
+        print("Both exact bound owner clients read current committed supervised journal; busy, wrong session and redaction verified.")
+    elif state.get("hr_identity"):
+        assert invoke("windows","update-status",{"session":sessions["windows"]})[0]==503
     # Actual ordinary gateway-issued staff bearer cannot authorize owner challenges.
     endpoint=urlsplit(ordinary.origin)
     con=HTTPSConnection(endpoint.hostname,endpoint.port,context=ssl.create_default_context(cafile=str(ordinary.certificate.with_suffix(".pem"))),timeout=4)

@@ -26,6 +26,7 @@ from bench_update.connected_runtime import ConnectedBenchRuntime,connected_argum
 from bench_update.github_source import GitHubReleaseSource
 from bench_update.persistent_runtime import PersistentDiagnosticRuntime,private_read
 from bench_update.supervisor import BenchSupervisor
+from native_bench.supervised_status import sealed_status_context
 
 
 @contextmanager
@@ -115,6 +116,10 @@ def session_arguments(release,args):
     return cmd
 
 
+def supervised_status_enabled(cmd):
+    return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1]=="round2-level0"
+
+
 def execute(args):
     if probe(Path.cwd())["candidate_host_platform"]!=args.host_platform:
         raise ReleaseError("Actual benchmark architecture/ABI mismatch")
@@ -123,11 +128,14 @@ def execute(args):
     cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
     if args.command=="session":
         # State verification only; the real runtime is owned by the watcher.
-        host_binding(cache,args.host_root)
+        binding=host_binding(cache,args.host_root)
         supervisor=BenchSupervisor(cache,b"",None,args.host_root,TestHostRuntime(),None,None)
         with supervisor.session_release(inherit_lock=True) as (release,lease_fd):
-            return run([sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*session_arguments(release,args)],
-                cwd=ROOT,pass_fds=(lease_fd,),check=False).returncode
+            cmd=[sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*session_arguments(release,args)]
+            if supervised_status_enabled(cmd):
+                with sealed_status_context(args.host_root,key,args.host_platform,binding,release,lease_fd) as fd:
+                    return run([*cmd,"--supervisor-status-fd",str(fd)],cwd=ROOT,pass_fds=(lease_fd,fd),check=False).returncode
+            return run(cmd,cwd=ROOT,pass_fds=(lease_fd,),check=False).returncode
     policy=exact_file(args.ci_policy,MAX_MANIFEST,args.ci_policy_sha256)
     _policy(policy) # fail closed before network reads or runtime initialization
     baseline=args.baseline.absolute()
