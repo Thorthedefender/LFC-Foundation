@@ -89,7 +89,7 @@ class StatusRelay(HTTPServer):
     def handle_error(self,request,client_address):pass
 
 
-def serve(profile_path,profile_sha,config_path,config_sha,cert_sha,key_path):
+def prepare(profile_path,profile_sha,config_path,config_sha,cert_sha,key_path,*,require_ready=True):
     profile_path=Path(profile_path).absolute()
     profile=load_profile(profile_path,expected_sha=profile_sha)
     public=_exact(profile.trusted,profile.trusted_sha,32)
@@ -126,15 +126,21 @@ def serve(profile_path,profile_sha,config_path,config_sha,cert_sha,key_path):
     tls=TlsServerPolicy(cert,key_path)
     reader=Reader(profile_path,profile_sha,profile,public)
     # Verify an existing bound journal before even opening a listener.
-    initial=reader.report()
-    require(initial["status"]=="available" and initial["current"] is not None and not initial["blocked"])
+    if require_ready:
+        initial=reader.report()
+        require(initial["status"]=="available" and initial["current"] is not None and not initial["blocked"])
     def recheck():
         require(_exact(config_path,config_sha,8192,private=True)==config_raw
                 and private_read(proof_path.parent,proof_path.name,128)==secret_bytes
                 and read_artifact(cert.parent,cert.name,16384)==cert_raw
                 and private_read(key_path.parent,key_path.name,16384)==key_raw)
-    with StatusRelay(reader,SecretValue(secret_bytes),tls,org,event,port,recheck) as server:
-        print(json.dumps({"profile":"test","status":"readonly-master-status-relay","origin":config["origin"],
+    return reader,SecretValue(secret_bytes),tls,org,event,port,recheck,config["origin"]
+
+
+def serve(profile_path,profile_sha,config_path,config_sha,cert_sha,key_path):
+    reader,secret,tls,org,event,port,recheck,origin=prepare(profile_path,profile_sha,config_path,config_sha,cert_sha,key_path)
+    with StatusRelay(reader,secret,tls,org,event,port,recheck) as server:
+        print(json.dumps({"profile":"test","status":"readonly-master-status-relay","origin":origin,
                           "org_id":org,"event_id":event,"actual_deployment_authorized":False},sort_keys=True),flush=True)
         def stop(_signum,_frame):raise KeyboardInterrupt
         signal.signal(signal.SIGTERM,stop)

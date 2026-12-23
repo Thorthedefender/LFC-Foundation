@@ -72,12 +72,19 @@ def main(argv=None):
     service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
     service_plan.add_argument("--output-dir",type=Path,required=True)
     modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
-    relay=modes.add_parser("owner-status-relay",help="Separate private read-only Master TEST status provider")
-    relay.add_argument("--expected-profile-sha256",required=True)
-    relay.add_argument("--status-config",required=True,type=Path)
-    relay.add_argument("--expected-status-config-sha256",required=True)
-    relay.add_argument("--status-certificate-sha256",required=True)
-    relay.add_argument("--status-tls-key",required=True,type=Path)
+    def relay_arguments(relay):
+        relay.add_argument("--expected-profile-sha256",required=True)
+        relay.add_argument("--status-config",required=True,type=Path)
+        relay.add_argument("--expected-status-config-sha256",required=True)
+        relay.add_argument("--status-certificate-sha256",required=True)
+        relay.add_argument("--status-tls-key",required=True,type=Path)
+    relay_arguments(modes.add_parser("owner-status-relay",help="Separate private read-only Master TEST status provider"))
+    relay_plan=modes.add_parser("owner-status-service-plan",help="Export independent TEST relay unit only; no installation")
+    relay_arguments(relay_plan)
+    relay_plan.add_argument("--output-dir",required=True,type=Path)
+    for mode in ("owner-status-service-status","owner-status-service-start","owner-status-service-stop"):
+        relay_arguments(modes.add_parser(mode))
+
 
     boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
     boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
@@ -104,6 +111,11 @@ def main(argv=None):
                 "baseline_manifest_sha256":profile.baseline_sha,"ci_policy_configured":profile.ci_policy is not None,
                 "generation_review_configured":profile.migration_sha is not None,"owner_session_configured":profile.owner_bind is not None,
                 "actual_target_approval":False,"deployment_authorized":False},sort_keys=True))
+            return 0
+        if args.mode.startswith("owner-status-service-"):
+            from owner_status_service import service_command as relay_service
+            print(json.dumps(relay_service(args.mode,args.profile,args.expected_profile_sha256,args.status_config,args.expected_status_config_sha256,
+                args.status_certificate_sha256,args.status_tls_key,getattr(args,"output_dir",None)),sort_keys=True))
             return 0
         if args.mode=="owner-status-relay":
             from owner_status_relay import serve
