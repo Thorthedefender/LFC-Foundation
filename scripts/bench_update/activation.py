@@ -8,7 +8,7 @@ from hashlib import sha256
 from http.server import BaseHTTPRequestHandler,HTTPServer
 from pathlib import Path
 from threading import Thread
-import re
+import re,sys
 
 from lfc_foundation.config import Config
 from lfc_foundation.ecosystem.engine import HostUpdater,TestHostRuntime
@@ -17,6 +17,7 @@ from lfc_foundation.ecosystem.transport import FixedTlsSource
 from lfc_foundation.release.artifacts import read_artifact
 from lfc_foundation.security import TlsServerPolicy,TlsClientPolicy
 from .cache import GitHubBenchCache,CHANNEL
+from .reports import record_safely,release_details
 
 HEX=re.compile(r"[a-f0-9]{64}")
 
@@ -54,8 +55,24 @@ def staged_mirror(cache,approved_manifest,cert,key):
     with Mirror(("127.0.0.1",0),Handler) as server:
         server.authority=f"127.0.0.1:{server.server_port}"
         thread=Thread(target=server.serve_forever,daemon=True);thread.start()
-        try:yield FixedTlsSource("https://"+server.authority,CHANNEL,TlsClientPolicy(ca_file=Path(cert).absolute()))
+        try:yield FixedTlsSource("https://"+server.authority,CHANNEL,TlsClientPolicy(ca_file=Path(cert).absolute())),data
         finally:server.shutdown();thread.join(3)
+
+class ReportingHostUpdater(HostUpdater):
+    """Capture the journaled candidate inside the existing updater recovery lock."""
+
+    recovery_seen=False
+    recovered_release=None
+
+    def _recover(self,state):
+        self.recovery_seen=True
+        try:
+            _,manifest=self._existing(state["pending"]["candidate"])
+            self.recovered_release=release_details(manifest)
+        except (ReleaseError,OSError,ValueError,TypeError,KeyError):
+            # The recovery itself must not depend on report metadata.
+            self.recovered_release=None
+        return super()._recover(state)
 
 def activate_cached(cache,approved_manifest,host_root,runtime,cert,key):
     """Exact local approval selects an immutable stage then uses HostUpdater lock.
@@ -64,7 +81,22 @@ def activate_cached(cache,approved_manifest,host_root,runtime,cert,key):
     lifecycle; this does not install a service manager or authorize actual deployment.
     """
     if not isinstance(runtime,TestHostRuntime):raise ReleaseError("Explicit synthetic runtime required.")
-    with staged_mirror(cache,approved_manifest,cert,key) as source:
-        updater=HostUpdater(Config(profile="test"),host_root,source,cache.key,CHANNEL,cache.host,runtime,clock=cache.clock)
-        result=updater.poll_once()
-        return result,updater.report()
+    attempted=None
+    try:
+        with staged_mirror(cache,approved_manifest,cert,key) as (source,manifest):
+            attempted=release_details(manifest)
+            updater=ReportingHostUpdater(Config(profile="test"),host_root,source,cache.key,CHANNEL,cache.host,runtime,clock=cache.clock)
+            result=updater.poll_once()
+            if updater.recovery_seen:attempted=updater.recovered_release
+            elif result=="manual-recovery-required":attempted=None
+            status=updater.report()
+    except (ReleaseError,OSError,ValueError):
+        if type(cache) is GitHubBenchCache:
+            if not record_safely(cache.root/"reports","host-updater",cache.host,"activation-error",attempted):
+                print("Local activation report unavailable.",file=sys.stderr)
+        raise
+    # Report the attempted signed version even if the current release rolled back.
+    # Report failure cannot change the observed updater outcome.
+    if not record_safely(cache.root/"reports","host-updater",cache.host,result,attempted):
+        print("Local activation report unavailable.",file=sys.stderr)
+    return result,status
