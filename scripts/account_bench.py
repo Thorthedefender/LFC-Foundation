@@ -7,6 +7,8 @@ from argparse import ArgumentParser
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from subprocess import run as run_child
+import re
 import json,select,sys,os,stat
 from native_bench.providers import build_providers
 from native_bench import round2_cohort,identity_cohort,attendance_cohort,wake_cohort,department_cohort,role_cohort,pairing_cohort
@@ -96,7 +98,38 @@ def menu(gateway,output,owner=None,website=None):
             except (ValueError,RuntimeError):print("Code unavailable or capacity reached.",flush=True)
     print("Synthetic server stopping. Public trust export contains no credentials.",flush=True)
 
+def reviewed_pins(args):
+    """Separate host trust verification; no host Foundation import in this process."""
+    expected=getattr(args,"reviewed_manifest_sha256",None)
+    key=getattr(args,"reviewed_key_hex",None);host=getattr(args,"reviewed_host_platform",None)
+    present=any(x is not None for x in (expected,key,host))
+    if args.cohort!="round3-reviewed-pairing":
+        if present:raise ValueError("Reviewed manifest inputs require the reviewed adapter")
+        return None
+    if (type(expected) is not str or not re.fullmatch(r"[a-f0-9]{64}",expected)
+            or type(key) is not str or not re.fullmatch(r"[a-f0-9]{64}",key) or type(host) is not str):
+        raise ValueError("Independent exact TEST manifest and child trust required")
+    if args.self_test and args.owner_service is None:
+        raise ValueError("Reviewed connected self-test requires the complete owner lane")
+    root=args.foundation.absolute()
+    helper=Path(__file__).resolve().with_name("reviewed_pairing_projection.py")
+    result=run_child([sys.executable,"-E",str(helper),"--release",str(root),
+            "--manifest-sha256",expected,"--trusted-key-hex",key,"--host-platform",host],
+            capture_output=True,timeout=45,check=False)
+    if result.returncode!=0 or len(result.stdout)>8192:raise ValueError("Reviewed connected artifact verification denied")
+    value=json.loads(result.stdout)
+    if set(value)!={"foundation","providers"} or set(value["providers"])!={"staff","reg","website","owner-service"}:
+        raise ValueError("Invalid reviewed connected artifact projection")
+    for name,row in value["providers"].items():
+        path=getattr(args,name.replace("-","_"))
+        if path is None and name=="owner-service":continue
+        if path is None or path.absolute()!=root/row["name"]:
+            raise ValueError("Reviewed provider path differs from signed lane")
+    return value
+
 def run(args):
+    reviewed=reviewed_pins(args)
+    cohort_name="round3-pairing" if reviewed is not None else args.cohort
     owner_binding=None
     if args.owner_service is not None:
         if args.tiles:raise ValueError("Master enrollment/proof display is SSH terminal only, never browser tiles.")
@@ -109,13 +142,13 @@ def run(args):
     elif args.owner_bind_ipv6 or args.owner_inventory:raise ValueError("Exact owner service required.")
     status_context=None
     if getattr(args,"supervisor_status_fd",None) is not None:
-        if owner_binding is None or args.cohort not in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing"):
+        if owner_binding is None or cohort_name not in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing"):
             raise ValueError("Supervised status requires exact bound owner cohort")
         status_context=(args.supervisor_status_fd,args.foundation,{
             "staff-service":args.staff,"registration-service":args.reg,"website-service":args.website,"owner-service":args.owner_service})
     wake_context=None
     if getattr(args,"supervisor_wake_fd",None) is not None:
-        if owner_binding is None or args.cohort not in ("round2-wake","round2-department","round2-role","round3-pairing") or status_context is None or args.supervisor_wake_fd==args.supervisor_status_fd:
+        if owner_binding is None or cohort_name not in ("round2-wake","round2-department","round2-role","round3-pairing") or status_context is None or args.supervisor_wake_fd==args.supervisor_status_fd:
             raise ValueError("Distinct supervised wake context requires exact new bound owner cohort")
         wake_context=(args.supervisor_wake_fd,args.foundation,status_context[2])
     if not 60<=args.lifetime<=900:raise ValueError("Test lifetime must be 60–900 seconds.")
@@ -127,13 +160,17 @@ def run(args):
         if args.windows_paired_probe or args.android_jar or args.android_paired_probe or not args.bind or not args.client or args.output is None or not sys.stdin.isatty() or not sys.stdout.isatty():
             raise ValueError("Explicit private bind/client allowlist, new output and interactive local terminal required.")
         binding=(args.bind,tuple(args.client),args.lifetime,False)
-    attendance=args.cohort in ("round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
-    identity=args.cohort in ("round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
-    current=args.cohort!="legacy"
-    cohort=pairing_cohort if args.cohort=="round3-pairing" else role_cohort if args.cohort=="round2-role" else department_cohort if args.cohort=="round2-department" else wake_cohort if args.cohort=="round2-wake" else attendance_cohort if attendance else identity_cohort if identity else round2_cohort
+    attendance=cohort_name in ("round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
+    identity=cohort_name in ("round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
+    current=cohort_name!="legacy"
+    cohort=pairing_cohort if cohort_name=="round3-pairing" else role_cohort if cohort_name=="round2-role" else department_cohort if cohort_name=="round2-department" else wake_cohort if cohort_name=="round2-wake" else attendance_cohort if attendance else identity_cohort if identity else round2_cohort
     foundation=cohort.FOUNDATION if current else FOUNDATION
     providers=cohort.PROVIDERS if current else PINNED
-    owner_digest=(cohort.LEVEL0_OWNER if args.cohort in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing") else cohort.OWNER) if current else OWNER_SERVICE
+    owner_digest=(cohort.LEVEL0_OWNER if cohort_name in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing") else cohort.OWNER) if current else OWNER_SERVICE
+    if reviewed is not None:
+        foundation=reviewed["foundation"]
+        providers={name:reviewed["providers"][name]["sha256"] for name in ("staff","reg","website")}
+        owner_digest=reviewed["providers"]["owner-service"]["sha256"]
     promotion=(args.promotion_baseline,args.promotion_baseline_key,args.promotion_candidate,args.promotion_candidate_key)
     level0=None
     if any(promotion) or args.owner_candidate_inventory is not None:
@@ -152,8 +189,9 @@ def run(args):
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
         website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
-        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=args.cohort in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=args.cohort in ("round2-department","round2-role","round3-pairing"),role_cohort=args.cohort in ("round2-role","round3-pairing")) as state:
-            state["pairing_cohort"]=args.cohort=="round3-pairing"
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=cohort_name in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=cohort_name in ("round2-department","round2-role","round3-pairing"),role_cohort=cohort_name in ("round2-role","round3-pairing")) as state:
+            state["pairing_cohort"]=cohort_name=="round3-pairing"
+            if reviewed is not None:state["reviewed_provider_versions"]={name:row["version"] for name,row in reviewed["providers"].items()}
             if args.self_test:
                 from native_bench.account_selftest import verify_gateway
                 verify_gateway(state,root,windows_probe=args.windows_paired_probe,android_jar=args.android_jar,android_probe=args.android_paired_probe)
@@ -173,9 +211,10 @@ def run(args):
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
     for name in ("foundation","staff","reg","website"):p.add_argument("--"+name,type=Path,required=True)
-    p.add_argument("--cohort",choices=("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
+    p.add_argument("--cohort",choices=("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing","round3-reviewed-pairing"),default="legacy",help="Explicit exact development cohort; legacy default preserves original kit.")
     p.add_argument("--self-test",action="store_true");p.add_argument("--windows-paired-probe",type=Path,help="Optional local compiled C++ probe; self-test only.");p.add_argument("--android-jar",type=Path);p.add_argument("--android-paired-probe",type=Path);p.add_argument("--tiles",action="store_true",help="Onsite literal-loopback browser tiles instead of SSH menu.");p.add_argument("--bind");p.add_argument("--client",action="append",default=[])
     p.add_argument("--output",type=Path);p.add_argument("--lifetime",type=int,default=900)
+    p.add_argument("--reviewed-manifest-sha256");p.add_argument("--reviewed-key-hex");p.add_argument("--reviewed-host-platform")
     p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)
     p.add_argument("--owner-candidate-inventory",type=Path)
     p.add_argument("--supervisor-status-fd",type=int,help="Inherited sealed local supervisor context only.")

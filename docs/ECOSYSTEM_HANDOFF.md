@@ -85,3 +85,10 @@ F65/Staff33/Reg28/Website30/Owner27, Windows31/Android25 and
 Master Windows19/Android17 verified as a separate disposable sequence9.
 Round 2 physical results are retained; no current hardware acceptance,
 stable owner key, GitHub Actions or production authorization is implied.
+
+**Round 3 next host-only witness:** [reviewed compatible adapter and Website31](transactions/021.07-SIGNED_REVIEWED_COMPATIBLE_ADAPTER.md).
+Existing sequence9 exact coordinated pairing checkpoint remains unchanged.
+Website31's responsive presentation retains F65/Staff33/Reg28 pins.
+The stable ephemeral TEST normal-watcher changed service bytes under
+one fixed adapter; this is not the next distributable signed native
+cohort or actual Pi/GitHub test.

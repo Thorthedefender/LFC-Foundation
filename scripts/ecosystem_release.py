@@ -19,13 +19,15 @@ from lfc_foundation.ecosystem.native_p256 import public_point,issue_p256_signatu
 from lfc_foundation.release.artifacts import MAX_ARTIFACT,read_artifact
 from bench_update.test_signing import read_test_signer
 from bench_update.atomic_publish import publish_no_replace
+from bench_update.reviewed_adapter import recipe_checks,projection,declaration
 
 
 def _recipe(recipe):
     spec=json.loads(recipe.read_text())
-    if type(spec) is not dict or set(spec)!={"components","checks"} or set(spec["components"])!=set(LANES):raise ValueError("Exact component recipe and evidence required.")
+    if type(spec) is not dict or set(spec) not in ({"components","checks"},{"components","checks","connected_adapter"}) or set(spec["components"])!=set(LANES):raise ValueError("Exact component recipe and evidence required.")
     for entry in spec["components"].values():
         if type(entry) is not dict or set(entry)!={"file","sha256","version","source_commit"}:raise ValueError("Exact independent file and hash required.")
+    recipe_checks(spec["checks"],spec.get("connected_adapter"))
     return spec
 
 def _assemble(spec,output,channel,host,sequence,signers=None):
@@ -37,13 +39,16 @@ def _assemble(spec,output,channel,host,sequence,signers=None):
         if sha256(raw).hexdigest()!=entry["sha256"]:raise ValueError("Recipe artifact differs from reviewed bytes.")
         write_new(output/source.name,raw)
         components[lane]={"name":source.name,"version":entry["version"],"source_commit":entry["source_commit"]}
-    evidence=compatibility_evidence(output,components,spec["checks"])
+    evidence=compatibility_evidence(output,components,recipe_checks(spec["checks"],spec.get("connected_adapter")))
     private,companion=signers if signers is not None else (Ed25519PrivateKey.generate(),ec.generate_private_key(ec.SECP256R1()))
     public=private.public_key().public_bytes_raw()
     moment=datetime.now(timezone.utc).replace(microsecond=0)
     raw=build_release(output,release_id=new_id(),sequence=sequence,channel=channel,approval_id=new_id(),created_at=format_timestamp(moment),
         expires_at=format_timestamp(moment+timedelta(days=1)),host_platform=host,public_key=public,compatibility_sha256=sha256(evidence).hexdigest(),components=components)
-    verify_service_runtime_pins(output,parse_release(raw))
+    parsed=parse_release(raw)
+    verify_service_runtime_pins(output,parsed)
+    validated=verify_compatibility(evidence,parsed)
+    if declaration(validated) is not None:projection(output,parsed,validated)
     signature=sign_release(raw,SecretValue(private.private_bytes_raw()),profile="test")
     write_new(output/"native-p256-test-public-key.bin",public_point(companion))
     for lane in ("staff-windows","attendee-staff-android","owner-windows","owner-android"):
@@ -91,7 +96,8 @@ def verify(directory,public_key,channel,host,require_native_receipts=False,p256_
     directory=directory.absolute();public=public_key.read_bytes();raw=read_artifact(directory,"manifest.json",128*1024)
     sig=read_artifact(directory,"manifest.ed25519",64);evidence=read_artifact(directory,"compatibility.json",128*1024)
     result=verify_release(raw,sig,public,channel=channel,host_platform=host)
-    verify_artifacts(directory,result);verify_compatibility(evidence,result);verify_service_runtime_pins(directory,result)
+    verify_artifacts(directory,result);validated=verify_compatibility(evidence,result);verify_service_runtime_pins(directory,result)
+    if declaration(validated) is not None:projection(directory,result,validated)
     from time import time
     lanes=("staff-windows","attendee-staff-android","owner-windows","owner-android")
     receipt_names=[lane+extension for lane in lanes for extension in (".offer.json",".offer.ed25519")]

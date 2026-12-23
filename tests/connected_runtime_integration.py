@@ -25,6 +25,7 @@ from lfc_foundation.values import new_id,format_timestamp,encode_canonical
 from bench_update.cache import GitHubBenchCache,CHANNEL
 from bench_update.automatic import auto_once
 from bench_update.connected_runtime import ConnectedBenchRuntime,connected_arguments
+from bench_update.reviewed_adapter import SELECTOR,MARKER
 from bench_update.reports import BenchReportLog, record_safely
 from test_ci_gate import Reader,POLICY,proof
 from test_github_bench_release import Source
@@ -40,7 +41,7 @@ def execute(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
     verify_compatibility(read_artifact(cohort,"compatibility.json",MAX_MANIFEST),meta)
     verify_artifacts(cohort,meta)
     _,arguments=connected_arguments(cohort)
-    assert arguments[1] in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
+    assert arguments[1] in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing",SELECTOR)
     with TemporaryDirectory(prefix="lfc-connected-update-") as td:
         root=Path(td);signer=Ed25519PrivateKey.generate();public=signer.public_key().public_bytes_raw()
         policy=encode_canonical(POLICY)
@@ -51,7 +52,7 @@ def execute(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
             check=True,capture_output=True,timeout=20)
         key.chmod(0o600)
         components={r["id"]:{k:r[k] for k in ("name","source_commit","version")} for r in meta["artifacts"]}
-        def candidate(sequence,*,unreviewed=False):
+        def candidate(sequence,*,unreviewed=False,historical=False):
             directory=root/("release-"+str(sequence));directory.mkdir(mode=0o700)
             for row in meta["artifacts"]:
                 (directory/row["name"]).write_bytes(read_artifact(cohort,row["name"],row["size"]))
@@ -60,7 +61,9 @@ def execute(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
                 # exact Website artifact. Never execute this modified package.
                 with ZipFile(directory/components["website-service"]["name"],"a") as archive:
                     archive.writestr("synthetic-unreviewed-test-only.txt","different artifact")
-            evidence=compatibility_evidence(directory,components,["isolated synthetic readiness test"])
+            checks=["isolated synthetic readiness test"]
+            if arguments[1]==SELECTOR and not historical:checks.append(MARKER)
+            evidence=compatibility_evidence(directory,components,checks)
             now=datetime.now(timezone.utc).replace(microsecond=0)
             manifest=build_release(directory,release_id=new_id(),sequence=sequence,channel=CHANNEL,
                 approval_id=new_id(),created_at=format_timestamp(now),expires_at=format_timestamp(now+timedelta(minutes=30)),
@@ -107,6 +110,10 @@ def execute(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
             result,report=tick(Reader());assert result=="activated",result
             assert report["current"]["sequence"]==3
             assert tick(Reader())[0]=="current"
+            if arguments[1]==SELECTOR:
+                source.files=candidate(4,historical=True)
+                result,report=tick(Reader());assert result=="rollback-verified",result
+                assert report["current"]["sequence"]==3 and tick(Reader())[0]=="replay-denied"
             print("Exact actual connected service probe, CI-denied stage, diagnostics, signed unreviewed-cohort rollback, replay denial and next known-good activation passed.")
         finally:runtime.stop()
 

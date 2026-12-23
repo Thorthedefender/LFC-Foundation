@@ -25,6 +25,7 @@ from connected_bench_supervisor import session_arguments,watcher_lock,host_bindi
 from native_bench.supervised_status import sealed_status_context,status_reader,sealed_wake_context
 from native_bench.supervised_wake import wake_control
 from bench_update.connected_runtime import connected_arguments
+from bench_update.reviewed_adapter import child_trust_args,SELECTOR
 from bench_update.github_source import SourceError
 
 
@@ -50,11 +51,11 @@ from test_ci_gate import POLICY,Reader,proof
 def run(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
     if input_host not in ("linux-x86_64-cpython312","linux-armv7-cpython313"):
         raise ValueError("Unsupported exact test input host")
-    for selector in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role"):
+    for selector in ("legacy","round2","round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing",SELECTOR):
         assert not supervised_status_enabled(["--cohort",selector])
-        assert supervised_status_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role"))
+        assert supervised_status_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing",SELECTOR))
         assert not supervised_wake_enabled(["--cohort",selector])
-        assert supervised_wake_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-wake","round2-department","round2-role"))
+        assert supervised_wake_enabled(["--cohort",selector,"--owner-bind-ipv6","fd12::10"])==(selector in ("round2-wake","round2-department","round2-role","round3-pairing",SELECTOR))
     host="linux-x86_64-cpython312"
     data=verify_release(read_artifact(cohort,"manifest.json",MAX_MANIFEST),read_artifact(cohort,"manifest.ed25519",64),
         read_artifact(public_key.parent,public_key.name,32),channel=CHANNEL,host_platform=input_host)
@@ -89,8 +90,9 @@ def run(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
         def supervised_probe(supervisor,*,wake=False):
             with supervisor.session_release(inherit_lock=True) as (active,lease):
                 _,args=connected_arguments(active)
-                if args[1] not in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role"):return
-                wake=wake and args[1] in ("round2-wake","round2-department","round2-role")
+                args=child_trust_args(args,public,host)
+                if args[1] not in ("round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing",SELECTOR):return
+                wake=wake and args[1] in ("round2-wake","round2-department","round2-role","round3-pairing",SELECTOR)
                 digest=host_binding(cache,root/"host")
                 journal=root/"host"/"state.json";before=journal.read_bytes()
                 lane_paths={lane:Path(args[args.index("--"+option)+1]) for lane,option in (
@@ -163,10 +165,10 @@ def run(cohort,public_key,*,input_host="linux-x86_64-cpython312"):
             with s.session_release() as active:
                 assert active.name.startswith("r-0000000001")
                 arguments=Namespace(owner_bind_ipv6=None,owner_inventory=None,tiles=True,promotion_baseline=None,promotion_baseline_key=None,promotion_candidate=None,promotion_candidate_key=None,owner_candidate_inventory=None,bind="127.0.0.1",client=["127.0.0.1"],output=root/"unused-export",lifetime=60)
-                cmd=session_arguments(active,arguments)
+                cmd=session_arguments(active,arguments,public_key=public,host_platform=host)
                 assert "--self-test" not in cmd and "--owner-service" not in cmd and "--tiles" in cmd
                 arguments.owner_bind_ipv6="fd12::10"
-                try:session_arguments(active,arguments);raise AssertionError("Incomplete Master config accepted")
+                try:session_arguments(active,arguments,public_key=public,host_platform=host);raise AssertionError("Incomplete Master config accepted")
                 except ReleaseError:pass
                 src.files=candidate(2);downloads=src.downloads
                 # Actual separate local CLI process, same pinned host/cache/ABI,
