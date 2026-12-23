@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -203,9 +203,23 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                 "windows-staff":(staff_actor,verified(wt,legacy_trust,li,staff_directory),verified(wrt,legacy_reg,lri,staff_directory)),
             }
             state["gateway"]=cleanup.enter_context(start_account_gateway(root,state,account_binding,client_tls,credentials,clock))
+            if public_website:
+                from website.public_bench import PublicBenchBinding,PublicBenchServer
+                from website.integration.registration import RegistrationClient
+                host,peers,_,probe=account_binding
+                gateway=state["gateway"]
+                binding=PublicBenchBinding(bind=host,peers=tuple(peers),lifetime=gateway.remaining(),loopback_probe=probe)
+                public_tls=TlsServerPolicy(gateway.certificate.with_suffix(".pem"),gateway.certificate.parent/"server-key.pem")
+                # Public catalog only; no browser role session or provider credential is exposed.
+                reg_client=RegistrationClient(android_reg,android_reg,client_tls,profile="test",scope=Scope(org,event))
+                web=cleanup.enter_context(PublicBenchServer(binding,0,runtime,public_tls,assets,webroot,staff_public=public_client,registration=reg_client))
+                web_thread=Thread(target=web.serve_forever,daemon=True);web_thread.start()
+                def stop_web():web.shutdown();web_thread.join(3)
+                cleanup.callback(stop_web)
+                state["public_website_origin"]=web.public_origin
             if owner_binding is not None:
                 from .owner_account_gateway import start_owner_gateway
                 state["owner_gateway"]=cleanup.enter_context(start_owner_gateway(root,state,owner_binding,tls,client_tls,
                     staffroot,regroot,rail,signing.public_key().public_bytes_raw()))
-        if owner_binding is not None and account_binding is None:raise ValueError("Separate owner listener requires common account fixture.")
+        if (owner_binding is not None or public_website) and account_binding is None:raise ValueError("Separate public/owner listener requires common account fixture.")
         yield state

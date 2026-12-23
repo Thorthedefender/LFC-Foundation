@@ -15,6 +15,7 @@ PINNED={
     "reg":"89d863b0a98a5085cebd114c2ba5f95faf765045cf39dcdf6701ff8b8af7112e",
     "website":"e116ed9231fc41b4c4efbb36727f0e88451c28cb640ac83c1b397d0140b38a38",
 }
+WEBSITE_ROUND2="0a953cdb4d86ea2e874bbb18f4e1253b1f52d384ca86b2b570d668a3a9fd37a6"
 OWNER_SERVICE="43540cb9204c415f450a2d1e7a111d4111313fe2c82b5633549c780ce0508122"
 FOUNDATION={
     "lfc-foundation-0.1.0-dev.55.pyz":"35ef9b1818a43ebb5d9b29f4db8536b809494fc23f6ff318ce12c5b3f6ed3836",
@@ -29,23 +30,26 @@ def stage(path,digest,target):
         info=os.fstat(source.fileno())
         if not stat.S_ISREG(info.st_mode) or not 0<info.st_size<=limit:raise ValueError("Exact reviewed development artifact required.")
         data=source.read(limit+1);after=os.fstat(source.fileno())
-        if len(data)!=info.st_size or (info.st_size,info.st_mtime_ns,info.st_ctime_ns)!=(after.st_size,after.st_mtime_ns,after.st_ctime_ns) or sha256(data).hexdigest()!=digest:
+        if len(data)!=info.st_size or (info.st_size,info.st_mtime_ns,info.st_ctime_ns)!=(after.st_size,after.st_mtime_ns,after.st_ctime_ns) or sha256(data).hexdigest() not in (digest if type(digest) is tuple else (digest,)):
             raise ValueError("Exact reviewed development artifact required.")
     with target.open("xb") as out:out.write(data)
     return target
 
-def export_trust(gateway,output):
+def export_trust(gateway,output,website=None):
     if output.exists() or output.is_symlink():raise ValueError("New public trust output directory required.")
     output.mkdir(mode=0o700)
     (output/"lfc-public-test-ca.der").write_bytes(gateway.certificate.read_bytes())
-    (output/"connection.json").write_text(json.dumps({"origin":gateway.origin,"certificate_sha256":gateway.fingerprint,"profile":"synthetic-test"},indent=2)+"\n")
+    metadata={"origin":gateway.origin,"certificate_sha256":gateway.fingerprint,"profile":"synthetic-test"}
+    if website:metadata["website_origin"]=website
+    (output/"connection.json").write_text(json.dumps(metadata,indent=2)+"\n")
 
-def menu(gateway,output,owner=None):
+def menu(gateway,output,owner=None,website=None):
     # Public trust bootstrap only. No code or provider secret on disk.
-    export_trust(gateway,output)
+    export_trust(gateway,output,website)
     print("LFC synthetic account test — one HTTPS address:",gateway.origin,flush=True)
     print("Independent certificate SHA-256:",gateway.fingerprint,flush=True)
     print("Public Windows certificate:",output/"lfc-public-test-ca.der",flush=True)
+    if website:print("Viewable public Website HTTPS:",website,flush=True)
     print("No provider credentials exported. Codes expire in 120 seconds and work once.",flush=True)
     if owner is not None:
         owner.export_public(output/"owner")
@@ -94,25 +98,29 @@ def run(args):
         candidate=work/"foundation";candidate.mkdir(mode=0o700)
         for name,digest in FOUNDATION.items():stage(args.foundation/name,digest,candidate/name)
         for name,digest in PINNED.items():
-            path=stage(getattr(args,name),digest,work/(name+".pyz"));sys.path.insert(0,str(path))
+            path=stage(getattr(args,name),(digest,WEBSITE_ROUND2) if name=="website" else digest,work/(name+".pyz"));sys.path.insert(0,str(path))
         if args.owner_service is not None:
             path=stage(args.owner_service,OWNER_SERVICE,work/"owner.pyz");sys.path.insert(0,str(path))
             from importlib.resources import files
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
-        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding) as state:
+        website_enabled=sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled) as state:
             if args.self_test:
                 from native_bench.account_selftest import verify_gateway
                 verify_gateway(state,root,windows_probe=args.windows_paired_probe,android_jar=args.android_jar,android_probe=args.android_paired_probe)
                 from native_bench.account_tiles import verify_tiles
                 verify_tiles(state["gateway"])
+                if "public_website_origin" in state:
+                    from native_bench.website_selftest import verify_website
+                    verify_website(state)
                 if "owner_gateway" in state:
                     from native_bench.owner_account_selftest import verify_owner
                     verify_owner(state)
             elif args.tiles:
                 from native_bench.account_tiles import run_tiles
-                export_trust(state["gateway"],args.output.absolute());run_tiles(state["gateway"])
-            else:menu(state["gateway"],args.output.absolute(),state.get("owner_gateway"))
+                export_trust(state["gateway"],args.output.absolute(),state.get("public_website_origin"));run_tiles(state["gateway"],state.get("public_website_origin"))
+            else:menu(state["gateway"],args.output.absolute(),state.get("owner_gateway"),state.get("public_website_origin"))
 
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)

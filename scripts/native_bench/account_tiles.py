@@ -12,13 +12,14 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"operator"))
 from pi2_web_console import LocalAccess,TileHandler,read_form,html_page,login_page,ACCESS_SECONDS
 
-def page(gateway,csrf,code=None):
+def page(gateway,csrf,code=None,website=None):
     hidden=f"<input type='hidden' name='csrf' value='{escape(csrf,quote=True)}'>"
     def button(action,label):
         return f"<form method='post' action='/action'>{hidden}<input type='hidden' name='action' value='{action}'><button>{label}</button></form>"
     return html_page(
         "<section class='tile'><h2>Verified test account origin</h2><pre>"+escape(gateway.origin)+"\nSHA-256: "+escape(gateway.fingerprint)+
         "</pre><p>Use the public DER from the terminal export for Windows. Independently confirm the SHA from this local console.</p></section>"+
+        ("<section class='tile'><h2>Public Website</h2><pre>"+escape(website)+"</pre><p>Viewable published pages only.</p></section>" if website else "")+
         ("<section class='tile'><h2>One-use code (120 seconds)</h2><p><code id='pair-code'>"+escape(code)+"</code></p><p>Transfer only to the selected synthetic test device. The response is marked no-store; the code is not persisted by the server.</p></section>" if code else "")+
         "<div class='grid'><section class='tile'><h2>Windows staff</h2>"+button("windows-staff","New staff code")+
         "</section><section class='tile'><h2>Android attendee</h2>"+button("android-attendee","New attendee code")+
@@ -27,8 +28,9 @@ def page(gateway,csrf,code=None):
         "</section></div><a href='/'>Refresh</a>")
 
 class AccountTiles(HTTPServer):
-    def __init__(self,gateway,*,clock=monotonic):
+    def __init__(self,gateway,website=None,*,clock=monotonic):
         self.gateway,self.access,self.stopped=gateway,LocalAccess(clock=clock),False
+        self.website=website
         super().__init__(("127.0.0.1",0),AccountTileHandler)
         self.authority=f"127.0.0.1:{self.server_port}";self.origin="http://"+self.authority;self.timeout=.25
     def handle_error(self,request,client_address):pass
@@ -39,7 +41,7 @@ class AccountTileHandler(TileHandler):
         if not self._local() or not self.server.active():return self._reply(403)
         if self.path!="/":return self._reply(404)
         if not self.server.access.active(self._cookie()):return self._reply(200,login_page())
-        return self._reply(200,page(self.server.gateway,self.server.access.csrf))
+        return self._reply(200,page(self.server.gateway,self.server.access.csrf,website=self.server.website))
     def do_POST(self):
         if not self._local(post=True) or not self.server.active():return self._reply(403)
         if self.path not in ("/signin","/action"):return self._reply(404)
@@ -61,10 +63,10 @@ class AccountTileHandler(TileHandler):
         try:code=self.server.gateway.code(action)
         except (ValueError,RuntimeError):return self._reply(409,html_page("<p>Code unavailable. Refresh status.</p><a href='/'>Back</a>"))
         # Only the authorized POST response contains this newly generated code.
-        return self._reply(200,page(self.server.gateway,access.csrf,code))
+        return self._reply(200,page(self.server.gateway,access.csrf,code,self.server.website))
 
-def run_tiles(gateway):
-    with AccountTiles(gateway) as server:
+def run_tiles(gateway,website=None):
+    with AccountTiles(gateway,website) as server:
         print("Onsite local operator tiles:",server.origin,flush=True)
         print("One-use local operator access code:",server.access.code,flush=True)
         print("Private account gateway:",gateway.origin,flush=True)
