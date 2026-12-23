@@ -1,9 +1,11 @@
 """Actual exact current-domain shared account gateway: synthetic workflows only."""
 from http.client import HTTPSConnection
 from urllib.parse import urlsplit
-import json
+import json,os,subprocess
+from hashlib import sha256
+from zipfile import ZipFile
 
-def verify_gateway(state,root):
+def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=None):
     from lfc_foundation.security import TlsClientPolicy
     from lfc_foundation.values import encode_canonical,new_id
     from lfc_foundation.offline import QueueOperation
@@ -69,6 +71,22 @@ def verify_gateway(state,root):
     assert desk("windows-staff",w,"lookup",profile,{})["attendee_id"]==profile
     assert desk("android-staff",s,"checkin",new_id(),{"credential":first["credential"]})["status"]=="confirmed"
     assert desk("windows-staff",w,"checkin",new_id(),{"credential":first["credential"]})["status"]=="already-confirmed"
+    if (android_jar is None)!=(android_probe is None):raise ValueError("Exact Android JAR and explicit probe required together.")
+    if android_jar is not None:
+        # Actual portable Android22 current one-address client, no provider proof file.
+        jar=android_jar.resolve();source=android_probe.resolve()
+        if sha256(jar.read_bytes()).hexdigest()!="2fd2cd72a206e6526e9fe3611e21d8e2a16b246262bcb915c7556a015c87a0f0":
+            raise ValueError("Exact Android22 portable artifact required.")
+        probe=root/"android-paired-probe.json"
+        fields={"origin":gateway.origin,"fingerprint":gateway.fingerprint,"staff_actor":staff_actor,
+                "attendee_code":gateway.code("android-attendee"),"staff_code":gateway.code("android-staff"),
+                "attendee_ref":profile,"first_credential":first["credential"],"second_badge":second["badge_id"],
+                "android_device":sp["device"],"windows_device":wp["device"]}
+        fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+        with os.fdopen(fd,"w") as out:json.dump(fields,out)
+        classes=root/"android-paired-classes";classes.mkdir()
+        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-Xlint:all","-Werror","-cp",str(jar),"-d",str(classes),str(source)],check=True,timeout=30)
+        subprocess.run(["java","-cp",os.pathsep.join((str(classes),str(jar))),"lfc.android.PairedAccountGatewayProbe",str(probe)],check=True,timeout=50)
     assert console("windows-staff",w,"finance",{})["report"]["captured_minor"]==2000
     log=route("windows-staff","windows-logistics","/staff"+scope+"/logistics/")
     dashboard=ok("GET",log+"dashboard",token=w)
@@ -79,9 +97,23 @@ def verify_gateway(state,root):
     lease=offline("windows-staff",w,wp["device"],"lease",{"ttl":300})
     row=next(r for r in lease["badges"] if r["badge_id"]==second["badge_id"])
     assert all(r["badge_id"]!=first["badge_id"] for r in lease["badges"])
-    op=QueueOperation(new_id(),row["badge_id"],"reg.badge.checkin",row["revision"],lease["lease"]["issued_at"]).wire()
-    ack=offline("windows-staff",w,wp["device"],"sync",{"lease":lease["lease"],"operation":op})
-    assert ack["status"]=="confirmed" and offline("windows-staff",w,wp["device"],"sync",{"lease":lease["lease"],"operation":op})==ack
+    if windows_probe is None:
+        op=QueueOperation(new_id(),row["badge_id"],"reg.badge.checkin",row["revision"],lease["lease"]["issued_at"]).wire()
+        ack=offline("windows-staff",w,wp["device"],"sync",{"lease":lease["lease"],"operation":op})
+        assert ack["status"]=="confirmed" and offline("windows-staff",w,wp["device"],"sync",{"lease":lease["lease"],"operation":op})==ack
+    else:
+        # The exact staged Staff contract is independently compared by the Windows
+        # probe launcher before invocation. No provider proof is exported.
+        contract=root/"console-contract.json"
+        with ZipFile(root.parent/"staff.pyz") as archive:contract.write_bytes(archive.read("staff_system/console/console-v1.json"))
+        probe=root/"windows-paired-probe.json"
+        fields={"origin":gateway.origin,"fingerprint":gateway.fingerprint,"certificate":str(gateway.certificate),
+                "org":org,"event":event,"actor":staff_actor,"code":gateway.code("windows-staff"),
+                "paired_device":wp["device"],"other_device":sp["device"],"attendee_ref":profile,
+                "badge_id":second["badge_id"],"lookup_operation":new_id(),"sync_operation":new_id(),"console_contract":str(contract)}
+        fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+        with os.fdopen(fd,"w") as out:json.dump(fields,out)
+        subprocess.run([str(windows_probe.resolve()),str(probe)],check=True,timeout=50)
     assert desk("android-staff",s,"checkin",new_id(),{"credential":second["credential"]})["status"]=="already-confirmed"
     assert offline("android-staff",s,sp["device"],"enroll",{})=={"state":"enrolled"}
     assert not offline("android-staff",s,sp["device"],"lease",{"ttl":300})["badges"]
