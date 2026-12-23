@@ -34,7 +34,7 @@ class Directory:
         return None
 
 
-def main(staff,reg,android_jar=None,android_probe=None):
+def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None):
     cohort=(sha256(staff.read_bytes()).hexdigest(),sha256(reg.read_bytes()).hexdigest())
     assert cohort in ((STAFF_SHA,REG_SHA),(CURRENT_STAFF,CURRENT_REG))
     cohort_name="Staff23/Reg21" if cohort==(CURRENT_STAFF,CURRENT_REG) else "Staff22/Reg20"
@@ -175,6 +175,32 @@ def main(staff,reg,android_jar=None,android_probe=None):
                  "-d",str(classes),str(android_probe)],check=True,timeout=30)
             run(["java","-cp",os.pathsep.join((str(classes),str(android_jar))),
                  "lfc.android.AccountGatewayProbe",str(probe)],check=True,timeout=45)
+        if windows_probe is not None:
+            from cryptography import x509
+            from cryptography.hazmat.primitives import serialization
+            from datetime import timedelta
+            from cryptography.hazmat.primitives.asymmetric import rsa
+            from cryptography.hazmat.primitives import hashes
+            from cryptography.x509.oid import NameOID
+            import ipaddress
+            der=x509.load_pem_x509_certificate(cert.read_bytes()).public_bytes(serialization.Encoding.DER)
+            other_key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+            name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,"Unrelated synthetic test CA")])
+            when=datetime.now(timezone.utc)
+            other=(x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(other_key.public_key())
+                .serial_number(x509.random_serial_number()).not_valid_before(when-timedelta(minutes=1))
+                .not_valid_after(when+timedelta(hours=1)).add_extension(x509.BasicConstraints(ca=True,path_length=None),critical=True)
+                .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),critical=False)
+                .sign(other_key,hashes.SHA256()).public_bytes(serialization.Encoding.DER))
+            cert_file=root/"windows-ca.der";cert_file.write_bytes(der)
+            wrong_file=root/"windows-unrelated-ca.der";wrong_file.write_bytes(other)
+            probe=root/"windows-probe.json"
+            fields={"origin":f"https://127.0.0.1:{port}","fingerprint":sha256(der).hexdigest(),"certificate":str(cert_file),
+                    "wrong_fingerprint":sha256(other).hexdigest(),"wrong_certificate":str(wrong_file),
+                    "org":org,"event":event,"code":w.create_local_code(cw).code,"actor":staff_actor}
+            fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
+            with os.fdopen(fd,"w") as out:json.dump(fields,out)
+            run([str(windows_probe),str(probe)],check=True,timeout=45)
         cd_staff.active=False
         assert call("POST",sp+"session-info",{},stoken)[0]==403
         now[0]+=1600
@@ -183,4 +209,11 @@ def main(staff,reg,android_jar=None,android_probe=None):
     return 0
 
 
-if __name__=="__main__":raise SystemExit(main(*(Path(p).resolve() for p in sys.argv[1:5])))
+if __name__=="__main__":
+    from argparse import ArgumentParser
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument("staff",type=Path);parser.add_argument("reg",type=Path)
+    parser.add_argument("android_jar",type=Path,nargs="?");parser.add_argument("android_probe",type=Path,nargs="?")
+    parser.add_argument("--windows-probe",type=Path)
+    args=parser.parse_args()
+    raise SystemExit(main(*(p.resolve() if p else None for p in (args.staff,args.reg,args.android_jar,args.android_probe,args.windows_probe))))
