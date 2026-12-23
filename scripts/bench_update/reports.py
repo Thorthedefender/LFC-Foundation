@@ -21,6 +21,7 @@ RESULTS = {
         "busy": ("CACHE_BUSY", "retry-later"),
         "source-unavailable": ("CACHE_SOURCE_UNAVAILABLE", "prior-stage-retained"),
         "verify-denied": ("CACHE_VERIFY_DENIED", "prior-stage-retained"),
+        "ci-denied": ("CACHE_CI_DENIED", "stage-only"),
     },
     "host-updater": {
         "activated": ("UPDATE_ACTIVATED", "health-checked"),
