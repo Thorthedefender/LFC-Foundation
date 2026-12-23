@@ -67,11 +67,13 @@ ordinary Android feature, browser or Registration role authority; Master
 native artifacts reproduce unchanged.
 
 The coordinated sequence8 local x64 connected and supervisor evidence and
-ARM313 signed semantic simulation pass. A stable test-key transition
-demonstrates that an existing Staff15 store is preserved on attempted
-schema-changing update; no automatic migration or activation. An exact,
-read-only terminal migration preview verifies owning Staff15→16 on an
-isolated copy, including original rows/history and unchanged host journal.
-Remaining engineering: verified data-generation staging, crash-consistent
-release/data selection and interrupted transition recovery, then owner
-physical validation and CI/trust setup. Production remains separate.
+ARM313 signed semantic simulation pass. An existing Staff15 store never
+migrates implicitly: independent preview and stage verify owning Staff15→16
+on an isolated copy. The reviewed exact generation now activates through
+normal signed CI and the existing release journal, preserves original
+data/key/backups, and recovers a killed watcher or failed candidate without
+data fallback. Committed writes and backups survive restart; identical
+signed artifact successors continue using authenticated immutable release
+links, whereas changed artifact sets fail closed. Remaining owner gates:
+physical Pi/device/browser acceptance, real CI allowlist/runs, stable TEST
+signer custody and explicit production approvals. Round 3 remains draft.

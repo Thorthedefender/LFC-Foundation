@@ -112,13 +112,15 @@ a separately verified inert generation and an independently reviewed
 generation evidence digest, normal signed CI gate, and existing atomic
 release journal as sole selection authority. Real local synthetic
 activation, committed-store restart and interrupted rollback are covered.
-The original stores/keys/backups remain untouched; unsupported later
-transitions fail closed to the currently committed generation.
+The original stores/keys/backups remain untouched; exact artifact-identical signed successor releases continue on that
+generation through authenticated immutable links and the existing journal;
+different artifact sets fail closed to the currently committed generation.
 See [020.76 migration witness](transactions/020.76-CROSS_SCHEMA_UPDATE_WITNESS.md),
 [020.77 read-only migration preview](transactions/020.77-EXACT_SCHEMA_MIGRATION_PREVIEW.md),
 [020.78 inert generation staging](transactions/020.78-EXACT_ISOLATED_STORE_GENERATION.md),
 [020.79 independent verification](transactions/020.79-INERT_GENERATION_VERIFICATION.md),
-and [020.80 journal-selected TEST generation](transactions/020.80-JOURNAL_SELECTED_TEST_GENERATION.md).
+[020.80 journal-selected TEST generation](transactions/020.80-JOURNAL_SELECTED_TEST_GENERATION.md)
+and [020.81 linked successor continuity](transactions/020.81-LINKED_TEST_GENERATION_CONTINUITY.md).
 Physical ARM, owner-controlled real CI and stable signing trust, production
 approval and device acceptance remain gated; no actual hardware or
 production data migration is claimed.
