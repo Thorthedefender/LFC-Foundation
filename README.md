@@ -273,3 +273,6 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **020.62 — dev.60 dedicated bench-check contract:** [Design and evidence](docs/transactions/020.62-BOUND_BENCH_CHECK_CONTRACT.md). Exact bound owner-device proof admits two new typed check request names; dedicated fixed loopback TLS review and queue lane does not dispatch Actions, approve or activate any release. Owning Master authorization and verified host adapter integration follow.
 
 **020.63 — exact supervised bound bench check cohort:** [Evidence](docs/transactions/020.63-SUPERVISED_BOUND_BENCH_CHECK.md). Explicit Foundation60/Staff29/Reg25/Website26/Owner24 selector admits purpose-sealed inherited wake context only for bound Master sessions; separate TLS lane, existing durable mailbox, session deferral and ordinary approved-CI gate. No production or actual Actions.
+
+
+**Foundation 020.64 — dev.61 exact Windows department affiliation routes:** [Evidence](docs/transactions/020.64-WINDOWS_DEPARTMENT_ROUTES.md). Three Windows-only scoped Staff single-proof POST commands for named affiliation roster, exact preview and owning confirmation. No Android, browser, owner, Reg or generic routing expansion; exact downstream consumer integration remains separate.

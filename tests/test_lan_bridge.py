@@ -8,7 +8,7 @@ from unittest import TestCase
 import subprocess
 from lfc_foundation.config import Config
 from lfc_foundation.ecosystem.lan_bridge import BenchBinding,NativeBenchBridge,private_ipv4
-from lfc_foundation.ecosystem.lan_routes import BenchLane
+from lfc_foundation.ecosystem.lan_routes import BenchLane,LANES
 from lfc_foundation.security import TlsServerPolicy,TlsClientPolicy
 from lfc_foundation.values import new_id
 
@@ -31,7 +31,7 @@ class TestNativeBenchBridge(TestCase):
         for path in ("/staff"+scope+"/console/shifts","/android-staff"+scope+"/console/finance","/android-staff"+scope+"/console/shifts?token=bad",f"/android-staff/v1/orgs/{new_id()}/events/{event}/console/shifts"):
             self.assertIsNone(lane.route("POST",path))
         windows=BenchLane("windows-staff",org,event)
-        for hr in ("hr-roster","hr-personnel-label","hr-shift-review","hr-identity-roster","hr-invite-request","hr-invite-approve","hr-invite-issue","hr-offboard","hr-attendance-roster","hr-attendance-transition"):
+        for hr in ("hr-roster","hr-personnel-label","hr-shift-review","hr-identity-roster","hr-invite-request","hr-invite-approve","hr-invite-issue","hr-offboard","hr-attendance-roster","hr-attendance-transition","hr-department-roster","hr-department-preview","hr-department-confirm"):
             self.assertEqual(windows.route("POST","/staff"+scope+"/console/"+hr).proof,"single")
             self.assertIsNone(windows.route("GET","/staff"+scope+"/console/"+hr))
             self.assertIsNone(lane.route("POST","/android-staff"+scope+"/console/"+hr))
@@ -47,6 +47,29 @@ class TestNativeBenchBridge(TestCase):
         self.assertIsNone(owner.route("POST",good.replace(device,new_id())))
         off=BenchLane("windows-offline",org,event,device)
         self.assertEqual(off.route("POST","/staff"+scope+f"/offline-console/{device}/sync").proof,"paired")
+
+    def test_department_routes_are_exact_and_windows_only(self):
+        org,event,device=new_id(),new_id(),new_id()
+        scope=f"/v1/orgs/{org}/events/{event}"
+        windows=BenchLane("windows-staff",org,event)
+        for name in ("hr-department-roster","hr-department-preview","hr-department-confirm"):
+            path="/staff"+scope+"/console/"+name
+            route=windows.route("POST",path)
+            self.assertEqual((route.proof,route.content_type,route.response_limit),("single","application/json",262144))
+            for method in ("GET","PUT","PATCH","DELETE"):
+                self.assertIsNone(windows.route(method,path))
+            for invalid in (path+"/",path+"?extra=true",path+"-unknown",path.replace(org,new_id()),path.replace(event,new_id())):
+                self.assertIsNone(windows.route("POST",invalid))
+            for lane in LANES-{"windows-staff"}:
+                other=BenchLane(lane,org,event,device if lane.endswith(("-owner","-offline")) else None)
+                prefixes=("/staff"+scope+"/console/","/android-staff"+scope+"/console/",
+                          "/android-attendee"+scope+"/registration/","/staff"+scope+"/logistics/",
+                          "/staff"+scope+f"/offline-console/{device}/",
+                          "/android-staff"+scope+f"/offline-console/{device}/",
+                          f"/owner/v1/windows/orgs/{org}/events/{event}/devices/{device}/",
+                          f"/owner/v1/android/orgs/{org}/events/{event}/devices/{device}/")
+                for prefix in prefixes:
+                    self.assertIsNone(other.route("POST",prefix+name))
 
     def test_actual_tls_fixed_forward_and_denials(self):
         with TemporaryDirectory(prefix="lfc-lan-bridge-") as tmp:
@@ -93,9 +116,29 @@ class TestNativeBenchBridge(TestCase):
                             self.assertEqual(call(route=read_path,values={"Authorization":"Bearer synthetic","Content-Type":"application/json"})[0],200)
                             self.assertEqual(seen[-1],(read_path,b"{}","Bearer synthetic",None))
                             self.assertEqual(len(seen),2)
+                            for command in ("hr-department-roster","hr-department-preview","hr-department-confirm"):
+                                single={"Authorization":"Bearer synthetic","Content-Type":"application/json"}
+                                self.assertEqual(call(route=path.replace("/desk","/"+command),values=single)[0],404)
+                            self.assertEqual(len(seen),2)
                             mode[0]="redirect";self.assertEqual(call()[0],502);self.assertEqual(len(seen),3)
                             bridge.expires=0
                             with self.assertRaises(OSError):call()
+                            self.assertEqual(len(seen),3)
+                        finally:bridge.shutdown();b.join(3)
+                    mode[0]="normal"
+                    seen.clear()
+                    with NativeBenchBridge(Config(profile="test"),binding=binding,lane=BenchLane("windows-staff",org,event),upstream_port=source.server_port,upstream_tls=client,client_tls=tls) as bridge:
+                        b=Thread(target=bridge.serve_forever,daemon=True);b.start()
+                        try:
+                            for command in ("hr-department-roster","hr-department-preview","hr-department-confirm"):
+                                path=f"/staff/v1/orgs/{org}/events/{event}/console/{command}"
+                                single={"Authorization":"Bearer synthetic","Content-Type":"application/json"}
+                                self.assertEqual(call(route=path,values=single)[0],200)
+                                self.assertEqual(seen[-1],(path,b"{}","Bearer synthetic",None))
+                                self.assertEqual(call(route=path,values=headers)[0],400)
+                                self.assertEqual(call(route=path,values={"Content-Type":"application/json"})[0],400)
+                                self.assertEqual(call(route=path+"-unknown",values=single)[0],404)
+                                self.assertEqual(call(route=path.replace("/staff/","/android-staff/"),values=single)[0],404)
                             self.assertEqual(len(seen),3)
                         finally:bridge.shutdown();b.join(3)
                 finally:source.shutdown();t.join(3)
