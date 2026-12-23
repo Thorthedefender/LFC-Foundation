@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "profile": "test",
+  "host_platform": "linux-armv7-cpython313",
+  "bench_root": "/home/REPLACE/lfc-bench-round2",
+  "baseline": "/home/REPLACE/reviewed-signed-cohort",
+  "baseline_manifest_sha256": "REPLACE_WITH_INDEPENDENT_BASELINE_MANIFEST_SHA256",
+  "trusted_key": "/home/REPLACE/reviewed-signed-cohort/test-public-key.bin",
+  "trusted_key_sha256": "REPLACE_WITH_INDEPENDENT_TEST_PUBLIC_KEY_SHA256",
+  "tls_cert": "/home/REPLACE/lfc-bench-round2/tls/loopback.pem",
+  "tls_key": "/home/REPLACE/lfc-bench-round2/tls/loopback.key",
+  "ci_policy": null,
+  "ci_policy_sha256": null,
+  "migration_evidence_sha256": null,
+  "session": {
+    "bind": "192.168.1.143",
+    "clients": ["192.168.1.195", "192.168.1.65"],
+    "lifetime": 900,
+    "owner_bind_ipv6": null,
+    "owner_inventory": null,
+    "promotion": null
+  }
+}

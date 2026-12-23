@@ -1,0 +1,99 @@
+"""Short SSH/onsite TEST bench commands for one private reviewed operator profile."""
+from argparse import ArgumentParser
+from datetime import datetime,timezone
+from pathlib import Path
+from subprocess import run
+from uuid import uuid4
+import sys,json
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path[:0]=[str(ROOT/"src"),str(ROOT/"scripts"),str(Path(__file__).resolve().parent)]
+from lfc_foundation.ecosystem.engine import protected_dir
+from lfc_foundation.ecosystem.manifest import ReleaseError
+from bench_preflight import probe
+from bench_profile import load_profile
+
+
+def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None):
+    """Construct only fixed typed existing supervisor commands, no shell."""
+    base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
+          "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
+          "--trusted-key",str(profile.trusted),"--trusted-key-sha256",profile.trusted_sha,
+          "--host-platform",profile.host_platform]
+    if mode in ("status","generation-status"):
+        args=base+[mode]
+        if mode=="generation-status" and profile.migration_sha:
+            args+=["--migration-evidence-sha256",profile.migration_sha]
+        return args
+    runtime=["--runtime",str(profile.bench_root/"runtime"),"--baseline",str(profile.baseline),
+             "--cert",str(profile.cert),"--key",str(profile.key)]
+    if mode=="bootstrap":
+        if not confirm:raise ReleaseError("Explicit new TEST host confirmation required")
+        return base+["bootstrap-local",*runtime,"--expected-manifest-sha256",profile.baseline_sha]
+    if mode=="watch":
+        if profile.ci_policy is None:raise ReleaseError("Reviewed CI policy is not configured")
+        args=base+["watch",*runtime,"--expected-baseline-manifest-sha256",profile.baseline_sha,
+                   "--ci-policy",str(profile.ci_policy),"--ci-policy-sha256",profile.ci_sha]
+        if profile.migration_sha:args+=["--migration-evidence-sha256",profile.migration_sha]
+        if once:args.append("--once")
+        return args
+    if mode=="session":
+        if output is None or (tiles and master):
+            raise ReleaseError("Separate private account or Master terminal session required")
+        args=base+["session","--bind",profile.bind,"--output",str(output),"--lifetime",str(profile.lifetime)]
+        for address in profile.clients:args+=["--client",address]
+        if tiles:args.append("--tiles")
+        if master:
+            if profile.owner_bind is None:raise ReleaseError("Approved local owner inventory and ULA required")
+            args+=["--owner-bind-ipv6",profile.owner_bind,"--owner-inventory",str(profile.owner_inventory)]
+            if profile.promotion:
+                for name,value in zip(("promotion-baseline","promotion-baseline-key","promotion-candidate",
+                                       "promotion-candidate-key","owner-candidate-inventory"),profile.promotion):
+                    args+=["--"+name,str(value)]
+        return args
+    raise ReleaseError("Unsupported TEST operator command")
+
+
+def main(argv=None):
+    parser=ArgumentParser(description=__doc__)
+    parser.add_argument("--profile",required=True,type=Path,help="Private local TEST operator profile")
+    modes=parser.add_subparsers(dest="mode",required=True)
+    for name in ("profile-check","status","generation-status"):modes.add_parser(name)
+    boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
+    boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
+    watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
+    watch.add_argument("--once",action="store_true")
+    session=modes.add_parser("session",help="One bounded disposable connected fixture")
+    ui=session.add_mutually_exclusive_group()
+    ui.add_argument("--tiles",action="store_true");ui.add_argument("--master",action="store_true")
+    args=parser.parse_args(argv)
+    try:
+        profile=load_profile(args.profile)
+        if probe(ROOT)["candidate_host_platform"]!=profile.host_platform:
+            raise ReleaseError("Actual host architecture/ABI does not match TEST profile")
+        if args.mode=="profile-check":
+            print(json.dumps({"profile":"test","status":"verified-local-profile","host_platform":profile.host_platform,
+                "baseline_manifest_sha256":profile.baseline_sha,"ci_policy_configured":profile.ci_policy is not None,
+                "generation_review_configured":profile.migration_sha is not None,"owner_session_configured":profile.owner_bind is not None,
+                "actual_target_approval":False,"deployment_authorized":False},sort_keys=True))
+            return 0
+        output=None
+        if args.mode=="session":
+            if not sys.stdin.isatty() or not sys.stdout.isatty():
+                raise ReleaseError("Interactive local terminal required")
+            if args.master and profile.owner_bind is None:
+                raise ReleaseError("Approved local owner inventory and ULA required")
+            # Fresh session trust output path; never replace existing output.
+            parent=protected_dir(profile.bench_root/"sessions")
+            output=parent/(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")+"-"+str(uuid4()))
+        cmd=command(profile,args.mode,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
+                    master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output)
+        if output is not None:print("Disposable session trust output:",output,flush=True)
+        return run(cmd,cwd=ROOT,check=False).returncode
+    except (OSError,ValueError,TypeError,RuntimeError,ReleaseError):
+        print("Private TEST operator profile, trust, architecture or requested operation denied.",file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:return 0
+
+
+if __name__=="__main__":raise SystemExit(main())

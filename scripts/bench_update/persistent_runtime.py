@@ -38,7 +38,11 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
     The baseline is independently verified by the caller before initialization.
     Reopen checks its immutable identity and never migrates/reset existing stores.
     """
-    def __init__(self,root,cert,key,baseline,host_binding,*,allow_fresh=True):
+    def __init__(self,root,cert,key,baseline,host_binding,*,allow_fresh=True,expected_baseline_sha256=None):
+        baseline=Path(baseline).absolute()
+        digest=sha256(read_artifact(baseline,"manifest.json",MAX_MANIFEST)).hexdigest()
+        if expected_baseline_sha256 is not None and digest!=expected_baseline_sha256:
+            raise ReleaseError("Independent synthetic baseline digest mismatch")
         root=Path(root).absolute()
         if type(allow_fresh) is not bool:
             raise ReleaseError("Explicit synthetic initialization policy required")
@@ -51,8 +55,6 @@ class PersistentDiagnosticRuntime(DiagnosticBenchRuntime):
             root=_root(root)
             if not any(root.iterdir()):
                 raise ReleaseError("Existing synthetic runtime required")
-        baseline=Path(baseline).absolute()
-        digest=sha256(read_artifact(baseline,"manifest.json",MAX_MANIFEST)).hexdigest()
         if type(host_binding) is not str or len(host_binding)!=64 or any(c not in "0123456789abcdef" for c in host_binding):
             raise ReleaseError("Exact local host binding required")
         self.host_binding=host_binding
