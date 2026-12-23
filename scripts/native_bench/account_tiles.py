@@ -16,14 +16,16 @@ def page(gateway,csrf,code=None,website=None):
     hidden=f"<input type='hidden' name='csrf' value='{escape(csrf,quote=True)}'>"
     def button(action,label):
         return f"<form method='post' action='/action'>{hidden}<input type='hidden' name='action' value='{action}'><button>{label}</button></form>"
+    def pairing_buttons(client,label):
+        return button(client,label)+(button("manual-"+client,"New 9-digit manual code") if gateway.manual_available(client) else "")
     return html_page(
         "<section class='tile'><h2>Verified test account origin</h2><pre>"+escape(gateway.origin)+"\nSHA-256: "+escape(gateway.fingerprint)+
         "</pre><p>Use the public DER from the terminal export for Windows. Independently confirm the SHA from this local console.</p></section>"+
         ("<section class='tile'><h2>Public Website</h2><pre>"+escape(website)+"</pre><p>Viewable published pages only.</p></section>" if website else "")+
         ("<section class='tile'><h2>One-use code (120 seconds)</h2><p><code id='pair-code'>"+escape(code)+"</code></p><p>Transfer only to the selected synthetic test device. The response is marked no-store; the code is not persisted by the server.</p></section>" if code else "")+
-        "<div class='grid'><section class='tile'><h2>Windows staff</h2>"+button("windows-staff","New staff code")+
-        "</section><section class='tile'><h2>Android attendee</h2>"+button("android-attendee","New attendee code")+
-        "</section><section class='tile'><h2>Android staff</h2>"+button("android-staff","New staff code")+
+        "<div class='grid'><section class='tile'><h2>Windows staff</h2>"+pairing_buttons("windows-staff","New staff code")+
+        "</section><section class='tile'><h2>Android attendee</h2>"+pairing_buttons("android-attendee","New attendee code")+
+        "</section><section class='tile'><h2>Android staff</h2>"+pairing_buttons("android-staff","New staff code")+
         "</section><section class='tile'><h2>Local operator</h2>"+button("signout","Sign out")+button("stop","Stop synthetic account bench")+
         "</section></div><a href='/'>Refresh</a>")
 
@@ -59,8 +61,11 @@ class AccountTileHandler(TileHandler):
             if action=="stop":self.server.stopped=True
             return self._reply(200,html_page("<p>Local operator signed out.</p>" if action=="signout" else "<p>Synthetic account bench stopping.</p>"),
                 cookie="lfc_local=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
-        if action not in ("windows-staff","android-attendee","android-staff"):return self._reply(400)
-        try:code=self.server.gateway.code(action)
+        manual=action.startswith("manual-")
+        client=action.removeprefix("manual-") if manual else action
+        if client not in ("windows-staff","android-attendee","android-staff"):return self._reply(400)
+        if manual and not self.server.gateway.manual_available(client):return self._reply(409,html_page("<p>Manual pairing unavailable for this runtime.</p><a href='/'>Back</a>"))
+        try:code=self.server.gateway.code(client,manual=True) if manual else self.server.gateway.code(client)
         except (ValueError,RuntimeError):return self._reply(409,html_page("<p>Code unavailable. Refresh status.</p><a href='/'>Back</a>"))
         # Only the authorized POST response contains this newly generated code.
         return self._reply(200,page(self.server.gateway,access.csrf,code,self.server.website))
@@ -125,5 +130,16 @@ def verify_tiles(gateway):
         status,payload=exchange("exchange",{"code":pair});assert status==200
         assert exchange("exchange",{"code":pair})[0]==403
         assert exchange("logout",{},payload["access_token"])[0]==200
+        if gateway.manual_available("windows-staff"):
+            status,html,_=request("/action",{"action":"manual-windows-staff","csrf":server.access.csrf},cookie)
+            assert status==200
+            manual=re.search(r"<code id='pair-code'>(1[0-9]{8})</code>",html).group(1)
+            assert manual not in request(cookie=cookie)[1]
+            status,payload=exchange("exchange",{"code":manual});assert status==200
+            assert exchange("exchange",{"code":manual})[0]==403
+            assert exchange("logout",{},payload["access_token"])[0]==200
+        else:
+            status,html,_=request("/action",{"action":"manual-windows-staff","csrf":server.access.csrf},cookie)
+            assert status==409 and "pair-code" not in html
         assert request("/action",{"action":"stop","csrf":server.access.csrf},cookie)[0]==200 and server.stopped
     print("Actual onsite local tiles: one-use operator login, host/origin/CSRF, code only in authorized POST, real gateway exchange and replay denial, stop passed.")

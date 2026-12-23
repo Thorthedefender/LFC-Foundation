@@ -19,8 +19,15 @@ class Gateway:
     _server:object=field(repr=False)
     def active(self):return self._server.active()
     def remaining(self):return max(0,int(self._server.deadline-monotonic()))
-    def code(self,client):
-        if not self.active() or client not in self._pairings:raise ValueError("Current synthetic client required.")
+    def manual_available(self,client):
+        return client in self._pairings and getattr(self._pairings[client],"manual_pairing_supported",False) is True
+    def code(self,client,*,manual=False):
+        if not self.active() or client not in self._pairings or type(manual) is not bool:
+            raise ValueError("Current synthetic client required.")
+        if manual:
+            if not self.manual_available(client):raise ValueError("Manual pairing requires reviewed current runtime.")
+            return self._pairings[client].create_local_code(self._subjects[client],manual=True).code
+        # Preserve the exact old-runtime call signature.
         return self._pairings[client].create_local_code(self._subjects[client]).code
 
 @contextmanager

@@ -40,7 +40,7 @@ class Directory:
         return None
 
 
-def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None):
+def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None,*,manual=False):
     cohort=(sha256(staff.read_bytes()).hexdigest(),sha256(reg.read_bytes()).hexdigest())
     known={(STAFF_SHA,REG_SHA):"Staff22/Reg20",(CURRENT_STAFF,CURRENT_REG):"Staff23/Reg21",
            (ROUND2_PROVIDERS["staff"],ROUND2_PROVIDERS["reg"]):"Staff25/Reg22",
@@ -142,9 +142,9 @@ def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None):
                 conn.request(method,"/connection/v1/"+path,body=data,headers=h);res=conn.getresponse()
                 return res.status,json.loads(res.read())
             finally:conn.close()
-        atoken=call("POST","android-attendee/exchange",{"code":a.create_local_code(ca).code})[1]["access_token"]
-        stoken=call("POST","android-staff/exchange",{"code":s.create_local_code(cs).code})[1]["access_token"]
-        wtoken=call("POST","windows-staff/exchange",{"code":w.create_local_code(cw).code})[1]["access_token"]
+        atoken=call("POST","android-attendee/exchange",{"code":a.create_local_code(ca,manual=manual).code})[1]["access_token"]
+        stoken=call("POST","android-staff/exchange",{"code":s.create_local_code(cs,manual=manual).code})[1]["access_token"]
+        wtoken=call("POST","windows-staff/exchange",{"code":w.create_local_code(cw,manual=manual).code})[1]["access_token"]
         status,wprofile=call("GET","windows-staff/profile",token=wtoken)
         assert status==200 and wprofile["lanes"]==["android-attendee","windows-logistics","windows-staff"]
         wp=f"windows-staff/provider/windows-staff/staff/v1/orgs/{org}/events/{event}/console/"
@@ -180,7 +180,7 @@ def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None):
             der=x509.load_pem_x509_certificate(cert.read_bytes()).public_bytes(serialization.Encoding.DER)
             probe=root/"android-probe.json"
             fields={"origin":f"https://127.0.0.1:{port}","fingerprint":sha256(der).hexdigest(),"org":org,"event":event,
-                    "attendee_code":a.create_local_code(ca).code,"staff_code":s.create_local_code(cs).code,"staff_actor":staff_actor}
+                    "attendee_code":a.create_local_code(ca,manual=manual).code,"staff_code":s.create_local_code(cs,manual=manual).code,"staff_actor":staff_actor}
             fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
             with os.fdopen(fd,"w") as out:json.dump(fields,out)
             classes=root/"android-probe-classes";classes.mkdir()
@@ -210,7 +210,7 @@ def main(staff,reg,android_jar=None,android_probe=None,windows_probe=None):
             probe=root/"windows-probe.json"
             fields={"origin":f"https://127.0.0.1:{port}","fingerprint":sha256(der).hexdigest(),"certificate":str(cert_file),
                     "wrong_fingerprint":sha256(other).hexdigest(),"wrong_certificate":str(wrong_file),
-                    "org":org,"event":event,"code":w.create_local_code(cw).code,"actor":staff_actor}
+                    "org":org,"event":event,"code":w.create_local_code(cw,manual=manual).code,"actor":staff_actor}
             fd=os.open(probe,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
             with os.fdopen(fd,"w") as out:json.dump(fields,out)
             run([str(windows_probe),str(probe)],check=True,timeout=45)
@@ -228,5 +228,6 @@ if __name__=="__main__":
     parser.add_argument("staff",type=Path);parser.add_argument("reg",type=Path)
     parser.add_argument("android_jar",type=Path,nargs="?");parser.add_argument("android_probe",type=Path,nargs="?")
     parser.add_argument("--windows-probe",type=Path)
+    parser.add_argument("--manual",action="store_true",help="Use the new explicit short TEST pairing challenge.")
     args=parser.parse_args()
-    raise SystemExit(main(*(p.resolve() if p else None for p in (args.staff,args.reg,args.android_jar,args.android_probe,args.windows_probe))))
+    raise SystemExit(main(*(p.resolve() if p else None for p in (args.staff,args.reg,args.android_jar,args.android_probe,args.windows_probe)),manual=args.manual))

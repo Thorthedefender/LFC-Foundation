@@ -60,6 +60,9 @@ def menu(gateway,output,owner=None,website=None):
         print("Owner proof is local synthetic MFA only, requires approved IPv6 and signed device request.",flush=True)
     while gateway.active():
         print("1 Windows staff | 2 Android attendee | 3 Android staff | 4 status"+(" | 5 current Master Windows proof | 6 current Master Android proof" if owner else "")+(" | 7 export approved device profiles" if owner else "")+" | 0 stop",flush=True)
+        short_clients={"11":"windows-staff","12":"android-attendee","13":"android-staff"}
+        available={selection:client for selection,client in short_clients.items() if gateway.manual_available(client)}
+        if available:print("Manual short code: "+" | ".join(selection+" "+client for selection,client in available.items()),flush=True)
         while gateway.active():
             if select.select([sys.stdin],[],[],.5)[0]:break
         if not gateway.active():break
@@ -76,9 +79,11 @@ def menu(gateway,output,owner=None,website=None):
                 owner.export_public(directory);print("Public approved device profiles:",directory,flush=True)
             except (ValueError,OSError):print("Approved profiles unavailable or bench expired.",flush=True)
             continue
-        client={"1":"windows-staff","2":"android-attendee","3":"android-staff"}.get(selection)
+        client={"1":"windows-staff","2":"android-attendee","3":"android-staff"}.get(selection) or available.get(selection)
         if client:
-            try:print("One-use",client,"code:",gateway.code(client),flush=True)
+            try:
+                code=gateway.code(client,manual=True) if selection in available else gateway.code(client)
+                print("One-use",client,"code:",code,flush=True)
             except (ValueError,RuntimeError):print("Code unavailable or capacity reached.",flush=True)
     print("Synthetic server stopping. Public trust export contains no credentials.",flush=True)
 
