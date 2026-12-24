@@ -76,3 +76,15 @@ class SelectedTileTests(TestCase):
                 self.assertFalse(server.active())
                 self.assertTrue(server.gateway.active())  # only its session owner closes it
             finally:server.shutdown();thread.join(3)
+
+    def test_combined_browser_label_without_new_operator_authority(self):
+        from native_bench.selected_account_tiles import page
+        browser={"mode":"private","network_scope":"private-peer-allowlist",
+                 "origin":"https://192.168.1.143:34568","fingerprint":"b"*64}
+        old=page(Gateway(),Path("/tmp/synthetic-trust"),"csrf",browser)
+        self.assertIn(b"Attendee Website",old)
+        html=page(Gateway(),Path("/tmp/synthetic-trust"),"csrf",
+                  {**browser,"account_realms":("attendee","staff")})
+        self.assertIn(b"Attendee + invited Staff Website",html)
+        self.assertNotIn(b"value='enroll'",html)
+        self.assertNotIn(b"value='role-change'",html)

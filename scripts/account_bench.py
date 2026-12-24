@@ -216,7 +216,7 @@ def run(args):
         website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
         local_attendee=False;local_staff=False
         if reviewed is not None:
-            # Enable only the exact separately reviewed Reg30 account contract.
+            # Enable only exact separately reviewed owning account contract cohorts.
             # Earlier or future unknown artifact versions keep pairing only.
             from native_bench.local_attendee_pin import eligible
             local_attendee=eligible(reviewed)

@@ -16,7 +16,8 @@ def export_selected_trust(gateway,output,browser=None):
         cert.write_bytes(browser["certificate"].read_bytes())
         info={"origin":browser["origin"],"certificate_sha256":browser["fingerprint"],"profile":"synthetic-test","network_scope":browser["network_scope"]}
         (output/(prefix+".json")).write_text(json.dumps(info,indent=2)+"\n")
-        title="Private attendee Website (approved peers only)" if browser["network_scope"]=="private-peer-allowlist" else "Onsite attendee Website (this bench only)"
+        realm="attendee + invited Staff" if browser.get("account_realms")==("attendee","staff") else "attendee"
+        title=f"Private {realm} Website (approved peers only)" if browser["network_scope"]=="private-peer-allowlist" else f"Onsite {realm} Website (this bench only)"
         print(title+":",browser["origin"],flush=True)
         print("Independent browser certificate SHA-256:",browser["fingerprint"],flush=True)
         print("Public browser certificate:",cert,flush=True)

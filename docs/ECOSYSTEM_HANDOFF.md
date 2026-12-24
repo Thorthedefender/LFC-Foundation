@@ -125,3 +125,12 @@ Round 2 Pi sequence8 remains unchanged. Persistent owning store/native
 Staff account integration, stable Android signer/no-uninstall physical
 acceptance, actual ULA and separately owner-approved production
 remain gated.
+
+### Round 3 selected combined account development
+[021.34](transactions/021.34-SELECTED_COMBINED_BROWSER_ACCOUNTS.md)
+records exact independently reviewed F65/Staff37/Reg31/Website36/Owner33
+and the locally signed selected persistent-account successor. Browser
+Staff self-account management remains separate from native Staff, attendee,
+and Master authority. This is a local host development witness; the prior
+delivered preparation kit and historical signed cohorts remain immutable.
+Native metadata and complete release acceptance remain independently gated.

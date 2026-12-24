@@ -13,7 +13,7 @@ class FormParser(HTMLParser):
         if tag=="input" and values.get("name")=="csrf":self.nonces.append(values["value"])
 
 
-def verify_browser(site,handle,password,profile,order,native_token,native):
+def verify_browser(site,handle,password,profile,order,native_token,native,*,combined=False):
     endpoint=urlsplit(site["origin"])
     context=TlsClientPolicy(ca_file=site["certificate"].with_suffix(".pem")).context()
     def request(path,form=None,cookie=None,status=200,origin=None):
@@ -43,7 +43,7 @@ def verify_browser(site,handle,password,profile,order,native_token,native):
         return cookie.split(";",1)[0]
     page,_=request("/attendee/signin")
     request("/attendee/signin",{"csrf":nonce(page),"handle":handle,"password":password},origin="https://synthetic.invalid",status=403)
-    request("/staff",status=404)
+    request("/staff",status=303 if combined else 404)
     # Browser-created test account is immediately usable by the native audience.
     create_page,_=request("/attendee/create")
     other_handle="test-selected-browser"

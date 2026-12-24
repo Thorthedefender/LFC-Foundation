@@ -22,15 +22,16 @@ def child(fd,release,phase,epoch,cert,key):
     from native_bench.local_staff_gateway import PREFIXES
     clock=lambda:epoch
     private_witness=cert.parent/"native-only-test-ids.json"
-    from native_bench.selected_browser import WEBSITE35
-    private_browser=phase=="reopen" and stores.website_artifact_sha256==WEBSITE35
+    from native_bench.selected_browser import WEBSITE35,WEBSITE36
+    combined=stores.website_artifact_sha256==WEBSITE36
+    private_browser=phase=="reopen" and stores.website_artifact_sha256 in (WEBSITE35,WEBSITE36)
     assets=None
     if phase=="reopen":
         from zipfile import ZipFile
         with ZipFile(release/"lfc-foundation-0.1.0-dev.65-shared.zip") as archive:
             assets={name:archive.read(name) for name in ("js/lfc-presentation/navigation.mjs","js/lfc-presentation/render.mjs")}
     with TemporaryDirectory(prefix="lfc-selected-native-session-") as td:
-        with build_selected_accounts(Path(td),stores,("127.0.0.1",("127.0.0.1",),180,True),
+        with build_selected_accounts(Path(td),stores,("127.0.0.1",("127.0.0.1",),600 if combined else 180,True),
                                      prepare=phase=="create",clock=clock,browser_assets=assets,private_browser=private_browser) as state:
             gateway=state["gateway"];plan=state["plan"]
             context=TlsClientPolicy(ca_file=gateway.certificate.with_suffix(".pem")).context()
@@ -144,13 +145,24 @@ def child(fd,release,phase,epoch,cert,key):
                 assert state["browser"]["network_scope"]=="loopback-only"
                 from selected_browser_witness import verify_browser
                 replacement=verify_browser(state["browser"],HANDLE,NEW,witness["profile"],witness["order"],at,
-                                             native=lambda cmd,body,token=None,status=200:reg(cmd,body,token,status))
+                                             native=lambda cmd,body,token=None,status=200:reg(cmd,body,token,status),combined=combined)
                 at=replacement
+                if combined:
+                    from selected_staff_browser_witness import verify_staff_browser
+                    def advance():
+                        nonlocal epoch
+                        epoch+=30
+                    staff_witness=verify_staff_browser(state["browser"],HANDLE,NEW,bt,
+                        native=lambda cmd,body,token=None,status=200:staff(client,cmd,body,token,status),
+                        attendee=lambda:reg("account",{},at),otp_code=otp_code,advance=advance)
+                    # A fresh selected role review must revoke the latest browser and native access.
+                    bt,verify_role_revoked=staff_witness
                 with state["staff_training"].role_review() as review:
                     preview=review.preview(HANDLE,"volunteer")
                     assert preview.before=="registration-desk" and preview.revision==1
                     assert review.commit(preview,confirmed=True)=={"handle":HANDLE,"role":"volunteer","state":"updated"}
                 staff(client,"account",{},bt,status=403)
+                if combined:verify_role_revoked()
                 epoch+=30
                 restored=staff(client,"login",{"handle":HANDLE,"password":NEW,"otp":otp_code()})
                 assert restored["role"]=="volunteer"
@@ -212,6 +224,10 @@ if __name__=="__main__":
     if sys.argv[1]=="child":
         child(int(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],int(sys.argv[5]),Path(sys.argv[6]),Path(sys.argv[7]))
     else:
-        from native_bench.selected_browser import WEBSITE35
-        private=json.loads(Path(sys.argv[3]).read_text())["components"]["website-service"]["sha256"]==WEBSITE35
-        run(*(Path(x).resolve() for x in sys.argv[1:]),child_script=Path(__file__).resolve(),step=90,operator_probe=True,onsite_browser_probe=not private,private_browser_probe=private,role_probe=True,tiles_probe=True)
+        from native_bench.selected_browser import WEBSITE35,WEBSITE36
+        private=json.loads(Path(sys.argv[3]).read_text())["components"]["website-service"]["sha256"] in (WEBSITE35,WEBSITE36)
+        args=[Path(x).resolve() for x in sys.argv[1:]]
+        if len(args) not in (3,4):raise ValueError("Three exact recipes, optional interim successor required")
+        run(*args[:3],child_script=Path(__file__).resolve(),step=90,operator_probe=True,
+            onsite_browser_probe=not private,private_browser_probe=private,role_probe=True,tiles_probe=True,
+            interim_recipe=args[3] if len(args)==4 else None)
