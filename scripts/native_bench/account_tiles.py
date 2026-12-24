@@ -25,7 +25,9 @@ def page(gateway,csrf,code=None,website=None,qr=None):
         ("<section class='tile' id='pair-qr'><h2>Scan one-use pairing QR</h2>"+qr+"<p>Only scan from this verified local operator display. Expires in 120 seconds. Do not share or save.</p></section>" if qr else "")+
         ("<section class='tile'><h2>One-use code (120 seconds)</h2><p><code id='pair-code'>"+escape(code)+"</code></p><p>Transfer only to the selected synthetic test device. The response is marked no-store; the code is not persisted by the server.</p></section>" if code else "")+
         "<div class='grid'><section class='tile'><h2>Windows staff</h2>"+pairing_buttons("windows-staff","New staff code")+
-        "</section><section class='tile'><h2>Android attendee</h2>"+pairing_buttons("android-attendee","New attendee code")+
+        "</section><section class='tile'><h2>Android attendee</h2>"+
+        ("<p>Synthetic native signup/sign-in enabled on the same address. Accounts and data in this disposable session are not production.</p>"
+         if getattr(gateway,"local_attendee_available",lambda:False)() else "")+pairing_buttons("android-attendee","New attendee code")+
         "</section><section class='tile'><h2>Android staff</h2>"+pairing_buttons("android-staff","New staff code")+
         "</section><section class='tile'><h2>Local operator</h2>"+button("signout","Sign out")+button("stop","Stop synthetic account bench")+
         "</section></div><a href='/'>Refresh</a>")

@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False, wake_context=None, wake_cohort=False, department_cohort=False, role_cohort=False):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False, wake_context=None, wake_cohort=False, department_cohort=False, role_cohort=False, local_attendee=False):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -175,6 +175,20 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
         attendee_proof=AttendeeProof()
         android_reg=serve(RegistrationServer(RegistrationProvider(regroot,attendee_trust,attendee_proof,staff_client,profile="test",clock=clock,rail=rail,settlement_key=signing.public_key().public_bytes_raw(),badge_credential=credential,client=ANDROID_CLIENT),tls,profile="test"))
         endpoints={"android-attendee":android_reg}
+        local_attendee_ports=None
+        if local_attendee:
+            if not role_cohort or account_binding is None:raise ValueError("Exact reviewed bounded account fixture required.")
+            from reg_system.identity.local_credentials import LocalAttendeeCredentials,OwningStoreIntrospector
+            from reg_system.identity.local_server import LocalCredentialProvider,LocalCredentialServer
+            from .local_attendee_gateway import check_contracts
+            check_contracts()
+            with LocalStore(StoreConfig(regroot,"LFC-Reg-System","test")) as store:
+                local_trust=LocalAttendeeCredentials(store,clock=clock).trust(ANDROID_CLIENT)
+            local_credentials=serve(LocalCredentialServer(LocalCredentialProvider(regroot,profile="test",clock=clock),tls,profile="test"))
+            local_registration=serve(RegistrationServer(RegistrationProvider(regroot,local_trust,OwningStoreIntrospector(regroot,ANDROID_CLIENT,clock=clock),
+                staff_client,profile="test",clock=clock,rail=rail,settlement_key=signing.public_key().public_bytes_raw(),
+                badge_credential=credential,client=ANDROID_CLIENT),tls,profile="test"))
+            local_attendee_ports=tuple(int(url.rsplit(":",1)[1]) for url in (local_credentials,local_registration))
         for native,s_trust,r_trust,s_issuer,r_issuer,tag in ((True,staff_trust,reg_trust,si,ri,"android"),(False,legacy_trust,legacy_reg,li,lri,"windows")):
             desk=serve(DeskServer(DeskProvider(regroot,r_trust,r_issuer,Directory(),grants,staff_client,credential,rail,signing.public_key().public_bytes_raw(),profile="test",clock=clock),tls,profile="test"))
             offline_key=Ed25519PrivateKey.generate()
@@ -221,7 +235,7 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                 "android-staff":(staff_actor,verified(st,staff_trust,si,staff_directory),verified(rt,reg_trust,ri,staff_directory)),
                 "windows-staff":(staff_actor,verified(wt,legacy_trust,li,staff_directory),verified(wrt,legacy_reg,lri,staff_directory)),
             }
-            state["gateway"]=cleanup.enter_context(start_account_gateway(root,state,account_binding,client_tls,credentials,clock))
+            state["gateway"]=cleanup.enter_context(start_account_gateway(root,state,account_binding,client_tls,credentials,clock,local_attendee_ports))
             if public_website:
                 from website.public_bench import PublicBenchBinding,PublicBenchServer
                 from website.integration.registration import RegistrationClient
