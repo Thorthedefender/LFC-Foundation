@@ -20,7 +20,7 @@ from test_ci_gate import POLICY,Reader
 from lfc_foundation.values import encode_canonical
 import connected_bench_supervisor as cli
 
-def witness(s,epoch,recipe,after=None):
+def witness(s,epoch,recipe,after=None,via_cache=False):
     parent=s.root.parent;keys=parent/"keys";public=(keys/"release-ed25519.pub").read_bytes();p256=(keys/"native-p256.pub").read_bytes()
     journal=_ExistingJournal(s.host,s.cache.key,HOST,lambda:epoch)
     prior,_=journal._existing(journal.state()["current"]);expected=manifest_at(prior)
@@ -33,12 +33,51 @@ def witness(s,epoch,recipe,after=None):
     common=(target,HOST,public,digest(public),policy,digest(policy),target_sha,target_sha,True)
     evidence=prepare(*common,[{"workflow_id":42,"run_id":200,"attempt":1}],Reader(),review)
     sign(*common,review,digest(evidence),keys/"release-ed25519.seed",Reader(),signed)
-    copied=preview(s.host,s.cache.root,s.cache.key,HOST,target,expected,s.evidence)
-    proof=stage(s.host,s.cache.root,s.cache.key,HOST,target,expected,s.evidence,target_sha,copied["source_continuity_sha256"],
-                p256=p256,p256_sha=digest(p256),policy=policy,policy_sha=digest(policy),evidence=evidence,
-                evidence_signature=(signed/"ci-evidence.ed25519").read_bytes(),reader=Reader(),confirm_test_generation=True)
-    eid=proof["generation_evidence_sha256"]
     s.source.files={**files(target),**files(signed)}
+    if via_cache:
+        from selected_credentials_integration import denied
+        from bench_update.recovery_candidate_delivery import preview_cached,stage_cached
+        common=(s.host,s.cache,expected,s.evidence,target_sha)
+        kwargs=dict(p256=p256,p256_sha=digest(p256),policy=policy,policy_sha=digest(policy),reader=Reader())
+        host_before=private_read(s.host,"state.json",8192);cache_before=s.cache.state()
+        generations_before=set((s.host/"generations").iterdir())
+        denied(lambda:preview_cached(*common[:-1],"0"*64,**kwargs))
+        assert s.cache.state()==cache_before
+        for asset,alter in (("staff-windows.offer.p256",None),("native-p256-test-public-key.bin",b"0"*65),("ci-evidence.ed25519",b"0"*64)):
+            original=s.source.files.pop(asset)
+            if alter is not None:s.source.files[asset]=alter
+            try:denied(lambda:preview_cached(*common,**kwargs))
+            finally:s.source.files[asset]=original
+            assert private_read(s.host,"state.json",8192)==host_before and set((s.host/"generations").iterdir())==generations_before
+        from contextlib import redirect_stdout
+        from io import StringIO
+        import json
+        policy_path=s.root/"delivery-policy.json";policy_path.write_bytes(policy);policy_path.chmod(0o600)
+        base=[str(ROOT/"scripts/connected_bench_supervisor.py"),"--cache",str(s.cache.root),"--host-root",str(s.host),
+              "--trusted-key",str(s.public),"--trusted-key-sha256",digest(public),"--host-platform",HOST]
+        flags=["--trusted-native-p256-key",str(keys/"native-p256.pub"),"--trusted-native-p256-key-sha256",digest(p256),
+               "--ci-policy",str(policy_path),"--ci-policy-sha256",digest(policy),
+               "--expected-current-manifest-sha256",expected,"--credential-anchor-evidence-sha256",s.evidence,
+               "--expected-candidate-manifest-sha256",target_sha]
+        def delivery(command,extra=()):
+            buf=StringIO()
+            with patch.object(cli,"GitHubReleaseSource",return_value=s.source),patch.object(cli,"ReadOnlyActions",return_value=Reader()),patch.object(sys,"argv",base+[command]+flags+list(extra)),redirect_stdout(buf):
+                assert cli.main()==0
+            return json.loads(buf.getvalue())
+        copied=delivery("recovery-cache-preview")
+        assert copied["delivery_verified"] and copied["delivery_manifest_sha256"]==target_sha
+        assert private_read(s.host,"state.json",8192)==host_before and set((s.host/"generations").iterdir())==generations_before
+        denied(lambda:stage_cached(*common,"0"*64,**kwargs,confirm_test_generation=True))
+        assert private_read(s.host,"state.json",8192)==host_before and set((s.host/"generations").iterdir())==generations_before
+        proof=delivery("recovery-cache-stage",("--expected-source-continuity-sha256",copied["source_continuity_sha256"],"--confirm-test-generation"))
+        assert private_read(s.host,"state.json",8192)==host_before
+        print("PASS: approved channel fetched complete signed v3 receipt/CI snapshot, wrong/missing evidence and stale continuity denied, reviewed stage only",flush=True)
+    else:
+        copied=preview(s.host,s.cache.root,s.cache.key,HOST,target,expected,s.evidence)
+        proof=stage(s.host,s.cache.root,s.cache.key,HOST,target,expected,s.evidence,target_sha,copied["source_continuity_sha256"],
+                    p256=p256,p256_sha=digest(p256),policy=policy,policy_sha=digest(policy),evidence=evidence,
+                    evidence_signature=(signed/"ci-evidence.ed25519").read_bytes(),reader=Reader(),confirm_test_generation=True)
+    eid=proof["generation_evidence_sha256"]
     policy_file=s.root/"watcher-v3-policy.json";policy_file.write_bytes(policy);policy_file.chmod(0o600)
     argv=[str(ROOT/"scripts/connected_bench_supervisor.py"),"--cache",str(s.cache.root),"--host-root",str(s.host),
           "--trusted-key",str(s.public),"--trusted-key-sha256",digest(public),"--host-platform",HOST,"watch","--once",

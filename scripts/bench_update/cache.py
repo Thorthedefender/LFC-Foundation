@@ -45,7 +45,9 @@ class GitHubBenchCache:
             with os.fdopen(fd,"wb") as out:out.write(encode_canonical(row));out.flush();os.fsync(out.fileno())
             os.replace(temp,self.root/"state.json");sync_dir(self.root)
         finally:Path(temp).unlink(missing_ok=True)
-    def poll(self):
+    def poll(self,*,expected_manifest_sha256=None):
+        if expected_manifest_sha256 is not None and (type(expected_manifest_sha256) is not str or not re.fullmatch(r"[a-f0-9]{64}",expected_manifest_sha256)):
+            raise ReleaseError("Independent exact expected manifest required")
         fd=os.open(self.root/"cache.lock",os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
         try:
             info=os.fstat(fd)
@@ -62,6 +64,8 @@ class GitHubBenchCache:
                     raise SourceError("Approved release asset integrity denied.")
                 return data
             raw=request("manifest.json",MAX_MANIFEST);sig=request("manifest.ed25519",64,64)
+            if expected_manifest_sha256 is not None and sha256(raw).hexdigest()!=expected_manifest_sha256:
+                raise ReleaseError("Approved channel differs from reviewed manifest")
             data=verify_release(raw,sig,self.key,channel=CHANNEL,host_platform=self.host,clock=self.clock)
             name=self._name(data);row={"release":name,"sequence":data["sequence"],"manifest_sha256":sha256(raw).hexdigest()}
             if current is not None:

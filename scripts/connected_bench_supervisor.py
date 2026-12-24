@@ -255,6 +255,30 @@ def execute(args):
         except Exception:raise ReleaseError("Local migration rehearsal denied") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
+    if args.command in ("recovery-cache-preview","recovery-cache-stage"):
+        # Only an existing TEST host may use the approved-channel recovery
+        # delivery entrypoint. No fresh cache/host/DB initialization.
+        from bench_update.operator_status import _root,_private
+        from bench_update.recovery_candidate_delivery import preview_cached,stage_cached
+        from contextlib import redirect_stdout
+        from io import StringIO
+        root=_root(args.host_root);cache_root=_root(args.cache);_root(cache_root/"releases")
+        _private(root/"state.json",stat.S_ISREG);_private(root/"host-binding.json",stat.S_ISREG)
+        p256=exact_file(args.trusted_native_p256_key,65,args.trusted_native_p256_key_sha256)
+        policy=exact_file(args.ci_policy,MAX_MANIFEST,args.ci_policy_sha256)
+        _policy(policy)
+        cache=GitHubBenchCache(cache_root,GitHubReleaseSource(),key,args.host_platform)
+        host_binding(cache,root)
+        inputs=(root,cache,args.expected_current_manifest_sha256,args.credential_anchor_evidence_sha256,args.expected_candidate_manifest_sha256)
+        trust=dict(p256=p256,p256_sha=args.trusted_native_p256_key_sha256,policy=policy,policy_sha=args.ci_policy_sha256,reader=ReadOnlyActions())
+        # Preserve a single canonical redacted operator response rather than
+        # allowing internal artifact verification progress to pollute JSON.
+        with redirect_stdout(StringIO()):
+            if args.command=="recovery-cache-preview":result=preview_cached(*inputs,**trust)
+            else:result=stage_cached(*inputs,args.expected_source_continuity_sha256,
+                                     **trust,confirm_test_generation=args.confirm_test_generation)
+        print(encode_canonical(result).decode(),flush=True)
+        return 0
     cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
     if args.command=="bootstrap-local":
         result,status=initialize_local(cache,args.baseline,args.expected_manifest_sha256,
@@ -384,6 +408,17 @@ def main():
     stage.add_argument("--expected-candidate-manifest-sha256",required=True)
     stage.add_argument("--expected-source-state-sha256",required=True)
     stage.add_argument("--confirm-test-generation",action="store_true",required=True)
+    for command in ("recovery-cache-preview","recovery-cache-stage"):
+        recovery=modes.add_parser(command,help="Fetch and verify complete approved TEST recovery candidate; never activate")
+        recovery.add_argument("--trusted-native-p256-key",type=Path,required=True)
+        recovery.add_argument("--trusted-native-p256-key-sha256",required=True)
+        recovery.add_argument("--ci-policy",type=Path,required=True);recovery.add_argument("--ci-policy-sha256",required=True)
+        recovery.add_argument("--expected-current-manifest-sha256",required=True)
+        recovery.add_argument("--credential-anchor-evidence-sha256",required=True)
+        recovery.add_argument("--expected-candidate-manifest-sha256",required=True)
+        if command=="recovery-cache-stage":
+            recovery.add_argument("--expected-source-continuity-sha256",required=True)
+            recovery.add_argument("--confirm-test-generation",required=True,action="store_true")
     modes.add_parser("wake-plan",help="Read current exact committed review for a local test-only check request.")
     wake=modes.add_parser("request-check",help="Queue an earlier normal CI check, not approval or activation.")
     wake.add_argument("--request-id",required=True);wake.add_argument("--expected-manifest-sha256",required=True)
