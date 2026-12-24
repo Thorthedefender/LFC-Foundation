@@ -392,3 +392,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **Round 3 exact selected-account development cohort:** [Handoff and gate evidence](docs/ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-SELECTED.md). All independently versioned artifacts, native metadata and two-convention browser witness; no new physical install kit or production authorization.
 
 **Round 3 v0.0.1 staged promotion rehearsal:** [Production readiness and separate approval gates](docs/ROUND3_V0_0_1_PRODUCTION_REHEARSAL.md). Exact current four-target local promotion/rollback and canonical public edge rehearsal passed; production remains HOLD.
+
+**021.36 — optional registered Master diagnostics plan:** [Local config and evidence](docs/transactions/021.36-REGISTERED_MASTER_DIAGNOSTICS_PLAN.md). Exact approved host/profile/status binding and exclusive private config export, no listener activation or new management authority.

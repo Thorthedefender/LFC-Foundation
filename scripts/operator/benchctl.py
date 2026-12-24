@@ -119,6 +119,11 @@ def main(argv=None):
     relay_plan=modes.add_parser("owner-status-service-plan",help="Export independent TEST relay unit only; no installation")
     relay_arguments(relay_plan)
     relay_plan.add_argument("--output-dir",required=True,type=Path)
+    diag_plan=modes.add_parser("owner-diagnostics-plan",help="Export reviewed registered TEST host diagnostics config only")
+    relay_arguments(diag_plan)
+    diag_plan.add_argument("--registered-profile-root",required=True,type=Path)
+    diag_plan.add_argument("--registered-profile-sha256",required=True)
+    diag_plan.add_argument("--output-dir",required=True,type=Path)
     for mode in ("owner-status-service-status","owner-status-service-start","owner-status-service-stop"):
         relay_arguments(modes.add_parser(mode))
 
@@ -148,8 +153,8 @@ def main(argv=None):
     ui.add_argument("--selected",action="store_true",help="Persistent selected native TEST accounts, using the profile generation evidence")
     session.add_argument("--prepare-selected-training",action="store_true",help="With --selected, explicitly prepare free synthetic training data.")
     browser=session.add_mutually_exclusive_group()
-    browser.add_argument("--onsite-browser",action="store_true",help="With --selected, open a separate loopback-only attendee Website.")
-    browser.add_argument("--private-browser",action="store_true",help="With --selected, open exact Website35 on the approved private peer list.")
+    browser.add_argument("--onsite-browser",action="store_true",help="With --selected, open a separate loopback-only account Website.")
+    browser.add_argument("--private-browser",action="store_true",help="With --selected, open an exact reviewed Website on the approved private peer list.")
     session.add_argument("--selected-tiles",action="store_true",help="With --selected, show local status/stop tiles after training preparation.")
     args=parser.parse_args(argv)
     try:
@@ -173,6 +178,11 @@ def main(argv=None):
             from owner_status_service import service_command as relay_service
             print(json.dumps(relay_service(args.mode,args.profile,args.expected_profile_sha256,args.status_config,args.expected_status_config_sha256,
                 args.status_certificate_sha256,args.status_tls_key,getattr(args,"output_dir",None)),sort_keys=True))
+            return 0
+        if args.mode=="owner-diagnostics-plan":
+            from owner_diagnostics_plan import export
+            print(json.dumps(export(args.profile,args.expected_profile_sha256,args.status_config,args.expected_status_config_sha256,
+                args.status_certificate_sha256,args.status_tls_key,args.registered_profile_root,args.registered_profile_sha256,args.output_dir),sort_keys=True))
             return 0
         if args.mode=="owner-status-relay":
             from owner_status_relay import serve

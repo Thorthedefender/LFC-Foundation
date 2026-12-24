@@ -90,6 +90,40 @@ def run(recipe):
         unit=out/report["name"];assert digest(unit.read_bytes())==report["unit_sha256"] and unit.stat().st_mode&0o777==0o600
         assert "owner-status-relay" in unit.read_text() and proof.read_text() not in unit.read_text() and "Restart=no" in unit.read_text()
         assert subprocess.run(plan_command,capture_output=True,timeout=20).returncode==2
+        # Export a separate diagnostics plan using only the exact registered
+        # public profile and independently pinned existing host/status config.
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives import serialization
+        from base64 import b64encode
+        registered=root/"registered";registered.mkdir(mode=0o700)
+        entries=[]
+        for index,client in enumerate(("windows","android"),10):
+            key_pair=ec.generate_private_key(ec.SECP256R1())
+            entries.append({"client":client,"device":new_id(),"ipv6":f"fd12::{index}",
+                "spki_b64":b64encode(key_pair.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)).decode()})
+        value={"schema_version":1,"profile":"test","actor":new_id(),"subject":new_id(),"org":org,"event":event,
+               "devices":sorted(entries,key=lambda row:row["device"])}
+        public_profile=registered/"profile.json";public_profile.write_bytes(encode_canonical(value));public_profile.chmod(0o600)
+        profile_sha=digest(public_profile.read_bytes())
+        diag_out=root/"diag-export";diag_out.mkdir(mode=0o700)
+        diag_command=command.copy();diag_command[diag_command.index("owner-status-relay")]="owner-diagnostics-plan"
+        diag_command+=["--registered-profile-root",str(registered),"--registered-profile-sha256",profile_sha,"--output-dir",str(diag_out)]
+        bad=diag_command.copy();bad[bad.index("--registered-profile-sha256")+1]="0"*64
+        assert subprocess.run(bad,capture_output=True,timeout=20).returncode==2
+        bad=diag_command.copy();bad[bad.index("--output-dir")+1]=str(registered)
+        assert subprocess.run(bad,capture_output=True,timeout=20).returncode==2
+        original_marker=(host/"host-binding.json").read_bytes()
+        diag_report=json.loads(subprocess.run(diag_command,check=True,capture_output=True,timeout=25).stdout)
+        assert diag_report["status"]=="reviewed-registered-test-diagnostics-plan-exported" and not diag_report["activated"]
+        diag=diag_out/"owner-registered-diagnostics.json"
+        assert digest(diag.read_bytes())==diag_report["config_sha256"] and diag.stat().st_mode&0o777==0o600
+        assert json.loads(diag.read_bytes())=={"schema_version":1,"profile":"test","org_id":org,"event_id":event,
+            "owner_profile_sha256":profile_sha,"status_config_sha256":gateway_sha,"status_ca_sha256":cert_sha,
+            "host_root":str(host),"host_binding_sha256":digest(original_marker)}
+        assert proof.read_text() not in diag.read_text() and str(tls_key) not in diag.read_text()
+        assert subprocess.run(diag_command,capture_output=True,timeout=20).returncode==2
+        assert (host/"host-binding.json").read_bytes()==original_marker
+        print("PASS registered diagnostics plan exact local signed host and independently scoped public profile; no overwrite or activation.")
         runtime_dir=root/"systemd-runtime";runtime_dir.mkdir(mode=0o700)
         verify_unit=subprocess.run(["systemd-analyze","--user","verify",str(unit)],capture_output=True,timeout=30,
                                    env={**os.environ,"XDG_RUNTIME_DIR":str(runtime_dir)})

@@ -92,3 +92,10 @@ See [021.09](transactions/021.09-STABLE_TEST_ANDROID_SIGNING.md) for
 stable OS signing and update eligibility. All physical steps are
 pending until Thor performs and reviews them; do not report local
 x64 semantic results as actual Pi or device acceptance.
+
+Later exact Master Owner34/Android20/Windows22 host-diagnostics
+development adds the optional [registered diagnostics plan](transactions/021.36-REGISTERED_MASTER_DIAGNOSTICS_PLAN.md).
+Existing prep kit predates this feature and remains immutable. A
+separately reviewed later TEST host may export its exact scoped read-only
+diagnostics config to enable the optional native resources button;
+default status-only and independent early-check capabilities remain.
