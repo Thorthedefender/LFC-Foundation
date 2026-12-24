@@ -14,7 +14,7 @@ from bench_preflight import probe
 from bench_profile import load_profile
 
 
-def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False):
+def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False):
     """Construct only fixed typed existing supervisor commands, no shell."""
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
@@ -56,7 +56,7 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         if once:args.append("--once")
         return args
     if mode=="session":
-        if output is None or sum((tiles,master,selected))>1 or ((prepare_selected or onsite_browser) and not selected):
+        if output is None or sum((tiles,master,selected))>1 or (onsite_browser and private_browser) or ((prepare_selected or onsite_browser or private_browser) and not selected):
             raise ReleaseError("Separate private account or Master terminal session required")
         args=base+["session","--bind",profile.bind,"--output",str(output),"--lifetime",str(profile.lifetime)]
         for address in profile.clients:args+=["--client",address]
@@ -66,6 +66,7 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
             args+=["--selected-credential-evidence-sha256",profile.migration_sha]
             if prepare_selected:args.append("--prepare-selected-training")
             if onsite_browser:args.append("--onsite-browser")
+            if private_browser:args.append("--private-browser")
         if master:
             if profile.owner_bind is None:raise ReleaseError("Approved local owner inventory and ULA required")
             args+=["--owner-bind-ipv6",profile.owner_bind,"--owner-inventory",str(profile.owner_inventory)]
@@ -140,7 +141,9 @@ def main(argv=None):
     ui.add_argument("--tiles",action="store_true");ui.add_argument("--master",action="store_true")
     ui.add_argument("--selected",action="store_true",help="Persistent selected native TEST accounts, using the profile generation evidence")
     session.add_argument("--prepare-selected-training",action="store_true",help="With --selected, explicitly prepare free synthetic training data.")
-    session.add_argument("--onsite-browser",action="store_true",help="With --selected, open a separate loopback-only attendee Website.")
+    browser=session.add_mutually_exclusive_group()
+    browser.add_argument("--onsite-browser",action="store_true",help="With --selected, open a separate loopback-only attendee Website.")
+    browser.add_argument("--private-browser",action="store_true",help="With --selected, open exact Website35 on the approved private peer list.")
     args=parser.parse_args(argv)
     try:
         profile=load_profile(args.profile,expected_sha=getattr(args,"expected_profile_sha256",None))
@@ -186,7 +189,7 @@ def main(argv=None):
         if args.mode=="session":
             if not sys.stdin.isatty() or not sys.stdout.isatty():
                 raise ReleaseError("Interactive local terminal required")
-            if (args.prepare_selected_training or args.onsite_browser) and not args.selected:raise ReleaseError("Select persistent TEST mode for preparation")
+            if (args.prepare_selected_training or args.onsite_browser or args.private_browser) and not args.selected:raise ReleaseError("Select persistent TEST mode for preparation")
             if args.selected and profile.migration_sha is None:raise ReleaseError("Reviewed selected TEST credential generation required")
             if args.master and profile.owner_bind is None:
                 raise ReleaseError("Approved local owner inventory and ULA required")
@@ -198,7 +201,7 @@ def main(argv=None):
         cred_verify=(args.candidate,args.expected_generation_evidence_sha256) if args.mode=="credential-generation-verify" else None
         cmd=command(profile,args.mode,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
                     master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review,credential_stage=cred_stage,credential_verify=cred_verify,
-                    selected=getattr(args,"selected",False),prepare_selected=getattr(args,"prepare_selected_training",False),onsite_browser=getattr(args,"onsite_browser",False))
+                    selected=getattr(args,"selected",False),prepare_selected=getattr(args,"prepare_selected_training",False),onsite_browser=getattr(args,"onsite_browser",False),private_browser=getattr(args,"private_browser",False))
         if output is not None:print(("Selected persistent TEST session trust output:" if args.selected else "Disposable session trust output:"),output,flush=True)
         return run(cmd,cwd=ROOT,check=False).returncode
     except (OSError,ValueError,TypeError,RuntimeError,ReleaseError):

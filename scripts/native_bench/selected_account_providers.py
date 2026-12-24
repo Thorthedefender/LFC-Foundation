@@ -11,7 +11,7 @@ from time import time
 
 
 @contextmanager
-def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,browser_assets=None):
+def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,browser_assets=None,private_browser=False):
     from lfc_foundation.data import LocalStore,StoreConfig
     from lfc_foundation.security import TlsClientPolicy,TlsServerPolicy
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -28,8 +28,9 @@ def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,brows
     from .local_attendee_gateway import check_contracts
     from .selected_account_gateway import start_selected_gateway
 
-    if type(stores) is not SelectedCredentialStores or type(prepare) is not bool or not isinstance(work,Path):
+    if type(stores) is not SelectedCredentialStores or type(prepare) is not bool or type(private_browser) is not bool or not isinstance(work,Path):
         raise ValueError("Explicit selected TEST account preparation required")
+    if private_browser and browser_assets is None:raise ValueError("Private browser requires exact selected assets")
     stores.require_lease()
     check_contracts()
     clock_fn=lambda:int(clock())
@@ -70,5 +71,5 @@ def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,brows
         if browser_assets is not None:
             from .selected_browser import selected_browser
             state["browser"]=cleanup.enter_context(selected_browser(work,stores,plan,browser_assets,cred_uri,staff_client,
-                tls,client_tls,credential,serve,gateway,clock=clock_fn))
+                tls,client_tls,credential,serve,gateway,clock=clock_fn,private_binding=binding if private_browser else None))
         yield state

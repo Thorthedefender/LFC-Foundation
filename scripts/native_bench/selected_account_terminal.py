@@ -12,13 +12,15 @@ def selected_menu(gateway,output,training,*,browser=None):
     print("Independent certificate SHA-256:",gateway.fingerprint,flush=True)
     print("Public Windows certificate:",output/"lfc-public-test-ca.der",flush=True)
     if browser is not None:
-        cert=output/"lfc-onsite-browser-ca.der"
+        prefix="private-browser" if browser["mode"]=="private" else "onsite-browser"
+        cert=output/("lfc-"+prefix+"-ca.der")
         cert.write_bytes(browser["certificate"].read_bytes())
-        info={"origin":browser["origin"],"certificate_sha256":browser["fingerprint"],"profile":"synthetic-test","network_scope":"loopback-only"}
-        (output/"onsite-browser.json").write_text(json.dumps(info,indent=2)+"\n")
-        print("Onsite attendee Website (this bench only):",browser["origin"],flush=True)
+        info={"origin":browser["origin"],"certificate_sha256":browser["fingerprint"],"profile":"synthetic-test","network_scope":browser["network_scope"]}
+        (output/(prefix+".json")).write_text(json.dumps(info,indent=2)+"\n")
+        title="Private attendee Website (approved peers only)" if browser["network_scope"]=="private-peer-allowlist" else "Onsite attendee Website (this bench only)"
+        print(title+":",browser["origin"],flush=True)
         print("Independent browser certificate SHA-256:",browser["fingerprint"],flush=True)
-        print("Public onsite browser certificate:",cert,flush=True)
+        print("Public browser certificate:",cert,flush=True)
     print("Synthetic attendee signup/login and invited Staff login. Accounts and free training data persist across sessions.",flush=True)
     print("Pairing, Master, paid checkout and production are not available here. New connection certificate each session.",flush=True)
     while gateway.active():
