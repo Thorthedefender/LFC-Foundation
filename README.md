@@ -380,3 +380,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **021.30 — selected local Staff role review:** [Operator flow and scope](docs/transactions/021.30-SELECTED_STAFF_ROLE_MANAGEMENT.md). Explicit local synthetic reviewer preparation, stable pair, exact ordinary role preview and dual-reviewed owning commit; old proof invalidation and original expiry preserved. No privileged network route or production approval.
 
 **021.31 — selected TEST account status tiles:** [Operator flow and scope](docs/transactions/021.31-SELECTED_ACCOUNT_STATUS_TILES.md). Local authenticated status/connection/certificate tiles and clean stop on selected session, no enrollment/role/owner route. Existing watcher dashboard remains separate.
+
+**021.32 — selected owning TEST database access/status:** [Read-only boundary](docs/transactions/021.32-SELECTED_DATABASE_STATUS.md). Exact committed owning schemas and integrity with fixed aggregate account, role and registration counts in local terminal/tiles. No raw SQL/row access or database mutation.

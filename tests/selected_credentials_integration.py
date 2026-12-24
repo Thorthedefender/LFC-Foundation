@@ -283,6 +283,10 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
                     os.write(master,b"CHANGE ROLE\n")
                     result=read_until(b"Updated test-second-staff to registration-desk.")
                     assert "Updated test-second-staff" in result
+                    os.write(master,b"4\n")
+                    database=read_until(b'"live_service_health_checked": false')
+                    assert '"read_only": true' in database and "LFC-Registration" not in database
+                    assert "LFC-Reg-System" in database
                 os.write(master,b"0\n")
                 assert proc.wait(timeout=15)==0
                 info=json.loads((output/"connection.json").read_text())
@@ -341,6 +345,7 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
                             assert res.status==status,(path,res.status,status)
                             return body,dict(res.headers)
                         finally:conn.close()
+                    req("/stores",status=403)
                     req("/signin",{"code":code},status=403,wrong_origin=True)
                     _,headers=req("/signin",{"code":code},status=303)
                     cookie=headers["Set-Cookie"].split(";",1)[0]
@@ -351,7 +356,10 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
                         prefix="private-browser" if private_browser_probe else "onsite-browser"
                         website=json.loads((tiles_output/(prefix+".json")).read_text())
                         assert website["origin"] in html and website["certificate_sha256"] in html
-                    csrf=re.search(r"name='csrf' value='([^']+)'",html).group(1)
+                    stores,_=req("/stores",cookie=cookie)
+                    assert "LFC-Staff-System" in stores and "LFC-Reg-System" in stores and "LFC-Website" in stores
+                    assert "confirmed free orders" in stores and "test-second-staff" not in stores
+                    csrf=re.search(r"name='csrf' value='([^']+)'",stores).group(1)
                     req("/action",{"action":"stop","csrf":"invalid"},cookie,status=403)
                     req("/action",{"action":"stop","csrf":csrf},cookie)
                     assert proc.wait(timeout=15)==0

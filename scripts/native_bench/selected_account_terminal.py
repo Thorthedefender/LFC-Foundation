@@ -22,14 +22,14 @@ def export_selected_trust(gateway,output,browser=None):
         print("Public browser certificate:",cert,flush=True)
 
 
-def selected_menu(gateway,output,training,*,browser=None):
+def selected_menu(gateway,output,training,*,browser=None,data_status=None):
     from .local_staff_terminal import enroll_training
     from .selected_role_terminal import manage_roles
     export_selected_trust(gateway,output,browser)
     print("Synthetic attendee signup/login and invited Staff login. Accounts and free training data persist across sessions.",flush=True)
     print("Pairing, Master, paid checkout and production are not available here. New connection certificate each session.",flush=True)
     while gateway.active():
-        print("1 Status | 8 Enroll persistent Staff TEST account (local terminal only) | 9 Review ordinary Staff role | 0 Stop",flush=True)
+        print("1 Status | 8 Enroll persistent Staff TEST account (local terminal only) | 9 Review ordinary Staff role | 4 Verify selected databases | 0 Stop",flush=True)
         while gateway.active():
             if select.select([sys.stdin],[],[],.5)[0]:break
         if not gateway.active():break
@@ -37,6 +37,9 @@ def selected_menu(gateway,output,training,*,browser=None):
         if choice in ("","0"):break
         if choice=="1":
             print("Selected TEST account origin:",gateway.origin,"remaining seconds:",gateway.remaining(),flush=True)
+        if choice=="4" and data_status is not None:
+            try:print(json.dumps(data_status(),indent=2),flush=True)
+            except (ValueError,OSError,RuntimeError):print("Selected database verification unavailable; no data changed.",flush=True)
         if choice=="8":
             try:enroll_training(gateway,training)
             except (KeyboardInterrupt,EOFError):print("Training enrollment cancelled.",flush=True)

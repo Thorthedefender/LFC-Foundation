@@ -187,6 +187,24 @@ def child(fd,release,phase,epoch,cert,key):
                 assert reg("logout",{},at)=={"state":"closed"}
                 assert staff(client,"logout",{},bt)=={"state":"closed"}
                 reg("account",{},at,status=403);staff(client,"account",{},bt,status=403)
+            # Fixed read-only aggregate access to actual selected persisted DBs.
+            from hashlib import sha256
+            files=[stores.staff/"staff.sqlite3",stores.reg/"reg.sqlite3",stores.staff.parent/"website"/"website.sqlite3"]
+            before=[sha256(path.read_bytes()).hexdigest() for path in files]
+            report=state["data_status"]()
+            assert report["read_only"] is True and not report["live_service_health_checked"]
+            assert set(report["stores"])=={"staff","reg","website"}
+            counts=report["stores"]
+            assert counts["staff"]["counts"]["active_invited_local_staff"]==2
+            assert counts["staff"]["counts"]["committed_role_changes"]=={"create":0,"rotate":1,"reopen":2}[phase]
+            assert counts["reg"]["counts"]["event_profiles"]==1
+            assert counts["reg"]["counts"]["confirmed_free_orders"]==1
+            assert counts["reg"]["counts"]["event_badges"]==1
+            assert counts["reg"]["counts"]["generation_local_attendee_accounts"]>=1
+            assert before==[sha256(path.read_bytes()).hexdigest() for path in files]
+            serialized=json.dumps(report)
+            assert HANDLE not in serialized and PASSWORD not in serialized and "verifier" not in serialized
+            print("PASS: selected owning DB integrity/schema/aggregate status, read-only bytes unchanged",flush=True)
         print("PASS: actual selected native HTTPS account session",phase,flush=True)
 
 
