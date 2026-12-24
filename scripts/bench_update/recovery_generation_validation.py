@@ -122,7 +122,7 @@ def verify_successor_pending(root,cache,key,host,target,anchor,expected_evidence
     proof=verify_committed(root,cache,key,host,current,anchor,expected_evidence,clock=clock)
     binding=_digest(private_read(root,"host-binding.json",4096))
     link=resolve(root,journal,target,anchor,expected_evidence,binding,pending=True)
-    _check(link["anchor"]==current and link["generation"]==proof["generation"]
+    _check(link.get("predecessor",link["anchor"])==current and link["anchor"]==proof["anchor_release"] and link["generation"]==proof["generation"]
            and link["source_continuity"]==proof["selected_continuity"] and journal.state()==state)
     digest,_=connected_arguments(target)
     return {**proof,"committed":False,"pending":True,"same_generation":True,"selected_manifest_sha256":digest,

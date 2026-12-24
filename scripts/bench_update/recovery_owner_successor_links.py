@@ -24,12 +24,16 @@ DOMAIN=b"LFC TEST exact v3 owner successor integrity v1\x00"
 def need(ok):
     if not ok:raise ReleaseError("Exact recovery owner successor link denied")
 
-def exact(manifest):
+def exact37(manifest):
     from .recovery_owner_successor_preview import PINS,COMMITS
     try:
         _pins(manifest,PINS)
         return {r["id"]:r["source_commit"] for r in manifest["artifacts"]}==COMMITS
     except (KeyError,TypeError,ValueError,ReleaseError):return False
+
+def exact(manifest):
+    from .recovery_owner38_links import exact38
+    return exact37(manifest) or exact38(manifest)
 
 def _anchor(manifest):
     _pins(manifest,V3_TARGET)
@@ -54,20 +58,13 @@ def _key(root,anchor_release,manifest,anchor_evidence,recovery_evidence,binding)
 def _common(root,journal,target,anchor_evidence,recovery_evidence,binding):
     need(all(_sha(x) for x in (anchor_evidence,recovery_evidence,binding)))
     need(sha256(private_read(root,"host-binding.json",4096)).hexdigest()==binding)
-    path,manifest=journal._existing(Path(target).name);need(path==Path(target).absolute() and exact(manifest))
+    path,manifest=journal._existing(Path(target).name);need(path==Path(target).absolute() and exact37(manifest))
     digest,_=connected_arguments(path)
     return path,manifest,digest
 
-def resolve(root,journal,target,anchor_evidence,recovery_evidence,binding,*,pending):
-    """Read and authenticate the exact one-step link for journal current/pending."""
+def _read37(root,journal,target,anchor_evidence,recovery_evidence,binding):
+    """Read immutable exact v3→Owner37 evidence; not independent selection authority."""
     target,manifest,digest=_common(root,journal,target,anchor_evidence,recovery_evidence,binding)
-    state=journal.state();p=state["pending"]
-    need(not state["blocked"] and state["current"] is not None)
-    if pending:
-        need(p is not None and p["candidate"]==target.name and p["previous"]==state["current"]
-             and state["highwater"]==manifest["sequence"])
-    else:
-        need(state["current"]==target.name and (p is None or p["previous"]==target.name))
     directory=_root(root/"recovery-owner-successor-links")
     raw=private_read(directory,target.name+".json",8192);sealed=decode_canonical(raw)
     need(type(sealed) is dict and set(sealed)=={"record","tag"} and type(sealed["record"]) is dict and _sha(sealed["tag"]))
@@ -83,10 +80,30 @@ def resolve(root,journal,target,anchor_evidence,recovery_evidence,binding,*,pend
     verify_successor(old,manifest)
     generation,key=_key(root,anchor,old,anchor_evidence,recovery_evidence,binding)
     need(row["generation_id"]==generation.name and hmac.compare_digest(sealed["tag"],hmac.digest(key,encode_canonical(row),"sha256").hex()))
-    if pending:need(state["current"]==anchor.name and p["continuity"]==row["source_continuity"])
-    need(journal.state()==state and private_read(directory,target.name+".json",8192)==raw)
+    need(private_read(directory,target.name+".json",8192)==raw)
     return {"anchor":anchor,"anchor_manifest":old,"generation":generation,"target":target,"manifest":manifest,
             "source_continuity":row["source_continuity"],"link_sha256":sha256(raw).hexdigest()}
+
+def _resolve37(root,journal,target,anchor_evidence,recovery_evidence,binding,*,pending):
+    """Read and authenticate the exact one-step link for journal current/pending."""
+    link=_read37(root,journal,target,anchor_evidence,recovery_evidence,binding)
+    target,manifest=link["target"],link["manifest"]
+    state=journal.state();p=state["pending"]
+    need(not state["blocked"] and state["current"] is not None)
+    if pending:
+        need(p is not None and p["candidate"]==target.name and p["previous"]==state["current"]
+             and state["highwater"]==manifest["sequence"])
+    else:
+        need(state["current"]==target.name and (p is None or p["previous"]==target.name))
+    if pending:need(state["current"]==link["anchor"].name and p["continuity"]==link["source_continuity"])
+    need(journal.state()==state and _read37(root,journal,target,anchor_evidence,recovery_evidence,binding)==link)
+    return link
+
+def resolve(root,journal,target,anchor_evidence,recovery_evidence,binding,*,pending):
+    from .recovery_owner38_links import exact38,resolve38
+    path,manifest=journal._existing(Path(target).name);need(path==Path(target).absolute())
+    if exact38(manifest):return resolve38(root,journal,target,anchor_evidence,recovery_evidence,binding,pending=pending)
+    return _resolve37(root,journal,target,anchor_evidence,recovery_evidence,binding,pending=pending)
 
 def publish(root,journal,current,target,source,anchor_evidence,recovery_evidence,binding):
     """Exclusive inert record only under the existing pending update locks."""

@@ -351,3 +351,10 @@ Original v3 direct skip, wrong evidence/current and lease denials passed;
 actual signed local candidate and synthetic CI/receipt/doctor verified;
 frozen v2, active v3 and journal unchanged. Separate exact activation
 review follows; prior physical reference stays immutable.
+
+[021.71](transactions/021.71-EXPLICIT-OWNER38-SAME-GENERATION.md)
+adds the independently authenticated fixed Owner37→Owner38 same-generation
+continuation, with both links required, explicit pending-journal proof,
+and no generic chain or direct original-v3 skip. Signed local rollback,
+replay, restart and browser/native continuity reuse the existing v3 and
+frozen v2 databases. Earlier delivered preparations remain immutable.

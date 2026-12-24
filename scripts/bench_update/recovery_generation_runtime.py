@@ -9,7 +9,8 @@ from .generation_validation import _sha
 from .recovery_generation_stage import V3_TARGET,V3_COMMITS
 from .recovery_migration_preview import SOURCE
 from .recovery_generation_validation import verify_pending,verify_committed,verify_successor_pending
-from .recovery_owner_successor_links import exact as exact_owner_successor,publish
+from .recovery_owner_successor_links import exact as exact_owner_successor,exact37,publish
+from .recovery_owner38_links import exact38,publish38
 from .persistent_runtime import PersistentDiagnosticRuntime,private_read
 from hashlib import sha256
 
@@ -23,7 +24,7 @@ def _exact(manifest,pins,commits=None):
 
 
 class RecoveryGenerationRuntime(TestHostRuntime):
-    """Exact current37 -> reviewed v3 -> reviewed Owner37 same-generation continuation.
+    """Exact current37 -> reviewed v3 -> Owner37 -> explicit Owner38 continuation.
 
     No private browser/native recovery relay is mounted here. Health checks
     use owning provider diagnostics, same connected readiness gate and journal.
@@ -58,7 +59,7 @@ class RecoveryGenerationRuntime(TestHostRuntime):
             raise ReleaseError("Exact current and pending recovery target required")
         target,data=journal._existing(pending["candidate"])
         if target!=release:raise ReleaseError("Exact signed recovery candidate required")
-        if _exact(manifest,V3_TARGET,V3_COMMITS) and exact_owner_successor(data):
+        if (_exact(manifest,V3_TARGET,V3_COMMITS) and exact37(data)) or (exact37(manifest) and exact38(data)):
             return verify_successor_pending(*args,clock=self.clock)
         if not _exact(manifest,SOURCE) or not _exact(data,V3_TARGET,V3_COMMITS):
             raise ReleaseError("Unreviewed recovery successor")
@@ -71,10 +72,12 @@ class RecoveryGenerationRuntime(TestHostRuntime):
             target,data=journal._existing(pending["candidate"])
             if target==Path(release).absolute() and exact_owner_successor(data):
                 current,manifest=journal._existing(state["current"])
-                if not _exact(manifest,V3_TARGET,V3_COMMITS):raise ReleaseError("Reviewed direct v3 source required")
+                if not ((_exact(manifest,V3_TARGET,V3_COMMITS) and exact37(data)) or (exact37(manifest) and exact38(data))):
+                    raise ReleaseError("Exact reviewed predecessor required")
                 proof=verify_committed(self.root,self.cache,self.key,self.host,current,self.anchor,self.evidence,clock=self.clock)
                 binding=sha256(private_read(self.root,"host-binding.json",4096)).hexdigest()
-                publish(self.root,journal,current,target,proof,self.anchor,self.evidence,binding)
+                link=publish38 if exact38(data) else publish
+                link(self.root,journal,current,target,proof,self.anchor,self.evidence,binding)
         proof=self._proof(release)
         if proof is None:self.active=self.previous
         else:

@@ -112,9 +112,9 @@ def relay(s,active,eid,*,plan=False,owner_consumer=None):
                 code,body=request();assert code==200 and body["inventory"]["status"]=="busy" and not body["inventory"]["stores"]
             assert request()[1]["inventory"]["status"]=="available"
             if owner_consumer is not None:
-                owner_source,candidate,artifact=owner_consumer
+                owner_source,candidate,artifact,*portable=owner_consumer
                 subprocess.run([sys.executable,str(owner_source/"tests/registered_store_inventory_integration.py"),
-                    str(candidate),str(ROOT),str(profile),str(sc),str(rc),str(ic),str(key),digest(marker.read_bytes()),str(artifact)],
+                    str(candidate),str(ROOT),str(profile),str(sc),str(rc),str(ic),str(key),digest(marker.read_bytes()),str(artifact),*map(str,portable)],
                     check=True,timeout=240)
             for changes in (dict(proof=st.read_text()),dict(proof=rt.read_text()),dict(path=route+"?raw=true"),
                             dict(path=route.replace(event,new_id())),dict(headers={"Origin":"https://outside.invalid"}),
