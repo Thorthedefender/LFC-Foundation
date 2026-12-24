@@ -382,3 +382,7 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **021.31 — selected TEST account status tiles:** [Operator flow and scope](docs/transactions/021.31-SELECTED_ACCOUNT_STATUS_TILES.md). Local authenticated status/connection/certificate tiles and clean stop on selected session, no enrollment/role/owner route. Existing watcher dashboard remains separate.
 
 **021.32 — selected owning TEST database access/status:** [Read-only boundary](docs/transactions/021.32-SELECTED_DATABASE_STATUS.md). Exact committed owning schemas and integrity with fixed aggregate account, role and registration counts in local terminal/tiles. No raw SQL/row access or database mutation.
+
+**021.33 — one-shot TEST rollback rehearsal:** [Local scope and operator review](docs/transactions/021.33-ONE_SHOT_TEST_ROLLBACK_REHEARSAL.md). Explicit independently reviewed current and candidate manifest digests arm one local synthetic post-health failure; normal approved CI, journal, prior health/continuity and anti-replay remain unchanged. No remote fault route or production operation.
+
+Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundaries](docs/ROUND3_PI2_OPERATOR_RUNBOOK.md). A fresh independently signed TEST source, reviewed credential generation, automatic compatible successor and exact authorized one-shot rollback/recovery sequence; no production authorization.
