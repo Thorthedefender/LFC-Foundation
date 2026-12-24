@@ -380,3 +380,11 @@ all nine local signed ARM313 input admissions and explicit stage8
 denial. The earlier physical Owner37 kit, current Pi and approved CI
 policy are untouched. New CI draft, exact ref, publication and physical
 acceptance all independently gated.
+
+[021.75](transactions/021.75-PUBLIC-TRANSFER-PREFLIGHT.md) adds a
+standalone read-only preflight for a future fresh TEST transfer, based
+on actual input and USB-mode friction. All four independently supplied
+exact pins checked together, with field-specific input diagnostics and
+private candidate-directory checks. Actual locally signed source/anchor
+witness passes separate existing receipt verification; no permission
+repair, automatic trust, physical kit alteration or setup authority.
