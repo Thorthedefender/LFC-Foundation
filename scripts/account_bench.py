@@ -142,13 +142,17 @@ def run(args):
     reviewed=reviewed_pins(args)
     cohort_name="round3-pairing" if reviewed is not None else args.cohort
     selected_fd=getattr(args,"selected_context_fd",None)
-    selected=selected_fd is not None
+    recovery_fd=getattr(args,"selected_recovery_context_fd",None)
+    if selected_fd is not None and recovery_fd is not None:raise ValueError("Choose one sealed selected context")
+    recovery_selected=recovery_fd is not None
+    selected=selected_fd is not None or recovery_selected
     prepare_selected=getattr(args,"prepare_selected_training",False)
     onsite_browser=getattr(args,"onsite_browser",False)
     private_browser=getattr(args,"private_browser",False)
     selected_tiles=getattr(args,"selected_tiles",False)
     if selected_tiles and prepare_selected:raise ValueError("Prepare selected training in the local terminal first")
     if onsite_browser and private_browser:raise ValueError("Choose one selected browser binding")
+    if recovery_selected and (onsite_browser or private_browser):raise ValueError("Selected recovery browser not yet mounted")
     if (prepare_selected or onsite_browser or private_browser or selected_tiles) and not selected:raise ValueError("Selected TEST context required")
     if selected and (reviewed is None or args.self_test or args.tiles or args.owner_service is None or
                      args.owner_bind_ipv6 or args.owner_inventory is not None or
@@ -206,14 +210,17 @@ def run(args):
         work=Path(temp);root=work/"providers";root.mkdir(mode=0o700)
         candidate=work/"foundation";candidate.mkdir(mode=0o700)
         for name,digest in foundation.items():stage(args.foundation/name,digest,candidate/name)
+        staged_artifacts={}
         for name,digest in providers.items():
-            path=stage(getattr(args,name),(digest,WEBSITE_ROUND2) if name=="website" and not current else digest,work/(name+".pyz"));sys.path.insert(0,str(path))
+            filename=reviewed["providers"][name]["name"] if recovery_selected else name+".pyz"
+            path=stage(getattr(args,name),(digest,WEBSITE_ROUND2) if name=="website" and not current else digest,work/filename)
+            staged_artifacts[name]=path;sys.path.insert(0,str(path))
         if args.owner_service is not None and not selected:
             path=stage(args.owner_service,owner_digest,work/"owner.pyz");sys.path.insert(0,str(path))
             from importlib.resources import files
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
-        website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
+        website_enabled=current or sha256(staged_artifacts["website"].read_bytes()).hexdigest()==WEBSITE_ROUND2
         local_attendee=False;local_staff=False
         if reviewed is not None:
             # Enable only exact separately reviewed owning account contract cohorts.
@@ -223,21 +230,28 @@ def run(args):
             from native_bench.local_staff_pin import eligible as staff_eligible
             local_staff=staff_eligible(reviewed)
         if selected:
-            if not local_staff or not local_attendee:raise ValueError("Exact selected local account contracts required")
+            if recovery_selected:
+                from native_bench.selected_recovery_credentials import eligible as recovery_eligible,open_recovery_credentials
+                open_context=open_recovery_credentials;selected_fd=recovery_fd
+            else:
+                if not local_staff or not local_attendee:raise ValueError("Exact selected local account contracts required")
+                from native_bench.selected_credentials import open_selected_credentials
+                open_context=open_selected_credentials
             from website.bootstrap import verified_foundation
-            from native_bench.selected_credentials import open_selected_credentials
             from native_bench.selected_account_providers import build_selected_accounts
             from native_bench.selected_account_terminal import selected_menu
-            if onsite_browser or private_browser:
-                from native_bench.selected_browser import eligible as browser_eligible
-                if not browser_eligible(reviewed,private=private_browser):raise ValueError("Exact reviewed selected Website browser required")
             with verified_foundation(candidate) as (_,assets):
-                stores=open_selected_credentials(selected_fd,args.foundation,{"staff":args.staff,"reg":args.reg,
+                if recovery_selected and not recovery_eligible(reviewed):raise ValueError("Exact selected recovery account contracts required")
+                if onsite_browser or private_browser:
+                    from native_bench.selected_browser import eligible as browser_eligible
+                    if not browser_eligible(reviewed,private=private_browser):raise ValueError("Exact reviewed selected Website browser required")
+                stores=open_context(selected_fd,args.foundation,{"staff":args.staff,"reg":args.reg,
                     "website":args.website,"owner-service":args.owner_service})
                 if prepare_selected:
                     print("Prepare or resume a synthetic free training event in the selected TEST databases.",flush=True)
                     if input("Type SELECTED-TEST to continue: ")!="SELECTED-TEST":return
-                with build_selected_accounts(root,stores,binding,prepare=prepare_selected,browser_assets=assets if onsite_browser or private_browser else None,private_browser=private_browser) as state:
+                recovery_artifacts={name:staged_artifacts[name] for name in ("staff","reg")} if recovery_selected else None
+                with build_selected_accounts(root,stores,binding,prepare=prepare_selected,browser_assets=assets if onsite_browser or private_browser else None,private_browser=private_browser,recovery_artifacts=recovery_artifacts) as state:
                     if selected_tiles:
                         from native_bench.selected_account_tiles import run_selected_tiles
                         run_selected_tiles(state["gateway"],args.output.absolute(),state.get("browser"),data_status=state["data_status"])
@@ -278,6 +292,7 @@ if __name__=="__main__":
     p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)
     p.add_argument("--owner-candidate-inventory",type=Path)
     p.add_argument("--selected-context-fd",type=int,help="Inherited sealed selected TEST credential context only.")
+    p.add_argument("--selected-recovery-context-fd",type=int,help="Inherited distinct sealed v3 selected TEST recovery context only.")
     p.add_argument("--prepare-selected-training",action="store_true",help="Explicitly prepare selected synthetic free training scope.")
     p.add_argument("--onsite-browser",action="store_true",help="Separate exact selected loopback-only attendee browser.")
     p.add_argument("--private-browser",action="store_true",help="Selected exact Website35 account browser on the same explicit private peer allowlist.")

@@ -14,7 +14,7 @@ class SelectedAccountServer(HTTPServer):
     allow_reuse_address=False
     request_queue_size=4
 
-    def __init__(self,binding,tls,upstream_tls,plan,attendee_ports,staff_ports,badge_key,clock):
+    def __init__(self,binding,tls,upstream_tls,plan,attendee_ports,staff_ports,badge_key,clock,*,recovery=None):
         from lfc_foundation.ecosystem.lan_bridge import BenchBinding
         from lfc_foundation.security import TlsServerPolicy,TlsClientPolicy
         from .local_attendee_gateway import LocalAttendeeGateway,PREFIX
@@ -35,7 +35,7 @@ class SelectedAccountServer(HTTPServer):
         credential,console,staff_clock=staff_ports
         self.local_staff=LocalStaffGateway(plan["org"],plan["event"],credential,console,
                                           upstream_tls,staff_clock,remaining)
-        class Handler(LocalStaffHandler):
+        class AccountHandler(LocalStaffHandler):
             def do_GET(self):
                 if self.path==self.server.catalog_route:
                     if (not self._allowed() or self.headers.get("Authorization") is not None
@@ -49,6 +49,14 @@ class SelectedAccountServer(HTTPServer):
                 if self.path.startswith(PREFIX) or any(self.path.startswith(p) for p in PREFIXES.values()):
                     return super().do_POST()
                 return self._reply(404,{"code":"NOT_FOUND"})
+        Handler=AccountHandler
+        if recovery is not None:
+            from .local_staff_recovery_gateway import NativeStaffRecovery,NativeStaffRecoveryHandlerMixin
+            from .local_attendee_recovery_gateway import NativeAttendeeRecovery,NativeRecoveryHandlerMixin
+            staff_artifact,reg_artifact,staff_port=recovery
+            self.native_staff_recovery=NativeStaffRecovery(self.local_staff,staff_port,staff_artifact)
+            self.native_attendee_recovery=NativeAttendeeRecovery(self.local_attendee,reg_artifact)
+            class Handler(NativeStaffRecoveryHandlerMixin,NativeRecoveryHandlerMixin,AccountHandler):pass
         super().__init__((binding.bind,0),Handler)
         self.authority=f"{binding.bind}:{self.server_port}"
         self.origin="https://"+self.authority
@@ -91,13 +99,13 @@ class SelectedAccountServer(HTTPServer):
 
 
 @contextmanager
-def start_selected_gateway(work,plan,binding,client_tls,attendee_ports,staff_ports,badge_key,clock):
+def start_selected_gateway(work,plan,binding,client_tls,attendee_ports,staff_ports,badge_key,clock,*,recovery=None):
     from lfc_foundation.ecosystem.lan_bridge import BenchBinding
     from lfc_foundation.security import TlsServerPolicy
     bind,peers,lifetime,probe=binding
     checked=BenchBinding(bind,tuple(peers),lifetime,probe)
     pem,der,key,raw=make_gateway_certificate(work,bind)
-    with SelectedAccountServer(checked,TlsServerPolicy(pem,key),client_tls,plan,attendee_ports,staff_ports,badge_key,clock) as server:
+    with SelectedAccountServer(checked,TlsServerPolicy(pem,key),client_tls,plan,attendee_ports,staff_ports,badge_key,clock,recovery=recovery) as server:
         thread=Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
             yield Gateway(server.origin,der,sha256(raw).hexdigest(),{},{},server)
