@@ -20,7 +20,7 @@ official native signing is approved or claimed.
 | website-service | 0.1.0-dev.34 | `ffe8da48db96ea150b9ad388df0dddf97f50651f` | `46f3aa879bdd9c77c3fe83d38a244b6f7bd677a1fc155e6f40d360871fa97a0f` |
 | owner-service | 0.1.0-dev.32 | `f62bd94090d5c6c5f9ee25782eae32851ab0ddbd` | `6ce08e804e4e9f86190b5270d7db0f1d76e1ca7beea21b862911a25450abfb9e` |
 | staff-windows | 0.1.0-dev.31 | `68ed50c009cbb30f47701a51c900acfc01d24dc5` | `b250454dde680f0f5458f6b28de87870d447978759419e800b2b6461f731cb4b` |
-| attendee-staff-android | 0.1.0-dev.26 | `fdc9ae77779f82d1966ca70d02e0385797e59b9e` | `d3dc10667d7d548a940be6005784806e488104843c2c6b0fb0427e3add2e5262` |
+| attendee-staff-android | 0.1.0-dev.27 | `bfec01b7573b53dd3078d6f423540dc9663e0cac` | `1f15d21ed31cf9e480336f30bb92e14ce51e551c33ac3307619221c7483005f5` |
 | owner-windows | 0.1.0-dev.21 | `0d058f7062808a26c6d1f0bea38a515f265d2426` | `2a93ace95082f3af15a4f82ae5e6b5caa3fcaa722b93e47389e953f034976db1` |
 | owner-android | 0.1.0-dev.19 | `da1c9aed77dd75d4982bc2156a2bce3571c4ef65` | `b9ce47e7ceddffc34ce25e34297f4beebebee4c476f05877d31d2fb6205c02cd` |
 
@@ -31,7 +31,7 @@ independent private registered Master status/earlier-check relay lifecycle
 (021.10/11 and 021.18/19), and the exact reviewed native attendee login
 bridge (021.20).
 
-The local synthetic signed sequence1 witness in this transaction is
+The prior Android26 local synthetic signed sequence1 witness (021.21) was
 manifest SHA-256
 `6f40406beb05255ecfeca73c9c56606c911601179ea2add639bc7db9b81000c8`. All twelve exact artifacts,
 all four native receipt and companion signature lanes, and their independent
@@ -45,7 +45,7 @@ TLS request queue with original stores/journal unchanged.
 
 Portable evidence:
 * Staff Windows31: `99dff53905f05d3e9a101ccb3c957b58f7cc743fa2ed65cea8735710018fc240`
-* ordinary Android26: `932d43c9aa83239ba0f6417c7533ac4349bcca24e26910a77fd597e81d53c81e`
+* ordinary Android27: `f2df3699d2d54fa20116b47e8621cb5e2ba4d08de85a9682d9da6c2ee6664288`
 * Master Windows21: `54b63126c03a6e19261de641d09f08d6a867d5f9f78d906a3d8be9859350efc0`
 * Master Android19: `fad0e9689bf8ce3a01775e23c0570c172964bef95d5aea25f8fbea920cc5d123`
 
@@ -78,8 +78,9 @@ eligibility, not an actual upgrade of the previously installed app.
 - Test bench auto-fetch/review/activate/health/rollback **on Thor's Pi**,
   without SSH/USB after separately approved one-time TEST signing/trust/CI
   provisioning. Local normal watcher and crash-safe migration witness pass.
-- Native and browser Staff local invitation/MFA/account management
-  integration and persistent owning native account data. Existing private
+- Native Windows and browser Staff local invitation/MFA/account management
+  integration and persistent owning native account data. Android27 native Staff
+  account sign-in/shift platform build and portable TLS tests pass. Existing private
   Staff36 account core owns invited roles only; no arbitrary role
   grants or local privileged-account self-registration. Existing reviewed
   Windows HR roles remain provider-owned.
@@ -100,7 +101,7 @@ eligibility, not an actual upgrade of the previously installed app.
 
 ## 021.22 host-only Staff native account adapter
 
-The exact twelve development artifact pins above remain unchanged. A new
+At 021.22, the exact twelve Android26 development artifact pins were unchanged. A new
 signed local witness (manifest SHA-256
 `4dcecc133b34ccc9619829bb334314c651dea910aa313c99f2e10740fc878805`)
 passed the existing paired, attendee, Website and Master checks and
@@ -114,3 +115,24 @@ Host adapter source SHA-256
 No Staff client build or physical acceptance claimed; no production
 configuration or deployment. Earlier native attendee gateway source
 pin is unchanged.
+
+
+## 021.23 — Android27 current native-account cohort
+
+The current artifact table above supersedes only Android26 with Android27
+(PR39 / 009.19, source commit `bfec01b7573b53dd3078d6f423540dc9663e0cac`).
+Exact signed TEST sequence1 local witness manifest SHA-256
+`069cdf1c6c6372fbb0aed6dddb21186c237d71d4f206339c19a760c78a3301fe`
+assembled and verified all twelve artifact and native receipt lanes.
+Actual signed local Android27 paired portable and unchanged reviewed
+probe passed, together with existing Windows HR/attendance/role,
+Master registered synthetic operations, public Website, attendee
+owning account and Staff owning MFA/shift/role/rotation regression.
+The exact Android27 portable native Staff account and existing local
+attendee/old pairing lanes independently passed actual TLS (enabled and
+historical pairing-only), including forced attendee badge whole-second
+boundary with an authenticated same-account time re-sample, not
+acceptance tolerance. Deterministic unsigned SDK and portable builds,
+stable TEST same-package 26→27 and separate Master18→19 signature
+eligibility passed. No native install, old app removal, persistent
+selected-generation accounts or production.

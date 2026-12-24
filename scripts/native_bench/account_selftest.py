@@ -109,6 +109,13 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
             if sha256(source.read_bytes()).hexdigest()!="e73359280fd0f1f84bf2e731ee7eb9522b63e1d9557d502acc1b441893547d24":
                 raise ValueError("Exact reviewed Android26 paired probe required.")
             allowed.add(jar_sha)
+        if (state.get("pairing_cohort") and gateway.local_staff_available()
+                and state.get("reviewed_provider_versions",{}).get("staff")=="0.1.0-dev.36"
+                and state.get("reviewed_provider_versions",{}).get("reg")=="0.1.0-dev.30"
+                and jar_sha=="f2df3699d2d54fa20116b47e8621cb5e2ba4d08de85a9682d9da6c2ee6664288"):
+            if sha256(source.read_bytes()).hexdigest()!="e73359280fd0f1f84bf2e731ee7eb9522b63e1d9557d502acc1b441893547d24":
+                raise ValueError("Exact reviewed Android27 paired probe required.")
+            allowed.add(jar_sha)
         if jar_sha not in allowed:
             raise ValueError("Exact reviewed Android paired artifact required.")
         probe=root/"android-paired-probe.json"
