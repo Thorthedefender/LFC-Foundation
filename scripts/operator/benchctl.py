@@ -138,7 +138,9 @@ def main(argv=None):
             recovery.add_argument("--confirm-test-generation",action="store_true",required=True)
     service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
     service_plan.add_argument("--output-dir",type=Path,required=True)
-    modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
+    dashboard=modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
+    dashboard.add_argument("--recovery-review-plan",type=Path,help="Optional independently reviewed private TEST plan")
+    dashboard.add_argument("--expected-recovery-review-plan-sha256",help="Exact independently reviewed plan digest")
     def relay_arguments(relay):
         relay.add_argument("--expected-profile-sha256",required=True)
         relay.add_argument("--status-config",required=True,type=Path)
@@ -247,7 +249,8 @@ def main(argv=None):
         if args.mode=="dashboard":
             if not sys.stdin.isatty() or not sys.stdout.isatty():raise ReleaseError("Interactive local terminal required")
             from profile_dashboard import run_dashboard
-            return run_dashboard(args.profile,profile)
+            return run_dashboard(args.profile,profile,recovery_plan_path=args.recovery_review_plan,
+                                 recovery_plan_sha=args.expected_recovery_review_plan_sha256)
         output=None
         if args.mode=="session":
             if not sys.stdin.isatty() or not sys.stdout.isatty():

@@ -418,3 +418,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.47 — reviewed recovery operator profile:** [Strict new profile version and GUI selected-generation verification](docs/transactions/021.47-RECOVERY_OPERATOR_PROFILE.md). Both recovery evidence digests persist through the approved watcher/service plan and selected session commands without rewriting the existing profile or installing a service.
 
 **021.48 — typed reviewed recovery delivery:** [Short profile-driven cache preview and stage](docs/transactions/021.48-PROFILE_RECOVERY_DELIVERY.md). Actual local signed approved-channel rehearsal and ordinary watcher activation passed; dashboard confirmation and real no-SSH/USB Pi acceptance remain separate.
+
+**021.49 — onsite reviewed recovery update:** [Private pinned plan and local stage review](docs/transactions/021.49-RECOVERY_DASHBOARD_DELIVERY.md). Optional literal-loopback dashboard previews and confirms an exact signed recovery candidate, returning the independent inert generation evidence; no profile edits, activation or owner browser API.

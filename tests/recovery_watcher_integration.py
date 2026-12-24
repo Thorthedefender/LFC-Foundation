@@ -20,7 +20,7 @@ from test_ci_gate import POLICY,Reader
 from lfc_foundation.values import encode_canonical
 import connected_bench_supervisor as cli
 
-def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False):
+def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False,via_dashboard_delivery=None):
     parent=s.root.parent;keys=parent/"keys";public=(keys/"release-ed25519.pub").read_bytes();p256=(keys/"native-p256.pub").read_bytes()
     journal=_ExistingJournal(s.host,s.cache.key,HOST,lambda:epoch)
     prior,_=journal._existing(journal.state()["current"]);expected=manifest_at(prior)
@@ -91,12 +91,17 @@ def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False
                 with patch.object(cli,"GitHubReleaseSource",return_value=s.source),patch.object(cli,"ReadOnlyActions",return_value=Reader()),patch.object(benchctl,"run",side_effect=invoke),redirect_stdout(buf):
                     assert benchctl.main(["--profile",str(profile_path),command,*mode_flags,*extra])==0
                 return json.loads(buf.getvalue())
-        copied=delivery("recovery-cache-preview")
-        assert copied["delivery_verified"] and copied["delivery_manifest_sha256"]==target_sha
-        assert private_read(s.host,"state.json",8192)==host_before and set((s.host/"generations").iterdir())==generations_before
-        denied(lambda:stage_cached(*common,"0"*64,**kwargs,confirm_test_generation=True))
-        assert private_read(s.host,"state.json",8192)==host_before and set((s.host/"generations").iterdir())==generations_before
-        proof=delivery("recovery-cache-stage",("--expected-source-continuity-sha256",copied["source_continuity_sha256"],"--confirm-test-generation"))
+        if via_dashboard_delivery is not None:
+            assert via_profile_delivery
+            denied(lambda:stage_cached(*common,"0"*64,**kwargs,confirm_test_generation=True))
+            proof=via_dashboard_delivery(s,profile_path,keys/"native-p256.pub",expected,target_sha)
+        else:
+            copied=delivery("recovery-cache-preview")
+            assert copied["delivery_verified"] and copied["delivery_manifest_sha256"]==target_sha
+            assert private_read(s.host,"state.json",8192)==host_before and set((s.host/"generations").iterdir())==generations_before
+            denied(lambda:stage_cached(*common,"0"*64,**kwargs,confirm_test_generation=True))
+            assert private_read(s.host,"state.json",8192)==host_before and set((s.host/"generations").iterdir())==generations_before
+            proof=delivery("recovery-cache-stage",("--expected-source-continuity-sha256",copied["source_continuity_sha256"],"--confirm-test-generation"))
         assert private_read(s.host,"state.json",8192)==host_before
         print("PASS: approved channel fetched complete signed v3 receipt/CI snapshot, wrong/missing evidence and stale continuity denied, reviewed stage only",flush=True)
     else:
