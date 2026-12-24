@@ -112,12 +112,17 @@ def session_arguments(release,args,*,public_key=None,host_platform=None):
     if any(promotion) and (not all(promotion) or not all(master)):
         raise ReleaseError("Explicit isolated Level0 inputs required")
     selected=getattr(args,"selected_credential_evidence_sha256",None)
+    recovery=getattr(args,"selected_recovery_evidence_sha256",None)
+    if recovery is not None:
+        from bench_update.generation_validation import _sha
+        if not _sha(selected) or not _sha(recovery):raise ReleaseError("Independent v2 and v3 selected credential evidence required")
     prepare=getattr(args,"prepare_selected_training",False)
     browser=getattr(args,"onsite_browser",False)
     private_browser=getattr(args,"private_browser",False)
     selected_tiles=getattr(args,"selected_tiles",False)
     if selected_tiles and prepare:raise ReleaseError("Prepare selected training in local terminal first")
     if browser and private_browser:raise ReleaseError("Choose one selected browser binding")
+    if recovery is not None and (browser or private_browser):raise ReleaseError("Selected recovery browser not yet mounted")
     if (prepare or browser or private_browser or selected_tiles) and not selected:raise ReleaseError("Selected credential evidence required for preparation")
     if selected and (any(master) or any(promotion) or args.tiles):
         raise ReleaseError("Selected account session is separate from paired tiles and Master")
@@ -272,10 +277,19 @@ def execute(args):
             require_no_local_bootstrap(args.host_root)
             cmd=[sys.executable,"-E",str(ROOT/"scripts/account_bench.py"),*session_arguments(release,args,public_key=key,host_platform=args.host_platform)]
             if getattr(args,"selected_credential_evidence_sha256",None) is not None:
-                from native_bench.selected_credentials import sealed_selected_credentials
-                with sealed_selected_credentials(args.host_root,args.cache,key,args.host_platform,binding,release,
-                        args.selected_credential_evidence_sha256,lease_fd) as selected_fd:
-                    selected_cmd=[*cmd,"--selected-context-fd",str(selected_fd)]
+                recovery=getattr(args,"selected_recovery_evidence_sha256",None)
+                if recovery is not None:
+                    from native_bench.selected_recovery_credentials import sealed_recovery_credentials
+                    context=sealed_recovery_credentials(args.host_root,args.cache,key,args.host_platform,binding,release,
+                        args.selected_credential_evidence_sha256,recovery,lease_fd)
+                    flag="--selected-recovery-context-fd"
+                else:
+                    from native_bench.selected_credentials import sealed_selected_credentials
+                    context=sealed_selected_credentials(args.host_root,args.cache,key,args.host_platform,binding,release,
+                        args.selected_credential_evidence_sha256,lease_fd)
+                    flag="--selected-context-fd"
+                with context as selected_fd:
+                    selected_cmd=[*cmd,flag,str(selected_fd)]
                     if args.prepare_selected_training:selected_cmd.append("--prepare-selected-training")
                     if args.onsite_browser:selected_cmd.append("--onsite-browser")
                     if args.private_browser:selected_cmd.append("--private-browser")
@@ -379,6 +393,7 @@ def main():
     session.add_argument("--output",required=True,type=Path);session.add_argument("--lifetime",type=int,default=900)
     session.add_argument("--tiles",action="store_true")
     session.add_argument("--selected-credential-evidence-sha256",help="Open the exact committed TEST credential generation; separate native account mode.")
+    session.add_argument("--selected-recovery-evidence-sha256",help="Additional independent current v3 recovery evidence; retain original v2 anchor evidence.")
     session.add_argument("--prepare-selected-training",action="store_true",help="Explicit local synthetic event/catalog preparation; requires selected evidence.")
     session.add_argument("--onsite-browser",action="store_true",help="Separate selected attendee browser on literal loopback only.")
     session.add_argument("--private-browser",action="store_true",help="Selected exact Website35 private-peer attendee browser.")

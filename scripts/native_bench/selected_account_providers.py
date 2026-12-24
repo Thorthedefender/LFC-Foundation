@@ -11,7 +11,7 @@ from time import time
 
 
 @contextmanager
-def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,browser_assets=None,private_browser=False):
+def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,browser_assets=None,private_browser=False,recovery_artifacts=None):
     from lfc_foundation.data import LocalStore,StoreConfig
     from lfc_foundation.security import TlsClientPolicy,TlsServerPolicy
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -31,6 +31,11 @@ def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,brows
     if type(stores) is not SelectedCredentialStores or type(prepare) is not bool or type(private_browser) is not bool or not isinstance(work,Path):
         raise ValueError("Explicit selected TEST account preparation required")
     if private_browser and browser_assets is None:raise ValueError("Private browser requires exact selected assets")
+    if stores.recovery_generation!=(recovery_artifacts is not None):raise ValueError("Explicit selected recovery context and artifact pair required")
+    if stores.recovery_generation:
+        from .selected_recovery_providers import validate
+        validate(stores,recovery_artifacts)
+        if browser_assets is not None:raise ValueError("Recovery browser listener not reviewed for this mount")
     stores.require_lease()
     check_contracts()
     clock_fn=lambda:int(clock())
@@ -60,13 +65,21 @@ def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,brows
         badge_key=Ed25519PrivateKey.from_private_bytes(stores.badge_signing_key.reveal_bytes())
         badge_pub=badge_key.public_key().public_bytes_raw()
         credential=BadgeCredential(stores.badge_signing_key,badge_pub,profile="test")
-        cred_uri=serve(LocalCredentialServer(LocalCredentialProvider(stores.reg,profile="test",clock=clock_fn),tls,profile="test"))
+        options={}
+        if stores.recovery_generation:
+            from .selected_recovery_providers import attendee_options
+            options=attendee_options(stores,recovery_artifacts,clock_fn)
+        cred_uri=serve(LocalCredentialServer(LocalCredentialProvider(stores.reg,profile="test",clock=clock_fn),tls,profile="test",**options))
         registration_uri=serve(RegistrationServer(RegistrationProvider(stores.reg,trust,
             OwningStoreIntrospector(stores.reg,ANDROID_CLIENT,clock=clock_fn),staff_client,profile="test",
             clock=clock_fn,badge_credential=credential,client=ANDROID_CLIENT),tls,profile="test"))
         attendee_ports=tuple(int(uri.rsplit(":",1)[1]) for uri in (cred_uri,registration_uri))
         staff_ports,training=start_selected_staff(stores,EventScope(plan["org"],plan["event"]),tls,serve,clock=clock_fn)
-        gateway=cleanup.enter_context(start_selected_gateway(work,plan,binding,client_tls,attendee_ports,staff_ports,badge_pub.hex(),clock_fn))
+        recovery=None
+        if stores.recovery_generation:
+            from .selected_recovery_providers import staff_listener
+            recovery=(recovery_artifacts["staff"],recovery_artifacts["reg"],staff_listener(stores,recovery_artifacts,tls,serve,clock_fn))
+        gateway=cleanup.enter_context(start_selected_gateway(work,plan,binding,client_tls,attendee_ports,staff_ports,badge_pub.hex(),clock_fn,recovery=recovery))
         from .selected_data_status import inspect as inspect_data
         state={"gateway":gateway,"staff_training":training,"plan":plan,"badge_public_key":badge_pub.hex(),
                "data_status":lambda:inspect_data(stores,clock=clock_fn)}
