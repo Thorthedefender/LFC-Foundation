@@ -189,3 +189,11 @@ exclusive local unit/registered-plan exports. Existing status/wake
 proofs remain separate. The consumer must validate internal exact host
 and profile pins and strip them; no native authorization is granted by
 the host alone. Delivered kit unchanged.
+
+[021.55](transactions/021.55-OWNER-REPORTS-SUCCESSOR-PREVIEW.md) records
+Owner37 and Master Windows23/Android21 exact renewed development pins,
+separate from the immutable delivered six-stage physical preparation.
+The optional report capability has actual local registered/native
+transport evidence. The new exact successor is previewed against
+committed recovery v3 only; durable same-generation continuation and
+normal watcher selection remain separate. Physical acceptance unchanged.

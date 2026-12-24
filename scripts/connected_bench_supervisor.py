@@ -256,7 +256,7 @@ def execute(args):
         except Exception:raise ReleaseError("Local migration rehearsal denied") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
-    if args.command in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify"):
+    if args.command in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify","recovery-owner-successor-preview"):
         # Only an existing TEST host may use the approved-channel recovery
         # delivery entrypoint. No fresh cache/host/DB initialization.
         from bench_update.operator_status import _root,_private
@@ -279,7 +279,11 @@ def execute(args):
             elif args.command=="recovery-cache-stage":
                 result=stage_cached(*inputs,args.expected_source_continuity_sha256,
                                     **trust,confirm_test_generation=args.confirm_test_generation)
-            else:result=verify_cached(*inputs,args.expected_generation_evidence_sha256,**trust)
+            elif args.command=="recovery-cache-verify":result=verify_cached(*inputs,args.expected_generation_evidence_sha256,**trust)
+            else:
+                from bench_update.recovery_owner_successor_preview import preview_cached as preview_owner
+                result=preview_owner(root,cache,args.expected_current_manifest_sha256,args.credential_anchor_evidence_sha256,
+                                     args.recovery_generation_evidence_sha256,args.expected_candidate_manifest_sha256,**trust)
         print(encode_canonical(result).decode(),flush=True)
         return 0
     cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
@@ -412,7 +416,7 @@ def main():
     stage.add_argument("--expected-candidate-manifest-sha256",required=True)
     stage.add_argument("--expected-source-state-sha256",required=True)
     stage.add_argument("--confirm-test-generation",action="store_true",required=True)
-    for command in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify"):
+    for command in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify","recovery-owner-successor-preview"):
         recovery=modes.add_parser(command,help="Fetch and verify complete approved TEST recovery candidate; never activate")
         recovery.add_argument("--trusted-native-p256-key",type=Path,required=True)
         recovery.add_argument("--trusted-native-p256-key-sha256",required=True)
@@ -425,6 +429,8 @@ def main():
             recovery.add_argument("--confirm-test-generation",required=True,action="store_true")
         if command=="recovery-cache-verify":
             recovery.add_argument("--expected-generation-evidence-sha256",required=True)
+        if command=="recovery-owner-successor-preview":
+            recovery.add_argument("--recovery-generation-evidence-sha256",required=True)
     modes.add_parser("wake-plan",help="Read current exact committed review for a local test-only check request.")
     wake=modes.add_parser("request-check",help="Queue an earlier normal CI check, not approval or activation.")
     wake.add_argument("--request-id",required=True);wake.add_argument("--expected-manifest-sha256",required=True)

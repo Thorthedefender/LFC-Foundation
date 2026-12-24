@@ -35,7 +35,7 @@ def _require(ok):
 
 
 @contextmanager
-def complete_candidate(cache,expected_target,*,p256,p256_sha,policy,policy_sha,reader):
+def _complete_candidate(cache,expected_target,*,p256,p256_sha,policy,policy_sha,reader,pins,commits,verify_candidate):
     """Read approved release bytes into a private disjoint candidate; never activate."""
     _require(type(cache) is GitHubBenchCache and _sha(expected_target) and _sha(p256_sha)
              and type(p256) is bytes and len(p256)==65 and _digest(p256)==p256_sha
@@ -48,8 +48,8 @@ def complete_candidate(cache,expected_target,*,p256,p256_sha,policy,policy_sha,r
         candidate=Path(td)
         with _locked(cache.root/"cache.lock"):
             row=cache.state();_require(row is not None and row["manifest_sha256"]==expected_target and path==cache.releases/row["release"])
-            manifest=cache._verified(path);_pins(manifest,V3_TARGET)
-            _require({r["id"]:r["source_commit"] for r in manifest["artifacts"]}==V3_COMMITS)
+            manifest=cache._verified(path);_pins(manifest,pins)
+            _require({r["id"]:r["source_commit"] for r in manifest["artifacts"]}==commits)
             assets=cache.source.release()
             def get(name,limit,exact=None):
                 asset=assets.get(name)
@@ -70,9 +70,17 @@ def complete_candidate(cache,expected_target,*,p256,p256_sha,policy,policy_sha,r
                 write_new(candidate/artifact["name"],raw)
             for name,(limit,exact) in RECEIPTS.items():write_new(candidate/name,get(name,limit,exact))
             evidence=get("ci-evidence.json",MAX_MANIFEST);signature=get("ci-evidence.ed25519",64,64)
-            checked=_candidate(candidate,cache.key,cache.host,expected_target,p256,p256_sha,policy,policy_sha,evidence,signature,reader,cache.clock)
+            checked=verify_candidate(candidate,cache.key,cache.host,expected_target,p256,p256_sha,policy,policy_sha,evidence,signature,reader,cache.clock)
             _require(checked==manifest and cache.state()==row and cache._verified(path)==manifest)
         yield candidate,evidence,signature
+
+
+@contextmanager
+def complete_candidate(cache,expected_target,*,p256,p256_sha,policy,policy_sha,reader):
+    # The original reviewed v3 path remains exact and independently pinned.
+    with _complete_candidate(cache,expected_target,p256=p256,p256_sha=p256_sha,policy=policy,policy_sha=policy_sha,
+                             reader=reader,pins=V3_TARGET,commits=V3_COMMITS,verify_candidate=_candidate) as snapshot:
+        yield snapshot
 
 
 def preview_cached(root,cache,expected_current,anchor,expected_target,*,p256,p256_sha,policy,policy_sha,reader):
