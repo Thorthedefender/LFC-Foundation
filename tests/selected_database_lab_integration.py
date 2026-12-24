@@ -78,6 +78,38 @@ def create_lab(s,active,eid):
         assert digest((restored/"recovery-receipt.json").read_bytes())==out["receipt_sha256"]
         assert all((restored/(name+".lfcb")).read_bytes().startswith(b"LFCB1") for name in ("staff","reg","website"))
         assert subprocess.run(backup,capture_output=True,timeout=45).returncode==2
+        verify=inspect.copy();verify[verify.index("database-lab-inspect")]="database-lab-recovery-verify"
+        verify += ["--backup-key",str(key),"--expected-backup-key-sha256",digest(key.read_bytes()),
+                   "--proof-dir",str(restored),"--expected-recovery-receipt-sha256",out["receipt_sha256"]]
+        proof_before={p:digest(p.read_bytes()) for p in restored.rglob("*") if p.is_file()}
+        recovered=json.loads(subprocess.run(verify,capture_output=True,check=True,timeout=90).stdout)
+        assert recovered["status"]=="verified-existing-independent-test-recovery" and recovered["read_only"]
+        assert not recovered["operations_enabled"] and not recovered["active_generation_changes"]
+        assert all(row["encrypted_snapshot_verified"] and row["isolated_restore_content_verified"] and row["backup_age_seconds"]>=0 for row in recovered["stores"].values())
+        assert all(v not in json.dumps(recovered) for v in (str(restored),str(key),out["receipt_sha256"]))
+        for flag in ("--expected-recovery-receipt-sha256","--expected-backup-key-sha256","--expected-current-manifest-sha256","--expected-receipt-sha256"):
+            wrong=verify.copy();wrong[wrong.index(flag)+1]="0"*64
+            assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2
+        with _locked(s.host/"connected-session.lock"):
+            assert subprocess.run(verify,capture_output=True,timeout=45).returncode==2
+        # Exact independently pinned recovery receipt cannot authorize substituted
+        # encrypted bytes, context, restored content, extra WAL, or overlapping lab.
+        for name in ("staff.lfcb","staff-context.json","recovery-receipt.json"):
+            path=restored/name;raw=path.read_bytes();path.write_bytes(raw[:-1]+bytes([raw[-1]^1]))
+            try:assert subprocess.run(verify,capture_output=True,timeout=45).returncode==2
+            finally:path.write_bytes(raw)
+        restore_db=restored/"staff-restore"/"staff.sqlite3";raw=restore_db.read_bytes()
+        with sqlite3.connect(restore_db) as db:db.execute("DELETE FROM lfc_schema_migrations WHERE number=1")
+        try:assert subprocess.run(verify,capture_output=True,timeout=45).returncode==2
+        finally:restore_db.write_bytes(raw)
+        sidecar=restore_db.with_suffix(".sqlite3-wal");sidecar.write_bytes(b"unexpected")
+        try:assert subprocess.run(verify,capture_output=True,timeout=45).returncode==2
+        finally:sidecar.unlink()
+        wrong=verify.copy();wrong[wrong.index("--proof-dir")+1]=str(actual)
+        assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2
+        assert proof_before=={p:digest(p.read_bytes()) for p in restored.rglob("*") if p.is_file()}
+        assert json.loads(subprocess.run(verify,capture_output=True,check=True,timeout=90).stdout)["read_only"]
+        print("PASS: read-only existing recovery re-verification; exact receipt/key, tampered ciphertext/context/restore/sidecar, busy and overlap denied; no new snapshot or restore",flush=True)
         changed=parent/"changed-lab";shutil.copytree(actual,changed)
         with sqlite3.connect(changed/"staff"/"staff.sqlite3") as db:db.execute("PRAGMA user_version=12345")
         wrong=inspect.copy();wrong[wrong.index("--lab-dir")+1]=str(changed)
