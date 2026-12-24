@@ -295,3 +295,13 @@ P-256/MFA inventory client scopes passed; no raw records, operations/live
 health, selected store/journal modification or physical change. Prior
 Owner37, Master Windows23, Android21 and physical companion stay exact;
 new native UI and exact new package review are separate.
+
+[021.65](transactions/021.65-INDEPENDENT-TEST-DATABASE-LAB.md)
+adds local typed independent empty TEST owning database lab preview/create.
+Actual signed selected v3/Owner37 host and exact owning provider migrations
+created verified empty Staff/Registration/Website stores in a new disjoint
+private directory. Profile/host/manifest/plan/busy/overlap/existing denial,
+zero copied records and unchanged selected/source/journal bytes passed.
+Private plan and verified receipt only; no current generation adoption,
+native operation or production authority. Guided local GUI/read-only lab
+access and backup/restore proof are separate follow-on steps.
