@@ -388,3 +388,7 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundaries](docs/ROUND3_PI2_OPERATOR_RUNBOOK.md). A fresh independently signed TEST source, reviewed credential generation, automatic compatible successor and exact authorized one-shot rollback/recovery sequence; no production authorization.
 
 **021.34 — selected combined TEST browser:** [Exact owning scope and local evidence](docs/transactions/021.34-SELECTED_COMBINED_BROWSER_ACCOUNTS.md). Staff37/Reg31/Website36 use the existing selected owning databases and independent account realms. Native/Staff browser MFA, role, rotation and attendee receipt continuity verified. Earlier selected modes remain attendee-only; production and physical acceptance are separate.
+
+**Round 3 exact selected-account development cohort:** [Handoff and gate evidence](docs/ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-SELECTED.md). All independently versioned artifacts, native metadata and two-convention browser witness; no new physical install kit or production authorization.
+
+**Round 3 v0.0.1 staged promotion rehearsal:** [Production readiness and separate approval gates](docs/ROUND3_V0_0_1_PRODUCTION_REHEARSAL.md). Exact current four-target local promotion/rollback and canonical public edge rehearsal passed; production remains HOLD.

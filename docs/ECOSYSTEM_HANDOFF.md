@@ -134,3 +134,10 @@ Staff self-account management remains separate from native Staff, attendee,
 and Master authority. This is a local host development witness; the prior
 delivered preparation kit and historical signed cohorts remain immutable.
 Native metadata and complete release acceptance remain independently gated.
+
+**Exact current selected account development artifact checkpoint:**
+[Round 3 selected cohort](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-SELECTED.md).
+The native metadata checks and whole local four-stage successor passed.
+The separate Website two-convention witness passed source and package;
+it does not change the signed runtime identity. Physical acceptance,
+stable TEST signing, real approved CI and production remain separate.
