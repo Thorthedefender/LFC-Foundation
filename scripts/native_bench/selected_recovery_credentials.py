@@ -28,9 +28,12 @@ def eligible(reviewed):
     from bench_update.recovery_owner_successor_preview import PINS
     successor={**original,"owner-service":{"name":"lfc-thor-master-control-panel-0.1.0-dev.37.pyz",
                     "version":PINS["owner-service"][0],"sha256":PINS["owner-service"][1]}}
+    from bench_update.recovery_owner38_preview import PINS as PINS38
+    successor38={**original,"owner-service":{"name":"lfc-thor-master-control-panel-0.1.0-dev.38.pyz",
+                    "version":PINS38["owner-service"][0],"sha256":PINS38["owner-service"][1]}}
     # Provider recognition alone is not authority: _selected independently
     # verifies the current journal and the authenticated exact v3 link.
-    return reviewed["foundation"]==FOUNDATION and reviewed["providers"] in (original,successor)
+    return reviewed["foundation"]==FOUNDATION and reviewed["providers"] in (original,successor,successor38)
 
 
 def _selected(root,cache,key,host,binding,release,anchor,evidence,lease,provider_paths=None):
