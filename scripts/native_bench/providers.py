@@ -7,7 +7,7 @@ from subprocess import run
 import os,json
 
 @contextmanager
-def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False, wake_context=None, wake_cohort=False, department_cohort=False, role_cohort=False, local_attendee=False):
+def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=None, owner_binding=None, public_website=False, round2_hr=False, hr_identity=False, level0_config=None, status_context=None, attendance=False, wake_context=None, wake_cohort=False, department_cohort=False, role_cohort=False, local_attendee=False, local_staff=False, staff_self_test=False):
     """Same event and owning stores; all provider listeners remain literal loopback."""
     from website.bootstrap import verified_foundation
     with verified_foundation(candidate) as (_,assets), ExitStack() as cleanup:
@@ -55,7 +55,24 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
 
         if not 60<=lifetime<=1200:raise ValueError("Bounded test fixture lifetime required.")
         wall=time();wall_base=int(wall);started=monotonic()-(wall-wall_base)
-        epoch=1800000000;clock=lambda:epoch+int(monotonic()-started)
+        # The historical pairing fixtures intentionally use a fixed synthetic event
+        # clock. For the exact local Staff cohort all owning services must share
+        # actual UTC: otherwise a paired HR role change could be recorded in the
+        # future relative to a real authenticator and never admit a fresh proof.
+        if local_staff:
+            from datetime import datetime,timezone,timedelta
+            epoch=wall_base;clock=lambda:int(time())
+            midnight=datetime.fromtimestamp(epoch,timezone.utc).replace(hour=0,minute=0,second=0,microsecond=0)
+            start=midnight-timedelta(days=1);end=midnight+timedelta(days=330)
+            def date(value):return value.isoformat(timespec="milliseconds").replace("+00:00","Z")
+            event_start,event_end=date(start),date(end)
+            morning=date(midnight+timedelta(days=-1,hours=9))
+            program_end=date(midnight+timedelta(days=-1,hours=10))
+            shift_end=date(midnight+timedelta(days=-1,hours=11))
+        else:
+            epoch=1800000000;clock=lambda:epoch+int(monotonic()-started)
+            event_start,event_end="2027-01-01T00:00:00.000Z","2027-12-01T00:00:00.000Z"
+            morning,program_end,shift_end="2027-01-01T09:00:00.000Z","2027-01-01T10:00:00.000Z","2027-01-01T11:00:00.000Z"
         org,con,venue,event,service_subject,service_actor,staff_subject,staff_actor,admin2_subject,admin2_actor=[new_id() for _ in range(10)]
         scope=EventScope(org,event);staff_scope=StaffScope(org,event)
         staffroot,regroot,webroot=(root/x for x in ("staff","reg","web"))
@@ -77,13 +94,13 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
             staff_migrate(store);r=StaffRepository(store)
             r.create_organization(org,"LFC Synthetic Organization");r.create_convention(org,con,"LFC Synthetic Test Convention")
             r.create_venue(org,venue,"Synthetic Test Venue")
-            r.create_edition(staff_scope,con,venue,"LFC Test Event — no real registration","2027-01-01T00:00:00.000Z","2027-12-01T00:00:00.000Z")
+            r.create_edition(staff_scope,con,venue,"LFC Test Event — no real registration",event_start,event_end)
             r.transition(staff_scope,0,"published")
             seed_test_operator(store,staff_trust,staff_scope,staff_subject,staff_actor,epoch+1800)
             seed_test_operator(store,staff_trust,staff_scope,admin2_subject,admin2_actor,epoch+1800)
             department=new_id();r.create_department(staff_scope,department,"Test Operations")
             shift_id=new_id()
-            assert Shifts(StaffAuthority(store,staff_trust,si,clock=clock)).create(st,staff_scope,shift_id,department,"Test registration desk","2027-01-01T09:00:00.000Z","2027-01-01T11:00:00.000Z",4)=="created"
+            assert Shifts(StaffAuthority(store,staff_trust,si,clock=clock)).create(st,staff_scope,shift_id,department,"Test registration desk",morning,shift_end,4)=="created"
             auth=StaffAuthority(store,legacy_trust,li,clock=clock)
             member=store.connection.execute("SELECT id FROM staff_memberships WHERE actor_id=? AND org_id=? AND edition_id=?",(staff_actor,org,event)).fetchone()[0]
             board=Workboard(auth)
@@ -96,7 +113,7 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
             assert program.room(wt,staff_scope,room,"Test Main Hall",40)=="created"
             assert program.apply(admin2,staff_scope,app,"Welcome panel","Synthetic opening session",60)=="pending"
             assert program.review(wt,staff_scope,app,True)=="approved"
-            assert program.schedule(wt,staff_scope,item,app,room,"2027-01-01T09:00:00.000Z","2027-01-01T10:00:00.000Z")=="scheduled"
+            assert program.schedule(wt,staff_scope,item,app,room,morning,program_end)=="scheduled"
             assert program.publish(wt,staff_scope,item,0)=="published"
             vendors=Vendors(auth);pool,application=new_id(),new_id()
             assert vendors.pool(wt,staff_scope,pool,"Test vendor booths",2,0)=="created"
@@ -159,11 +176,11 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
         rail=SyntheticRail(root/"rail",SecretValue(signing.private_bytes_raw()),profile="test")
         badge_key=Ed25519PrivateKey.generate();credential=BadgeCredential(SecretValue(badge_key.private_bytes_raw()),badge_key.public_key().public_bytes_raw(),profile="test")
         with LocalStore(StoreConfig(regroot,"LFC-Reg-System","test")) as store:
-            migrate(store);RegRepository(store).refresh_event(scope,staff_client,"2027-01-01T00:00:00.000Z")
+            migrate(store);RegRepository(store).refresh_event(scope,staff_client,event_start)
             admin=CatalogAdmin(store,reg_trust,ri,CatalogStaffDirectory(issuer,staff_subject,staff_actor),(Grant(staff_actor,"staff",org,event,"reg.catalog.manage","allow",epoch+1800),),clock=clock)
             pool,tier=new_id(),new_id()
             assert admin.pool(rt,scope,pool,"Test registration capacity",30)=="created"
-            assert admin.tier(rt,scope,tier,pool,"Synthetic weekend pass",1000,"2027-01-01T00:00:00.000Z","2027-12-01T00:00:00.000Z","verified-attendee")=="created"
+            assert admin.tier(rt,scope,tier,pool,"Synthetic weekend pass",1000,event_start,event_end,"verified-attendee")=="created"
             admin.fee_policy(rt,scope,1,0,0)
         attendee_trust=TrustPolicy("https://attendee.synthetic.invalid",ANDROID_AUDIENCE,"attendee",max_access_seconds=1800)
         ai=SyntheticAuthority(Config(profile="test"),attendee_trust,clock=clock)
@@ -189,6 +206,11 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                 staff_client,profile="test",clock=clock,rail=rail,settlement_key=signing.public_key().public_bytes_raw(),
                 badge_credential=credential,client=ANDROID_CLIENT),tls,profile="test"))
             local_attendee_ports=tuple(int(url.rsplit(":",1)[1]) for url in (local_credentials,local_registration))
+        staff_local=None
+        if local_staff:
+            if not local_attendee:raise ValueError("Exact combined reviewed account fixture required.")
+            from .local_staff_providers import start_local_staff
+            staff_local,staff_training=start_local_staff(staffroot,staff_scope,tls,serve,self_test=staff_self_test)
         for native,s_trust,r_trust,s_issuer,r_issuer,tag in ((True,staff_trust,reg_trust,si,ri,"android"),(False,legacy_trust,legacy_reg,li,lri,"windows")):
             desk=serve(DeskServer(DeskProvider(regroot,r_trust,r_issuer,Directory(),grants,staff_client,credential,rail,signing.public_key().public_bytes_raw(),profile="test",clock=clock),tls,profile="test"))
             offline_key=Ed25519PrivateKey.generate()
@@ -235,7 +257,8 @@ def build_providers(root:Path, candidate:Path, lifetime:int, *, account_binding=
                 "android-staff":(staff_actor,verified(st,staff_trust,si,staff_directory),verified(rt,reg_trust,ri,staff_directory)),
                 "windows-staff":(staff_actor,verified(wt,legacy_trust,li,staff_directory),verified(wrt,legacy_reg,lri,staff_directory)),
             }
-            state["gateway"]=cleanup.enter_context(start_account_gateway(root,state,account_binding,client_tls,credentials,clock,local_attendee_ports))
+            state["gateway"]=cleanup.enter_context(start_account_gateway(root,state,account_binding,client_tls,credentials,clock,local_attendee_ports,staff_local))
+            if local_staff:state["staff_training"]=staff_training
             if public_website:
                 from website.public_bench import PublicBenchBinding,PublicBenchServer
                 from website.integration.registration import RegistrationClient
