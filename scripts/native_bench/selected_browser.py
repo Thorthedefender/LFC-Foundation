@@ -18,7 +18,10 @@ WEBSITE36="5733b5d6c07a25dd70172bff20006ada884666896dd608fecfe70b4f2e20defe"
 from .local_staff_pin import eligible as staff_eligible,STAFF37,STAFF36,REG30,REG31
 
 
-def eligible(reviewed,*,private=False):
+def eligible(reviewed,*,private=False,recovery=False):
+    if recovery:
+        from .selected_recovery_credentials import eligible as recovery_eligible
+        return recovery_eligible(reviewed)
     if not staff_eligible(reviewed):return False
     versions=((35,WEBSITE35),) if private else ((34,WEBSITE34),(35,WEBSITE35))
     if reviewed["providers"]["website"]=={
@@ -31,7 +34,7 @@ def eligible(reviewed,*,private=False):
 
 @contextmanager
 def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provider_tls,client_tls,
-                     credential,serve,gateway,*,clock,private_binding=None):
+                     credential,serve,gateway,*,clock,private_binding=None,recovery_artifact=None):
     from lfc_foundation.config import Config
     from lfc_foundation.data import LocalStore,StoreConfig
     from lfc_foundation.security import TlsServerPolicy
@@ -50,13 +53,18 @@ def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provide
     from bench_update.operator_status import _root,_private
     import stat
 
-    if (type(stores) is not SelectedCredentialStores or stores.website_artifact_sha256 not in (WEBSITE34,WEBSITE35,WEBSITE36)
+    if type(stores) is not SelectedCredentialStores or type(assets) is not dict or not gateway.active():
+        raise ValueError("Exact selected TEST browser context required")
+    recovery=stores.recovery_generation
+    if recovery:
+        from .selected_recovery_browser import validate
+        validate(stores,recovery_artifact)
+    elif (recovery_artifact is not None or stores.website_artifact_sha256 not in (WEBSITE34,WEBSITE35,WEBSITE36)
             or (private_binding is not None and stores.website_artifact_sha256==WEBSITE34)
             or (stores.website_artifact_sha256==WEBSITE36 and
                 (stores.staff_artifact_sha256,stores.reg_artifact_sha256)!=(STAFF37,REG31))
             or (stores.website_artifact_sha256 in (WEBSITE34,WEBSITE35) and
-                (stores.staff_artifact_sha256,stores.reg_artifact_sha256)!=(STAFF36,REG30))
-            or type(assets) is not dict or not gateway.active()):
+                (stores.staff_artifact_sha256,stores.reg_artifact_sha256)!=(STAFF36,REG30))):
         raise ValueError("Exact selected TEST browser context required")
     stores.require_lease()
     webroot=_root(stores.staff.parent/"website")
@@ -70,8 +78,8 @@ def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provide
     portal=serve(PortalServer(PortalProvider(stores.reg,trust,introspector,profile="test",clock=clock),provider_tls,profile="test"))
     reg=RegistrationClient(browser_reg,portal,client_tls,profile="test",scope=Scope(plan["org"],plan["event"]))
     creds=LocalCredentialClient(credential_uri,client_tls,profile="test")
-    combined=stores.website_artifact_sha256==WEBSITE36
-    modern=stores.website_artifact_sha256 in (WEBSITE35,WEBSITE36)
+    combined=recovery or stores.website_artifact_sha256==WEBSITE36
+    modern=recovery or stores.website_artifact_sha256 in (WEBSITE35,WEBSITE36)
     options={"require_peer":True} if modern else {}
     sessions=AttendeeSessions(reg,profile="test",clock=clock,credentials=creds,**options)
     login=LocalAttendeeLogin(sessions,creds,profile="test")
@@ -79,6 +87,10 @@ def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provide
     if combined:
         from .selected_staff_browser import start_staff_browser
         staff_login=start_staff_browser(stores,plan,provider_tls,client_tls,serve,clock=clock)
+    recovery_options={}
+    if recovery:
+        from .selected_recovery_browser import mount
+        recovery_options=mount(stores,recovery_artifact,login,staff_login,credential_uri,provider_tls,client_tls,serve,clock)
     runtime=WebsiteRuntime(Config(profile="test"))
     directory=work/"selected-browser";directory.mkdir(mode=0o700)
     if private_binding is None:
@@ -131,7 +143,7 @@ def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provide
             def server_factory():
                 return PrivateTrainingServer(PrivateTrainingBinding(bind,tuple(peers),gateway.remaining(),probe),
                     0,runtime,browser_tls,assets,webroot,registration=reg,attendee_sessions=sessions,
-                    attendee_login=login,staff_account_login=staff_login)
+                    attendee_login=login,staff_account_login=staff_login,**recovery_options)
         elif modern:
             from website.private_attendee_bench import PrivateAttendeeBinding,PrivateAttendeeServer
             def server_factory():

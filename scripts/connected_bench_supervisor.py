@@ -122,7 +122,6 @@ def session_arguments(release,args,*,public_key=None,host_platform=None):
     selected_tiles=getattr(args,"selected_tiles",False)
     if selected_tiles and prepare:raise ReleaseError("Prepare selected training in local terminal first")
     if browser and private_browser:raise ReleaseError("Choose one selected browser binding")
-    if recovery is not None and (browser or private_browser):raise ReleaseError("Selected recovery browser not yet mounted")
     if (prepare or browser or private_browser or selected_tiles) and not selected:raise ReleaseError("Selected credential evidence required for preparation")
     if selected and (any(master) or any(promotion) or args.tiles):
         raise ReleaseError("Selected account session is separate from paired tiles and Master")
