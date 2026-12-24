@@ -20,6 +20,7 @@ class Controller:
         self.watcher="inactive"
         self.recovery_plan_path=None
         self.continuity="3"*64
+        self.report_state="available"
     def status(self):
         return {"observed_at":1760000000,"journal":{"current":{"sequence":9,"components":{"staff-service":"0.1.0-dev.33"}},"blocked":self.blocked,"pending":None,"journal_result":"manual-recovery-required" if self.blocked else "activated","highwater":9},"wake_history":[]}
     def plan(self):
@@ -51,7 +52,9 @@ class Controller:
     def stores(self):
         return {"status":"verified-committed-generation","current_sequence":9,"selected_migrated_generation":False}
     def reports(self):
-        return [{"occurred_at_utc":"2026-12-23T18:00:00Z","code":"UPDATE_ROLLBACK_VERIFIED","recovery":"known-good-restored"}]
+        return {"status":self.report_state,"observed_at":1760000000,"rows":[
+            {"occurred_at_utc":"2026-12-23T18:00:00Z","code":"UPDATE_ROLLBACK_VERIFIED",
+             "recovery":"known-good-restored","release_sequence":4}] if self.report_state=="available" else []}
 
 
 class DashboardTests(unittest.TestCase):
@@ -171,6 +174,14 @@ class DashboardTests(unittest.TestCase):
         self.post("recovery-review");self.post("recovery-confirm")
         self.assertEqual(self.controller.calls,["recovery-preview"])
         self.assertIn("Too little local session time",self.call()[1])
+
+    def test_report_state_and_sequence_are_explicit(self):
+        self.login()
+        self.assertIn("sequence 4",self.call("/reports")[1])
+        self.controller.report_state="busy"
+        self.assertIn("Report writer is busy",self.call("/reports")[1])
+        self.controller.report_state="unavailable"
+        self.assertIn("snapshot unavailable",self.call("/reports")[1])
 
     def test_failed_review_has_no_submit(self):
         self.login();self.controller.denied=True;self.post("review")

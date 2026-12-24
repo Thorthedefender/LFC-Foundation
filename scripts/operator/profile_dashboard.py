@@ -16,8 +16,7 @@ from bench_profile import load_profile
 from recovery_dashboard_plan import load_plan
 from benchctl import command,ROOT
 from profile_service import service_command
-from bench_update.operator_status import _locked,_root
-from bench_update.reports import BenchReportLog,MAX_REPORTS
+from bench_update.report_projection import read_report_snapshot
 from lfc_foundation.ecosystem.manifest import ReleaseError
 from lfc_foundation.values import decode_canonical
 from pi2_web_console import LocalAccess,TileHandler,ACCESS_SECONDS,html_page,login_page,read_form
@@ -68,20 +67,7 @@ class ProfileController:
         return service_command(self.path,self._profile(),"service-"+operation)
 
     def reports(self):
-        profile=self._profile()
-        root=profile.bench_root/"cache"/"reports"
-        try:root.lstat()
-        except FileNotFoundError:return []
-        root=_root(root)
-        lock=root/".report.lock"
-        try:lock.lstat()
-        except FileNotFoundError:
-            if any(root.iterdir()):raise ReleaseError("Report lock missing")
-            return []
-        with _locked(lock):
-            rows=BenchReportLog(root)._records()
-            if len(rows)>MAX_REPORTS:raise ReleaseError("Report limit exceeded")
-            return [{key:r[3][key] for key in ("occurred_at_utc","component","result","code","recovery")} for r in rows[-20:]]
+        return read_report_snapshot(self._profile().bench_root/"cache")
 
     def _ready(self):
         journal=self.status()["journal"]
@@ -215,8 +201,16 @@ def render(controller,csrf,*,message="",section="status",review=None,recovery_re
         info=_show(controller,"stores")
         details="<section class='tile'><h2>Database store verification</h2>"+("<p>"+_text(info["status"])+" · sequence "+_text(info["current_sequence"])+"</p><p>Selected migrated generation: "+("Yes" if info["selected_migrated_generation"] else "No")+"</p>"+("<p>Exact recovery generation selected.</p>" if info.get("selected_recovery_generation") else "")+"<p>Read-only verified store identity; no live query, change or migration.</p>" if info else "<p>Store evidence unavailable or test session busy.</p>")+"</section>"
     elif section=="reports":
-        rows=_show(controller,"reports")
-        details="<section class='tile'><h2>Recent test logs (UTC)</h2>"+("<ul>"+''.join("<li>"+_text(row["occurred_at_utc"])+" · "+_text(row["code"])+" · "+_text(row["recovery"])+"</li>" for row in rows)+"</ul>" if rows else "<p>No reports available, or verification busy.</p>")+"</section>"
+        snapshot=_show(controller,"reports")
+        if not snapshot or snapshot["status"]=="unavailable":body="<p>Verified report snapshot unavailable.</p>"
+        elif snapshot["status"]=="busy":body="<p>Report writer is busy. Refresh after the current operation.</p>"
+        else:
+            rows=snapshot["rows"]
+            body="<p>Checked: "+_stamp(snapshot["observed_at"])+"</p>"
+            body+=("<ul>"+''.join("<li>"+_text(row["occurred_at_utc"])+" · "+_text(row["code"])+" · "+
+                _text(row["recovery"])+(" · sequence "+_text(row["release_sequence"]) if row["release_sequence"] is not None else "")+
+                "</li>" for row in rows)+"</ul>" if rows else "<p>No release reports recorded.</p>")
+        details="<section class='tile'><h2>Recent test logs (UTC)</h2>"+body+"<p class='muted'>Redacted outcomes only; not a live health report.</p></section>"
     return html_page(("<p role='status' class='notice'>"+_text(message)+"</p>" if message else "")+
         "<div class='grid'><section class='tile'><h2>Release status</h2>"+status_html+button("refresh","Refresh status")+"</section>"+
         "<section class='tile'><h2>Signed update checks</h2>"+update+"</section>"+

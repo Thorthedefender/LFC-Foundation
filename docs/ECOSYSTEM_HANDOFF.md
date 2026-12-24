@@ -176,3 +176,9 @@ against the exact selected recovery profile. The registered owner service
 must run from the independently verified identical retained cache release,
 not from within the host data root; no root guard is relaxed. Physical
 private ULA and device acceptance remain separate.
+
+[021.53](transactions/021.53-READONLY_TEST_REPORT_PROJECTION.md) introduces
+the bounded read-only host report projection and explicit local GUI states
+for future separate registered native Master report delivery. No external
+route or new owner scope is granted. The delivered preparation snapshot
+remains immutable.

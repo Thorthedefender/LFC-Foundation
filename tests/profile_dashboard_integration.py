@@ -15,7 +15,9 @@ from bench_profile import load_profile
 from profile_dashboard import Dashboard,ProfileController
 from bench_update.cache import GitHubBenchCache
 from bench_update.local_bootstrap import initialize_local
-from bench_update.reports import BenchReportLog
+from bench_update.reports import BenchReportLog,release_details
+from bench_update.operator_status import _locked
+from lfc_foundation.ecosystem.manifest import parse_release
 from bench_update.operator_status import read_status
 from local_bootstrap_integration import Offline
 from test_ci_gate import POLICY
@@ -44,7 +46,7 @@ def verify(cohort,chrome):
                "migration_evidence_sha256":None,"session":{"bind":"192.168.2.1","clients":["192.168.2.2"],"lifetime":900,
                "owner_bind_ipv6":None,"owner_inventory":None,"promotion":None}}
         path=root/"profile.json";path.write_text(json.dumps(value));path.chmod(0o600)
-        reports=BenchReportLog(bench/"cache"/"reports");reports.append("host-updater",HOST,"rollback-verified")
+        reports=BenchReportLog(bench/"cache"/"reports");reports.append("host-updater",HOST,"rollback-verified",release_details(parse_release((cohort/"manifest.json").read_bytes())))
         controller=ProfileController(path,load_profile(path))
         assert controller.status()["journal"]["current"]["sequence"]==sequence
         state_before=(bench/"host"/"state.json").read_bytes()
@@ -61,6 +63,12 @@ def verify(cohort,chrome):
                 page.get_by_role("link",name="Verify store status").click()
                 expect(page.get_by_text("verified-committed-generation",exact=False)).to_be_visible(timeout=20000)
                 page.get_by_role("link",name="View reports").click()
+                expect(page.get_by_text("UPDATE_ROLLBACK_VERIFIED",exact=False)).to_be_visible()
+                expect(page.get_by_text("known-good-restored · sequence "+str(sequence),exact=False)).to_be_visible()
+                with _locked(reports.root/".report.lock"):
+                    page.reload()
+                    expect(page.get_by_text("Report writer is busy",exact=False)).to_be_visible(timeout=20000)
+                page.reload()
                 expect(page.get_by_text("UPDATE_ROLLBACK_VERIFIED",exact=False)).to_be_visible()
                 page.set_viewport_size({"width":390,"height":844});page.goto(server.origin)
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
