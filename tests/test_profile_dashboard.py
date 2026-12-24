@@ -25,6 +25,9 @@ class Controller:
         self.store_migrated=False
         self.store_recovery=False
         self.store_pending=False
+        self.inventory={"staff":{"owner":"LFC-Staff-System","integrity":"verified","snapshot_bytes":4096,"applied_migrations":19,"latest_migration":19},
+                        "reg":{"owner":"LFC-Reg-System","integrity":"verified","snapshot_bytes":8192,"applied_migrations":14,"latest_migration":14},
+                        "website":{"owner":"LFC-Website","integrity":"verified","snapshot_bytes":4096,"applied_migrations":4,"latest_migration":4}}
     def status(self):
         return {"observed_at":1760000000,"journal":{"current":{"sequence":9,"components":{"staff-service":"0.1.0-dev.33"}},"blocked":self.blocked,"pending":None,"journal_result":"manual-recovery-required" if self.blocked else "activated","highwater":9},"wake_history":[]}
     def plan(self):
@@ -57,7 +60,8 @@ class Controller:
         return {"schema_version":1,"profile":"test","status":"verified-committed-generation","current_sequence":9,
                 "selected_migrated_generation":self.store_migrated,"selected_recovery_generation":self.store_recovery,
                 "current_manifest_sha256":self.current,"generation_anchor_manifest_sha256":self.store_generation,
-                "pending_recovery":self.store_pending,"read_only":True,"live_health_checked":False,"activation_authorized":False}
+                "pending_recovery":self.store_pending,"read_only":True,"live_health_checked":False,"activation_authorized":False,
+                "store_inventory_schema_version":1,"stores":self.inventory}
     def reports(self):
         return {"status":self.report_state,"observed_at":1760000000,"rows":[
             {"occurred_at_utc":"2026-12-23T18:00:00Z","code":"UPDATE_ROLLBACK_VERIFIED",
@@ -205,6 +209,20 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Store evidence unavailable",page)
         self.assertNotIn("bad-path",page)
         self.assertNotIn("Existing verified database generation retained",page)
+        self.assertEqual(self.controller.calls,[])
+
+    def test_store_inventory_fixed_owners_and_invalid_denial(self):
+        self.login()
+        page=self.call("/stores")[1]
+        self.assertIn("Verified owning databases",page)
+        for name in ("LFC-Staff-System","LFC-Reg-System","LFC-Website"):self.assertIn(name,page)
+        self.assertIn("Latest migration 19",page)
+        self.assertIn("8,192 bytes",page)
+        self.controller.inventory["staff"]["owner"]="private path"
+        page=self.call("/stores")[1]
+        self.assertIn("Per-store inventory unavailable",page)
+        self.assertNotIn("private path",page)
+        self.assertNotIn("Verified owning databases",page)
         self.assertEqual(self.controller.calls,[])
 
     def test_report_state_and_sequence_are_explicit(self):

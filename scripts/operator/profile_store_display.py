@@ -9,6 +9,29 @@ _UNAVAILABLE = (
 )
 
 
+_OWNERS={"staff":"LFC-Staff-System","reg":"LFC-Reg-System","website":"LFC-Website"}
+
+def _inventory_panel(info):
+    rows=info.get("stores")
+    if (type(info.get("store_inventory_schema_version")) is not int
+            or info["store_inventory_schema_version"]!=1
+            or type(rows) is not dict or set(rows)!=set(_OWNERS)):
+        return "<p>Per-store inventory unavailable; no database health claim.</p>"
+    cards=[]
+    for name,owner in _OWNERS.items():
+        row=rows[name]
+        if (type(row) is not dict or set(row)!={"owner","integrity","snapshot_bytes","applied_migrations","latest_migration"}
+                or row["owner"]!=owner or row["integrity"]!="verified"
+                or type(row["snapshot_bytes"]) is not int or not 100<=row["snapshot_bytes"]<=16*1024*1024
+                or type(row["applied_migrations"]) is not int or type(row["latest_migration"]) is not int
+                or not 0<=row["applied_migrations"]==row["latest_migration"]<=1000):
+            return "<p>Per-store inventory unavailable; no database health claim.</p>"
+        cards.append(f"<li><strong>{owner}</strong> · Integrity and schema verified<br>"
+                     f"Latest migration {row['latest_migration']} · {row['applied_migrations']} applied<br>"
+                     f"Verified snapshot size: {row['snapshot_bytes']:,} bytes</li>")
+    return "<h3>Verified owning databases</h3><ul>"+"".join(cards)+"</ul>"
+
+
 def store_status_panel(info):
     """Display only the exact current and generation identities from typed status.
 
@@ -63,6 +86,7 @@ def store_status_panel(info):
         f"<dd><code>{escape(current)}</code></dd>"
         "<dt>Database generation anchor SHA-256</dt>"
         f"<dd><code>{escape(anchor)}</code></dd></dl></details>"
+        f"{_inventory_panel(info)}"
         "<p class='muted'>Read-only verified store identity; no live health, database change, or migration.</p>"
         "</section>"
     )
