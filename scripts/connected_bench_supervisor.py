@@ -141,11 +141,16 @@ def supervised_wake_enabled(cmd):
     return "--owner-bind-ipv6" in cmd and cmd[cmd.index("--cohort")+1] in ("round2-wake","round2-department","round2-role","round3-pairing","round3-reviewed-pairing")
 
 
-def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=None):
+def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=None,recovery_evidence_sha=None):
     """Exact same host-only selection used by watch and local regression."""
     digest,baseline_args=connected_arguments(baseline)
     if digest!=diagnostic.bootstrap_digest:
         raise ReleaseError("Bound synthetic baseline changed")
+    if recovery_evidence_sha is not None:
+        from bench_update.generation_validation import _sha
+        if (not _sha(recovery_evidence_sha) or not _sha(evidence_sha) or diagnostic.fresh
+                or baseline_args[1] not in ("round2-role","round3-reviewed-pairing")):
+            raise ReleaseError("Recovery watcher requires independent v2 and v3 evidence and existing TEST baseline")
     if baseline_args[1]=="round2-department":
         from bench_update.generation_runtime import GenerationDiagnosticRuntime
         return GenerationDiagnosticRuntime(diagnostic,cache,host_root,evidence_sha,clock=cache.clock)
@@ -162,16 +167,37 @@ def select_diagnostic_runtime(diagnostic,cache,host_root,baseline,evidence_sha=N
                 if evidence_sha is not None:raise ReleaseError("Credential generation requires an existing committed source")
                 return diagnostic
             if evidence_sha is not None:
-                return CredentialGenerationRuntime(diagnostic,cache,host_root,evidence_sha,clock=cache.clock)
+                selected=CredentialGenerationRuntime(diagnostic,cache,host_root,evidence_sha,clock=cache.clock)
+                if recovery_evidence_sha is not None:
+                    from bench_update.recovery_generation_runtime import RecoveryGenerationRuntime
+                    return RecoveryGenerationRuntime(selected,recovery_evidence_sha,clock=cache.clock)
+                return selected
             journal=_ExistingJournal(host_root,cache.key,cache.host,cache.clock)
             state=journal.state()
             if state["current"] is not None:
                 _,current=journal._existing(state["current"])
                 if is_credential_release(current):
                     raise ReleaseError("Committed credential generation requires independent evidence")
-    if evidence_sha is not None:
+    if evidence_sha is not None or recovery_evidence_sha is not None:
         raise ReleaseError("Generation review requires an exact supported source baseline")
     return diagnostic
+
+
+def _recovery_watch_inputs(args):
+    # An extra generation proof is never a bootstrap command. Refuse before
+    # GitHubBenchCache, watcher lock, host binding or runtime creation.
+    if getattr(args,"command",None)!="watch" or getattr(args,"recovery_generation_evidence_sha256",None) is None:
+        return
+    from bench_update.generation_validation import _sha
+    from bench_update.operator_status import _root,_private
+    if not _sha(args.recovery_generation_evidence_sha256) or not _sha(getattr(args,"migration_evidence_sha256",None)):
+        raise ReleaseError("Independent v2 and v3 generation evidence required")
+    try:
+        host=_root(args.host_root);_root(args.cache);_root(args.runtime)
+        _private(host/"state.json",stat.S_ISREG)
+        _private(host/"host-binding.json",stat.S_ISREG)
+    except (OSError,ValueError,ReleaseError) as exc:
+        raise ReleaseError("Recovery watcher requires existing private TEST roots and journal") from None
 
 
 def execute(args):
@@ -180,6 +206,7 @@ def execute(args):
     key=exact_file(args.trusted_key,32,args.trusted_key_sha256)
     if len(key)!=32:raise ReleaseError("Independent test public key required")
     require_no_local_bootstrap(args.host_root)
+    _recovery_watch_inputs(args)
     if args.command=="status":
         try:result=read_status(args.host_root,args.cache,key,args.host_platform)
         except (TypeError,RuntimeError):raise ReleaseError("Invalid existing status input") from None
@@ -283,7 +310,8 @@ def execute(args):
         diagnostic=PersistentDiagnosticRuntime(args.runtime,args.cert,args.key,baseline,binding,
                                                allow_fresh=not existing,expected_baseline_sha256=expected_baseline)
         selected=select_diagnostic_runtime(diagnostic,cache,args.host_root,baseline,
-                                           getattr(args,"migration_evidence_sha256",None))
+                                           getattr(args,"migration_evidence_sha256",None),
+                                           getattr(args,"recovery_generation_evidence_sha256",None))
         runtime=ConnectedBenchRuntime(selected,key,args.host_platform,
             report_failure=lambda phase,release:record_safely(cache.root/"reports","connected-readiness",cache.host,phase,release))
         try:
@@ -309,6 +337,7 @@ def main():
     watch.add_argument("--ci-policy-sha256",required=True);watch.add_argument("--once",action="store_true")
     watch.add_argument("--expected-baseline-manifest-sha256",help="Independently reviewed exact baseline pin.")
     watch.add_argument("--migration-evidence-sha256",help="Independently reviewed isolated TEST generation digest; retain on every restart.")
+    watch.add_argument("--recovery-generation-evidence-sha256",help="Additional independent exact v3 inert-stage proof; retain original v2 migration evidence and this digest on every restart.")
     local=modes.add_parser("bootstrap-local",help="One-time offline exact signed synthetic baseline initialization (new private roots only).")
     for name in ("runtime","baseline","cert","key"):local.add_argument("--"+name,required=True,type=Path)
     local.add_argument("--expected-manifest-sha256",required=True)

@@ -404,3 +404,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.40 — reviewed inert recovery stage:** [Exact signed v3 TEST evidence and copy continuity](docs/transactions/021.40-RECOVERY_GENERATION_INERT_STAGE.md). Full recovery candidate including ordinary Windows33/Android29; v2 source and journal unchanged. No activation or provider mounting.
 
 **021.41 — journal-selected recovery runtime:** [Exact v3 diagnostic selection, frozen v2 lineage and rollback](docs/transactions/021.41-RECOVERY_GENERATION_JOURNAL_RUNTIME.md). Local signed TEST health failure, interruption, commit, durable write/backup and watcher restart passed; recovery listeners and persistent watcher configuration remain separate.
+
+**021.42 — explicit persistent watcher selection:** [Exact v2 + v3 evidence flags](docs/transactions/021.42-RECOVERY_WATCHER_SELECTION.md). Actual signed local watcher CLI activation/restart and missing/wrong evidence denial; never bootstrap fresh roots with a recovery flag.
