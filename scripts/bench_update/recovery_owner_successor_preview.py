@@ -32,13 +32,17 @@ COMMITS={**V3_COMMITS,"owner-service":"a407d620668bdca0aa98bf5584b417ef0ef479b0"
          "owner-windows":"457839aa10cf23209de8580e64180d6423593349","owner-android":"457839aa10cf23209de8580e64180d6423593349"}
 
 def candidate_proof(path,key,host,expected,p256,p256_sha,policy,policy_sha,evidence,signature,reader,clock):
+    return _candidate_proof(path,key,host,expected,p256,p256_sha,policy,policy_sha,evidence,signature,reader,clock,PINS,COMMITS)
+
+
+def _candidate_proof(path,key,host,expected,p256,p256_sha,policy,policy_sha,evidence,signature,reader,clock,pins,commits):
     from ecosystem_release import verify
     _check(type(key) is bytes and len(key)==32 and type(p256) is bytes and len(p256)==65
           and _digest(p256)==p256_sha and _digest(policy)==policy_sha and _sha(expected))
     raw=read_artifact(path,"manifest.json",MAX_MANIFEST);_check(_digest(raw)==expected)
     manifest=verify_release(raw,read_artifact(path,"manifest.ed25519",64),key,channel=CHANNEL,host_platform=host,clock=clock)
-    _pins(manifest,PINS)
-    _check({r["id"]:r["source_commit"] for r in manifest["artifacts"]}==COMMITS)
+    _pins(manifest,pins)
+    _check({r["id"]:r["source_commit"] for r in manifest["artifacts"]}==commits)
     with TemporaryDirectory(prefix="lfc-owner-successor-trust-",dir="/tmp") as td:
         ed=Path(td)/"ed.pub";companion=Path(td)/"p256.pub"
         write_new(ed,key);write_new(companion,p256)

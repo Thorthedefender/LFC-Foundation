@@ -343,3 +343,11 @@ same-signer eligibility and actual signed portable inventory proof.
 separates local engineering from actual Pi/phone/Windows, trust, approved
 CI/publication and production acceptance. Prior signed Owner37 reference
 and physical preparation remain exact and are not replaced.
+
+[021.70](transactions/021.70-EXACT-OWNER38-SUCCESSOR-PREVIEW.md)
+adds typed read-only preview of exact Owner38/Windows24/Android22 only
+from the independently verified selected Owner37 recovery-v3 host.
+Original v3 direct skip, wrong evidence/current and lease denials passed;
+actual signed local candidate and synthetic CI/receipt/doctor verified;
+frozen v2, active v3 and journal unchanged. Separate exact activation
+review follows; prior physical reference stays immutable.

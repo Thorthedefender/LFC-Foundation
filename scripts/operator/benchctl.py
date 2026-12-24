@@ -28,8 +28,8 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
             args+=["--migration-evidence-sha256",profile.migration_sha]
             if recovery_sha:args+=["--recovery-generation-evidence-sha256",recovery_sha]
         return args
-    if mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify","recovery-owner-successor-preview"):
-        successor=mode=="recovery-owner-successor-preview"
+    if mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify","recovery-owner-successor-preview","recovery-owner38-preview"):
+        successor=mode in ("recovery-owner-successor-preview","recovery-owner38-preview")
         if recovery_delivery is None or profile.migration_sha is None or profile.ci_policy is None or (recovery_sha is not None)!=successor:
             raise ReleaseError("Reviewed original credential profile and independent recovery target required")
         from bench_profile import _path,_sha,_pinned
@@ -160,7 +160,7 @@ def main(argv=None):
     cred_verify=modes.add_parser("credential-generation-verify",help="Verify inert credential generation; no selection")
     cred_verify.add_argument("--candidate",required=True,type=Path)
     cred_verify.add_argument("--expected-generation-evidence-sha256",required=True)
-    for mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify","recovery-owner-successor-preview"):
+    for mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify","recovery-owner-successor-preview","recovery-owner38-preview"):
         recovery=modes.add_parser(mode,help="Fetch approved signed TEST recovery candidate, preview or stage only")
         recovery.add_argument("--trusted-native-p256-key",required=True,type=Path)
         recovery.add_argument("--trusted-native-p256-key-sha256",required=True)
@@ -422,7 +422,7 @@ def main(argv=None):
         cred_verify=(args.candidate,args.expected_generation_evidence_sha256) if args.mode=="credential-generation-verify" else None
         recovery_delivery=(args.trusted_native_p256_key,args.trusted_native_p256_key_sha256,
             args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,
-            getattr(args,"expected_source_continuity_sha256",None),getattr(args,"confirm_test_generation",False)) if args.mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify","recovery-owner-successor-preview") else None
+            getattr(args,"expected_source_continuity_sha256",None),getattr(args,"confirm_test_generation",False)) if args.mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify","recovery-owner-successor-preview","recovery-owner38-preview") else None
         cmd=command(profile,args.mode,recovery_delivery=recovery_delivery,recovery_evidence=getattr(args,"expected_generation_evidence_sha256",None) if args.mode=="recovery-cache-verify" else None,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
                     master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review,credential_stage=cred_stage,credential_verify=cred_verify,
                     selected=getattr(args,"selected",False),prepare_selected=getattr(args,"prepare_selected_training",False),onsite_browser=getattr(args,"onsite_browser",False),private_browser=getattr(args,"private_browser",False),selected_tiles=getattr(args,"selected_tiles",False))
