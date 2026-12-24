@@ -371,3 +371,12 @@ without a consumed plan, denied CI before health, one-shot rollback 9,
 replay/rearm denial and higher known-good 10 restart. Same original v3,
 frozen v2 and previous link. This does not replace the earlier physical
 kit or authorize real signing, publication or CI.
+
+[021.74](transactions/021.74-OWNER38-ADDITIVE-TEST-COMPANION.md) adds
+the separately composed fresh Owner38 TEST preparation (four immutable
+inputs, exact PR203 host source, 72 overlay and 813 final files).
+The exact five-archive set is held as a development checkpoint, with
+all nine local signed ARM313 input admissions and explicit stage8
+denial. The earlier physical Owner37 kit, current Pi and approved CI
+policy are untouched. New CI draft, exact ref, publication and physical
+acceptance all independently gated.

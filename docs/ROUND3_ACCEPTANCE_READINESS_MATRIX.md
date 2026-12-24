@@ -32,14 +32,14 @@ ordinary Android29, Master Windows23 and Master Android21. Exact artifact
 source commits and hashes remain in the signed development recipes and
 hand-off records; later repository main commits may contain only evidence
 and documentation. In particular the newer Owner38 service and native
-inventory WIP do not replace the exact Owner37 artifacts in that reference. Owner38/Windows24/Android22 local unsigned builds were verified separately after the exact official toolchain download approval; no new signed physical release yet.
+inventory development do not replace the exact Owner37 artifacts in that reference. Owner38/Windows24/Android22 local unsigned builds were verified separately after the exact official toolchain download approval; no new signed physical release yet. Exact local standard and fresh focus routes passed (021.72–73). A separate deterministic Owner38 initial TEST companion has all nine allowed ARM313 signed inputs admitted locally (021.74); it is not an update for the earlier physical preparation.
 
 The later independent Foundation host-tool work adds verified store status,
 read-only inventory relay and independently reviewed registered capability,
 empty TEST database creation, receipt-bound encrypted isolated recovery and
 guided local dashboard. These are later host tools only; preserve the
 previous delivered physical preparation unchanged. A new coordinated
-physical test release/plan requires separately reviewed exact inputs.
+physical test release/plan requires separate owner review of the exact local inputs, new policy and actual ref.
 
 ## The next owner decisions (not implied by local development approval)
 
