@@ -55,3 +55,18 @@ in a disposable signed [v3 inert staging rehearsal](transactions/021.40-RECOVERY
 No published signed update or selector change. V3 activation, retained
 source verification after selection, live selected recovery mounts,
 rollback, real CI and physical acceptance remain separate.
+
+
+## Local journal-selected diagnostic rehearsal (021.41)
+
+The independent signed recovery cohort was actually activated and
+health-checked in a disposable local watcher with the original v2
+credential anchor and database bytes frozen. Injected health failure
+and an interrupted pending activation both rolled back to exact
+current37; the latter when the local synthetic release source was
+offline. A later exact signed candidate committed and preserved a
+new owning database write and authenticated backup after restart.
+[021.41 evidence](transactions/021.41-RECOVERY_GENERATION_JOURNAL_RUNTIME.md).
+No physical kit or persistent user watcher replaced; no private
+recovery listener mounting, public deployment, official signing,
+real CI approval or actual device acceptance.
