@@ -266,3 +266,10 @@ both new-stage x64 semantic simulations, and standard 1–7 / alternate
 1/2/3/6/7/8 local signed sequences passed. The one-shot rehearsal is
 never rearmed on one host. Physical testing needs a separately composed
 fresh directory and owner-approved signing/publication/CI/device setup.
+
+[021.61](transactions/021.61-VERIFIED-OWNING-STORE-INVENTORY.md) adds
+a distinct local typed generation-store-status and verified three-owner
+database metadata view. Actual original/v2 and original/linked recovery
+v3 desktop/mobile proofs passed; no raw data or mutation, no physical
+or signing changes. This later host-only development leaves the already
+delivered exact initial Owner37 companion immutable.

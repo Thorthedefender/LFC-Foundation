@@ -13,12 +13,13 @@ from .operator_status import _binding,_ExistingJournal,_locked,_root
 from .persistent_runtime import CONFIG,private_read
 
 
-def generation_status(root,cache,key,host,evidence_sha256=None,*,recovery_evidence_sha256=None,clock=time):
+def generation_status(root,cache,key,host,evidence_sha256=None,*,recovery_evidence_sha256=None,clock=time,include_store_inventory=False):
     """Inspect only an exact committed generation under the existing locks.
 
     Report data/store verification, not live health, readiness or authority.
     A pending/interrupted journal is reported without attempting recovery.
     """
+    if type(include_store_inventory) is not bool:raise ReleaseError("Invalid store inventory selector")
     root,cache=_root(root),_root(cache)
     with _locked(root/"connected-session.lock"),_locked(root/"update.lock"):
         require_no_local_bootstrap(root)
@@ -86,6 +87,10 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,recovery_eviden
                     or private_read(original,"test-config.json",1024)!=config
                     or private_read(original,"backup-key.bin",32)!=backup_key):
                 raise ReleaseError("Original TEST store identity changed")
+        store_inventory=None
+        if include_store_inventory:
+            from .generation_store_inventory import inventory
+            store_inventory=inventory(proof["generation"] if migration else original,fingerprint)
         if (private_read(root,"state.json",8192)!=state_raw
                 or private_read(root,"host-binding.json",4096)!=binding_raw
                 or journal._existing(state["current"])!=(release,manifest)):
@@ -96,6 +101,8 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,recovery_eviden
                 "current_manifest_sha256":digest,"generation_anchor_manifest_sha256":anchor,
                 "selected_store_continuity_sha256":fingerprint,"pending_recovery":state["pending"] is not None,
                 "live_health_checked":False,"activation_authorized":False,"read_only":True}
+        if store_inventory is not None:
+            result["store_inventory_schema_version"]=1;result["stores"]=store_inventory
         if recovery_evidence_sha256 is not None:
             result["selected_recovery_generation"]=recovery
             if recovery:result["credential_anchor_manifest_sha256"]=proof["source_anchor_manifest"]

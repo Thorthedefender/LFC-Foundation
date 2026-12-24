@@ -52,6 +52,12 @@ def inspect_dashboard(s,active,eid,chrome,retained):
                     page.reload()
                 expect(page.get_by_text(f"Current release sequence {sequence}",exact=True)).to_be_visible(timeout=30000)
                 expect(page.get_by_text("Reviewed recovery generation",exact=False)).to_be_visible()
+                expect(page.get_by_text("Verified owning databases",exact=True)).to_be_visible()
+                for owner in ("LFC-Staff-System","LFC-Reg-System","LFC-Website"):
+                    expect(page.get_by_text(owner,exact=True)).to_be_visible()
+                assert page.get_by_text("Integrity and schema verified",exact=False).count()==3
+                expect(page.get_by_text("Latest migration 19",exact=False)).to_be_visible()
+                expect(page.get_by_text("Latest migration 14",exact=False)).to_be_visible()
                 label="Existing verified database generation retained" if retained else "Current release is the database generation anchor"
                 expect(page.get_by_text(label,exact=False)).to_be_visible()
                 expect(page.get_by_text("no live health, database change, or migration",exact=False)).to_be_visible()

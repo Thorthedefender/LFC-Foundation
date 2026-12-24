@@ -49,6 +49,11 @@ class CredentialScenario(Scenario):
         self.assert_original()
 
     def success(self,third,third_payload):
+        from bench_update.generation_status import generation_status
+        original=generation_status(self.host,self.cache.root,self.cache.key,HOST,include_store_inventory=True)
+        assert original['stores']['staff']['latest_migration']==16 and original['stores']['reg']['latest_migration']==13
+        assert not original['selected_migrated_generation'] and original['read_only']
+        self.assert_original();assert (self.host/'state.json').read_bytes()==self.state1
         reader=Reader()
         with watcher_lock(self.host):
             runtime,supervisor=self.build(self.evidence,reader)
@@ -92,6 +97,14 @@ class CredentialScenario(Scenario):
         result=generation_status(self.host,self.cache.root,self.cache.key,HOST,self.evidence)
         assert result["selected_migrated_generation"] and result["generation_anchor_manifest_sha256"]==self.second_sha
         assert not result["activation_authorized"] and not result["live_health_checked"]
+        from generation_activation_integration import exact_hashes
+        current_files=[self.generation/n/(n+".sqlite3") for n in ("staff","reg","website")]
+        before=exact_hashes(current_files)
+        detailed=generation_status(self.host,self.cache.root,self.cache.key,HOST,self.evidence,include_store_inventory=True)
+        assert detailed["stores"]["staff"]["latest_migration"]==18 and detailed["stores"]["reg"]["latest_migration"]==13
+        assert detailed["selected_store_continuity_sha256"]==result["selected_store_continuity_sha256"]
+        assert exact_hashes(current_files)==before and (self.host/"state.json").read_bytes()==committed_raw
+        print("PASS: exact original and selected v2 owning store inventory; bytes and active journal unchanged",flush=True)
         try:generation_status(self.host,self.cache.root,self.cache.key,HOST)
         except ReleaseError:pass
         else:raise AssertionError("Missing committed generation proof accepted")

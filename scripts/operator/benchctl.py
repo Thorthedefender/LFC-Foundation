@@ -21,9 +21,10 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
           "--trusted-key",str(profile.trusted),"--trusted-key-sha256",profile.trusted_sha,
           "--host-platform",profile.host_platform]
-    if mode in ("status","generation-status","wake-plan"):
-        args=base+[mode]
-        if mode=="generation-status" and profile.migration_sha:
+    if mode in ("status","generation-status","generation-store-status","wake-plan"):
+        args=base+["generation-status" if mode=="generation-store-status" else mode]
+        if mode=="generation-store-status":args+=["--include-store-inventory"]
+        if mode in ("generation-status","generation-store-status") and profile.migration_sha:
             args+=["--migration-evidence-sha256",profile.migration_sha]
             if recovery_sha:args+=["--recovery-generation-evidence-sha256",recovery_sha]
         return args
@@ -108,7 +109,7 @@ def main(argv=None):
     parser=ArgumentParser(description=__doc__)
     parser.add_argument("--profile",required=True,type=Path,help="Private local TEST operator profile")
     modes=parser.add_subparsers(dest="mode",required=True)
-    for name in ("profile-check","status","generation-status","service-status","service-start","service-stop"):modes.add_parser(name)
+    for name in ("profile-check","status","generation-status","generation-store-status","service-status","service-start","service-stop"):modes.add_parser(name)
     modes.add_parser("rollback-rehearsal-status",help="Read local TEST rollback rehearsal evidence, never activate")
     rehearsal=modes.add_parser("arm-rollback-rehearsal",help="Arm one exact local TEST rollback fault after real health; never approve or activate")
     rehearsal.add_argument("--expected-current-manifest-sha256",required=True)

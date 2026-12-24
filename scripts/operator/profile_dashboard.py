@@ -58,7 +58,7 @@ class ProfileController:
         return self._run("status")
 
     def stores(self):
-        return self._run("generation-status")
+        return self._run("generation-store-status")
 
     def watcher_status(self):
         return service_command(self.path,self._profile(),"service-status")
