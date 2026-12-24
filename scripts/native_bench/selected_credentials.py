@@ -34,6 +34,7 @@ class SelectedCredentialStores:
     reg_artifact_sha256: str
     website_artifact_sha256: str
     schema_pins: tuple
+    recovery_generation: bool = False
 
     def require_lease(self):
         _lease(self._host, self._lease_fd)

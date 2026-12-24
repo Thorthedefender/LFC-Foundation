@@ -406,3 +406,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.41 — journal-selected recovery runtime:** [Exact v3 diagnostic selection, frozen v2 lineage and rollback](docs/transactions/021.41-RECOVERY_GENERATION_JOURNAL_RUNTIME.md). Local signed TEST health failure, interruption, commit, durable write/backup and watcher restart passed; recovery listeners and persistent watcher configuration remain separate.
 
 **021.42 — explicit persistent watcher selection:** [Exact v2 + v3 evidence flags](docs/transactions/021.42-RECOVERY_WATCHER_SELECTION.md). Actual signed local watcher CLI activation/restart and missing/wrong evidence denial; never bootstrap fresh roots with a recovery flag.
+
+**021.43 — selected recovery credential context:** [Distinct sealed v3 purpose and frozen v2 key derivation](docs/transactions/021.43-SELECTED_RECOVERY_CREDENTIAL_CONTEXT.md). Actual selected inherited child and exact evidence/lease/provider denials passed; listener attachment follows.

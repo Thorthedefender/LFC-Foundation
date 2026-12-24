@@ -20,7 +20,7 @@ from test_ci_gate import POLICY,Reader
 from lfc_foundation.values import encode_canonical
 import connected_bench_supervisor as cli
 
-def witness(s,epoch,recipe):
+def witness(s,epoch,recipe,after=None):
     parent=s.root.parent;keys=parent/"keys";public=(keys/"release-ed25519.pub").read_bytes();p256=(keys/"native-p256.pub").read_bytes()
     journal=_ExistingJournal(s.host,s.cache.key,HOST,lambda:epoch)
     prior,_=journal._existing(journal.state()["current"]);expected=manifest_at(prior)
@@ -59,6 +59,7 @@ def witness(s,epoch,recipe):
     assert watch(old+new)==0
     assert private_read(s.host,"state.json",8192)==raw
     assert [sha256(p.read_bytes()).hexdigest() for p in source_files]==before
+    if after is not None:after(s,epoch,selected,eid)
     print("PASS: actual watch CLI with independent v2/v3 evidence activated and restarted; absent/wrong evidence denied without journal or frozen source changes",flush=True)
 
 if __name__=="__main__":
