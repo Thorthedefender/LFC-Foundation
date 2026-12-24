@@ -160,7 +160,7 @@ def denied(operation):
     raise AssertionError("Invalid selected credential context accepted")
 
 
-def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False,private_browser_probe=False):
+def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False,private_browser_probe=False,role_probe=False):
     with TemporaryDirectory(prefix="lfc-selected-credential-", dir="/tmp") as td:
         root = Path(td)
         private = root/"keys"
@@ -258,6 +258,31 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
                         except OSError:break
                     if proc.poll() is not None:break
                 assert b"1 Status | 8 Enroll persistent Staff TEST account" in buffer,buffer.decode(errors="replace")
+                if role_probe:
+                    import re
+                    def read_until(marker):
+                        data=b"";limit=monotonic()+30
+                        while marker not in data and monotonic()<limit:
+                            if select([master],[],[],.5)[0]:
+                                try:data+=os.read(master,8192)
+                                except OSError:break
+                            if proc.poll() is not None:break
+                        assert marker in data,data.decode(errors="replace")
+                        return data.decode(errors="replace")
+                    os.write(master,b"9\n")
+                    roster=read_until(b"Choose an account number")
+                    selected=re.search(r"(\d+)  test-second-staff",roster)
+                    assert selected is not None,roster
+                    os.write(master,(selected.group(1)+"\n").encode())
+                    choices=read_until(b"Choose an ordinary role")
+                    target=re.search(r"(\d+)  registration-desk",choices)
+                    assert target is not None,choices
+                    os.write(master,(target.group(1)+"\n").encode())
+                    preview=read_until(b"Type CHANGE ROLE")
+                    assert "test-second-staff: volunteer -> registration-desk" in preview
+                    os.write(master,b"CHANGE ROLE\n")
+                    result=read_until(b"Updated test-second-staff to registration-desk.")
+                    assert "Updated test-second-staff" in result
                 os.write(master,b"0\n")
                 assert proc.wait(timeout=15)==0
                 info=json.loads((output/"connection.json").read_text())
@@ -272,6 +297,14 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
             finally:
                 if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
                 os.close(master)
+            if role_probe:
+                import sqlite3
+                from contextlib import closing
+                db_path=s.generation/"staff"/"staff.sqlite3"
+                with closing(sqlite3.connect(db_path.as_uri()+"?mode=ro",uri=True)) as db:
+                    assert db.execute("SELECT m.role FROM staff_local_credentials c JOIN staff_memberships m ON c.invite_id=m.id WHERE c.handle=?",
+                        ("test-second-staff",)).fetchone()==("registration-desk",)
+                print("PASS: actual selected local role menu preview, confirmation and owning commit",flush=True)
             s.assert_original()
             print("PASS: actual supervisor selected-context terminal, trust export and stop",flush=True)
         print("PASS: committed generation only, lease exclusion, wrong evidence/release/provider denial, linked successor and restart retain owning credentials", flush=True)

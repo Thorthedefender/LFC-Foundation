@@ -60,6 +60,16 @@ def child(fd,release,phase,epoch,cert,key):
             assert staff("android-staff","status")["scope"]=={"org":plan["org"],"event":plan["event"]}
             catalog=call("/connection/v1/public/provider/android-attendee/public/v1/orgs/"+plan["org"]+"/events/"+plan["event"]+"/catalog")
             assert len(catalog["tiers"])==1 and catalog["tiers"][0]["tier_id"]==plan["tier"]
+            from native_bench.selected_staff_reviewers import NAME as REVIEWERS
+            from staff_system.identity.local_credentials import ISSUER
+            from contextlib import closing
+            import sqlite3
+            def reviewer_count():
+                with closing(sqlite3.connect((stores.staff/"staff.sqlite3").as_uri()+"?mode=ro",uri=True)) as db:
+                    return db.execute("SELECT count(*) FROM staff_memberships m JOIN staff_identities i ON i.actor_id=m.actor_id "
+                        "WHERE m.org_id=? AND m.edition_id=? AND m.role='fixture-admin' AND i.issuer=?",
+                        (plan["org"],plan["event"],ISSUER)).fetchone()[0]
+            assert reviewer_count()==2
             if phase=="create":
                 from native_bench.selected_training import PLAN,prepare_staff_scope,read_training_scope
                 plan_path=stores.staff.parent/PLAN
@@ -71,9 +81,26 @@ def child(fd,release,phase,epoch,cert,key):
                     assert not plan_path.exists()
                 finally:backup.rename(plan_path)
                 assert read_training_scope(stores,clock=clock)==plan
+                reviewer_path=stores.staff.parent/REVIEWERS
+                saved=reviewer_path.with_suffix(".witness")
+                reviewer_path.rename(saved)
+                try:
+                    denied(lambda:prepare_staff_scope(stores,confirm_test=True,clock=clock))
+                    assert not reviewer_path.exists() and reviewer_count()==2
+                finally:saved.rename(reviewer_path)
+                raw_reviewers=reviewer_path.read_bytes()
+                altered=json.loads(raw_reviewers);altered["reviewer_plan"]["reviewers"][0]["subject"]=new_id()
+                reviewer_path.write_bytes(encode_canonical(altered))
+                try:denied(lambda:prepare_staff_scope(stores,confirm_test=True,clock=clock))
+                finally:reviewer_path.write_bytes(raw_reviewers)
+                assert prepare_staff_scope(stores,confirm_test=True,clock=clock)==plan
+                assert reviewer_count()==2
                 assert reg("create",{"handle":HANDLE,"password":PASSWORD},status=201)=={"state":"created"}
                 state["staff_training"].enroll(HANDLE,SecretValue(PASSWORD.encode()),SecretValue(SEED),
                                                SecretValue(otp_code().encode()),"volunteer")
+                state["staff_training"].enroll("test-second-staff",SecretValue(PASSWORD.encode()),SecretValue(SEED),
+                                               SecretValue(otp_code().encode()),"volunteer")
+                assert reviewer_count()==2
                 staff("windows-staff","login",{"handle":HANDLE,"password":PASSWORD,"otp":otp_code()},status=403)
                 epoch+=30
             pw=NEW if phase=="reopen" else PASSWORD
@@ -82,12 +109,15 @@ def child(fd,release,phase,epoch,cert,key):
             client="android-staff" if phase=="reopen" else "windows-staff"
             b=staff(client,"login",{"handle":HANDLE,"password":pw,"otp":otp_code()})
             bt=b["access_token"]
-            assert b["role"]=="volunteer" and a["badge_key"]==state["badge_public_key"]
+            assert b["role"]==("registration-desk" if phase=="reopen" else "volunteer") and a["badge_key"]==state["badge_public_key"]
             reg("account",{},bt,status=403)
             staff(client,"account",{},at,status=403)
             staff("android-staff" if client=="windows-staff" else "windows-staff","account",{},bt,status=403)
-            shifts=staff(client,"console/shifts",{},bt)
-            assert any(r["id"]==plan["shift"] for r in shifts["items"])
+            if phase=="reopen":
+                staff(client,"console/shifts",{},bt,status=403)
+            else:
+                shifts=staff(client,"console/shifts",{},bt)
+                assert any(r["id"]==plan["shift"] for r in shifts["items"])
             if phase=="create":
                 profile,hold,cart,order=(new_id() for _ in range(4))
                 assert reg("registration/profile-create",{"attendee_id":profile,"display_name":"Synthetic persistent attendee"},at)=={"state":"created"}
@@ -116,7 +146,39 @@ def child(fd,release,phase,epoch,cert,key):
                 replacement=verify_browser(state["browser"],HANDLE,NEW,witness["profile"],witness["order"],at,
                                              native=lambda cmd,body,token=None,status=200:reg(cmd,body,token,status))
                 at=replacement
+                with state["staff_training"].role_review() as review:
+                    preview=review.preview(HANDLE,"volunteer")
+                    assert preview.before=="registration-desk" and preview.revision==1
+                    assert review.commit(preview,confirmed=True)=={"handle":HANDLE,"role":"volunteer","state":"updated"}
+                staff(client,"account",{},bt,status=403)
+                epoch+=30
+                restored=staff(client,"login",{"handle":HANDLE,"password":NEW,"otp":otp_code()})
+                assert restored["role"]=="volunteer"
+                bt=restored["access_token"]
+                assert any(r["id"]==plan["shift"] for r in staff(client,"console/shifts",{},bt)["items"])
+                assert reviewer_count()==2
+                print("PASS: signed selected role persisted and exact reverse review revoked old native proof",flush=True)
             if phase=="rotate":
+                # Explicit ordinary-role preview, stale/tampered/unchecked
+                # review denial, owning dual review, then fresh MFA required.
+                from dataclasses import replace
+                with state["staff_training"].role_review() as review:
+                    assert any(r["handle"]==HANDLE and r["role"]=="volunteer" for r in review.roster())
+                    staff(client,"account",{},review._requester,status=403)
+                    call(PREFIXES[client]+"console/hr-role-roster",{},bt,status=404)
+                    denied(lambda:review.preview(HANDLE,"manager"))
+                    preview=review.preview(HANDLE,"registration-desk")
+                    denied(lambda:review.commit(preview,confirmed=False))
+                    denied(lambda:review.commit(replace(preview,review="0"*64),confirmed=True))
+                    assert review.commit(preview,confirmed=True)=={"handle":HANDLE,"role":"registration-desk","state":"updated"}
+                    denied(lambda:review.commit(preview,confirmed=True))
+                staff(client,"account",{},bt,status=403)
+                epoch+=30
+                changed=staff(client,"login",{"handle":HANDLE,"password":PASSWORD,"otp":otp_code()})
+                assert changed["role"]=="registration-desk"
+                bt=changed["access_token"]
+                staff(client,"console/shifts",{},bt,status=403)
+                assert reviewer_count()==2
                 assert reg("change-password",{"current_password":PASSWORD,"new_password":NEW},at)["login_required"]
                 epoch+=30
                 assert staff(client,"change-password",{"current_password":PASSWORD,"new_password":NEW,"otp":otp_code()},bt)["login_required"]
@@ -134,4 +196,4 @@ if __name__=="__main__":
     else:
         from native_bench.selected_browser import WEBSITE35
         private=json.loads(Path(sys.argv[3]).read_text())["components"]["website-service"]["sha256"]==WEBSITE35
-        run(*(Path(x).resolve() for x in sys.argv[1:]),child_script=Path(__file__).resolve(),step=60,operator_probe=True,onsite_browser_probe=not private,private_browser_probe=private)
+        run(*(Path(x).resolve() for x in sys.argv[1:]),child_script=Path(__file__).resolve(),step=90,operator_probe=True,onsite_browser_probe=not private,private_browser_probe=private,role_probe=True)

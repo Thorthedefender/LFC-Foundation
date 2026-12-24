@@ -208,6 +208,13 @@ def prepare_staff_scope(stores, *, confirm_test, clock):
     _require(confirm_test is True)
     plan=_load(stores,create=True,clock=clock)
     _staff(stores,plan,prepare=True,clock=clock)
+    from lfc_foundation.data import LocalStore,StoreConfig
+    from staff_system.domain import EventScope
+    from staff_system.identity.local_credentials import LocalStaffCredentials
+    from .selected_staff_reviewers import prepare_reviewers
+    with LocalStore(StoreConfig(stores.staff,"LFC-Staff-System","test")) as store:
+        local=LocalStaffCredentials(store,stores.staff_wrap_key,clock=clock)
+        prepare_reviewers(stores,plan,EventScope(plan["org"],plan["event"]),store,local,clock=clock)
     return plan
 
 
