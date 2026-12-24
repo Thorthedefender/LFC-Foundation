@@ -19,7 +19,7 @@ official native signing is approved or claimed.
 | registration-service | 0.1.0-dev.30 | `7fbb1263d49a0fa1e6779ca6abef9ae635e79d28` | `ef6d6b39f4c373c7c136a0007e4793b250b05b004c7a6f4354f1e22eb406c91d` |
 | website-service | 0.1.0-dev.34 | `ffe8da48db96ea150b9ad388df0dddf97f50651f` | `46f3aa879bdd9c77c3fe83d38a244b6f7bd677a1fc155e6f40d360871fa97a0f` |
 | owner-service | 0.1.0-dev.32 | `f62bd94090d5c6c5f9ee25782eae32851ab0ddbd` | `6ce08e804e4e9f86190b5270d7db0f1d76e1ca7beea21b862911a25450abfb9e` |
-| staff-windows | 0.1.0-dev.31 | `68ed50c009cbb30f47701a51c900acfc01d24dc5` | `b250454dde680f0f5458f6b28de87870d447978759419e800b2b6461f731cb4b` |
+| staff-windows | 0.1.0-dev.32 | `5629b6e72e16a55dab13f6987f9dbca5fa80246d` | `a535bebf18e57a982849df52c09b5386ff60b1f0c1849cf4323bd80b939e9ca5` |
 | attendee-staff-android | 0.1.0-dev.27 | `bfec01b7573b53dd3078d6f423540dc9663e0cac` | `1f15d21ed31cf9e480336f30bb92e14ce51e551c33ac3307619221c7483005f5` |
 | owner-windows | 0.1.0-dev.21 | `0d058f7062808a26c6d1f0bea38a515f265d2426` | `2a93ace95082f3af15a4f82ae5e6b5caa3fcaa722b93e47389e953f034976db1` |
 | owner-android | 0.1.0-dev.19 | `da1c9aed77dd75d4982bc2156a2bce3571c4ef65` | `b9ce47e7ceddffc34ce25e34297f4beebebee4c476f05877d31d2fb6205c02cd` |
@@ -44,7 +44,7 @@ and passed the independent wake unit parser, typed controls and actual
 TLS request queue with original stores/journal unchanged.
 
 Portable evidence:
-* Staff Windows31: `99dff53905f05d3e9a101ccb3c957b58f7cc743fa2ed65cea8735710018fc240`
+* Staff Windows32: `a9195b00750a999d253fc752f5b5d9564c7f59ec823cef4a9d553693b49fd01f`
 * ordinary Android27: `f2df3699d2d54fa20116b47e8621cb5e2ba4d08de85a9682d9da6c2ee6664288`
 * Master Windows21: `54b63126c03a6e19261de641d09f08d6a867d5f9f78d906a3d8be9859350efc0`
 * Master Android19: `fad0e9689bf8ce3a01775e23c0570c172964bef95d5aea25f8fbea920cc5d123`
@@ -78,9 +78,9 @@ eligibility, not an actual upgrade of the previously installed app.
 - Test bench auto-fetch/review/activate/health/rollback **on Thor's Pi**,
   without SSH/USB after separately approved one-time TEST signing/trust/CI
   provisioning. Local normal watcher and crash-safe migration witness pass.
-- Native Windows and browser Staff local invitation/MFA/account management
-  integration and persistent owning native account data. Android27 native Staff
-  account sign-in/shift platform build and portable TLS tests pass. Existing private
+- Browser Staff local invitation/MFA/account management integration and
+  persistent owning native account data. Android27 and Windows32 native
+  Staff account sign-in/shift platform builds and portable TLS tests pass. Existing private
   Staff36 account core owns invited roles only; no arbitrary role
   grants or local privileged-account self-registration. Existing reviewed
   Windows HR roles remain provider-owned.
@@ -136,3 +136,26 @@ acceptance tolerance. Deterministic unsigned SDK and portable builds,
 stable TEST same-package 26→27 and separate Master18→19 signature
 eligibility passed. No native install, old app removal, persistent
 selected-generation accounts or production.
+
+
+## 021.25 — Windows32 current native-account cohort
+
+The current artifact table now supersedes Windows31 with Windows32
+(PR38 / 033, main `5629b6e72e16a55dab13f6987f9dbca5fa80246d`).
+Exact signed local TEST sequence1 witness manifest SHA-256
+`7cc5213e342dd8bdb5f04a915be6aefd462aa210c5fd52c002e4bd12910e63f2`
+verified all twelve artifact lanes and four native receipts/companion.
+Full actual paired Windows/Android27 portable and owning service suite
+passed, including the native HR/department/role/finance/desk/offline
+tests, separate invited Staff MFA accounts, attendee and verified
+Master operations. Two prior exact signed Android27 witness reruns
+also passed the Windows native paired probe. Separate native Staff
+Windows local-account actual C++ TLS, old host denial, scope, MFA
+replay, unknown rotation, stale selection, current shift request,
+password-change and logout checks passed, and deterministic x64 PE
+and portable diagnostics verified. Host training menu's 021.24
+authenticator QR replaces manual seed typing by default, with explicit
+manual fallback and independently decoded fake vectors.
+Physical Windows/Android UI execution, stable TEST signer installation,
+persistent selected-generation native account data, actual Pi
+hands-off update and separate production approval remain open.
