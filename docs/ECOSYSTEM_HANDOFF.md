@@ -305,3 +305,13 @@ zero copied records and unchanged selected/source/journal bytes passed.
 Private plan and verified receipt only; no current generation adoption,
 native operation or production authority. Guided local GUI/read-only lab
 access and backup/restore proof are separate follow-on steps.
+
+[021.66](transactions/021.66-RECEIPT-BOUND-TEST-DATABASE-LAB-RECOVERY.md)
+adds schema-2 fresh lab receipts with exact snapshot fingerprints and a
+private lab lock; older receipt files stay immutable and cannot enable
+this lane. Actual selected signed host created/inspected the independent
+empty TEST stores, encrypted all three with an independently supplied
+TEST key, and verified isolated restore content/schema/migrations. Wrong
+receipt/key, source tampering, overlapping/existing destinations denied;
+source and selected host data/journal unchanged. No current-generation
+adoption, physical installation, native operation authority or production.
