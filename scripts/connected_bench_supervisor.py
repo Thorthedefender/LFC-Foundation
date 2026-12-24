@@ -219,7 +219,8 @@ def execute(args):
     if args.command=="generation-status":
         from bench_update.generation_status import generation_status
         try:result=generation_status(args.host_root,args.cache,key,args.host_platform,
-                                     getattr(args,"migration_evidence_sha256",None))
+                                     getattr(args,"migration_evidence_sha256",None),
+                                     recovery_evidence_sha256=getattr(args,"recovery_generation_evidence_sha256",None))
         except (TypeError,RuntimeError):raise ReleaseError("Generation inspection denied") from None
         print(encode_canonical(result).decode(),flush=True)
         return 0
@@ -381,6 +382,7 @@ def main():
     modes.add_parser("status",help="Read existing verified journal and bounded wake history; no network, recovery or activation.")
     generation=modes.add_parser("generation-status",help="Read committed TEST store identity and continuity; no live health or activation.")
     generation.add_argument("--migration-evidence-sha256")
+    generation.add_argument("--recovery-generation-evidence-sha256")
     migration=modes.add_parser("migration-preview",help="Read-only exact synthetic Staff15→16 copy rehearsal; no activation.")
     migration.add_argument("--candidate",required=True,type=Path)
     migration.add_argument("--expected-current-manifest-sha256",required=True)

@@ -13,7 +13,7 @@ from .operator_status import _binding,_ExistingJournal,_locked,_root
 from .persistent_runtime import CONFIG,private_read
 
 
-def generation_status(root,cache,key,host,evidence_sha256=None,*,clock=time):
+def generation_status(root,cache,key,host,evidence_sha256=None,*,recovery_evidence_sha256=None,clock=time):
     """Inspect only an exact committed generation under the existing locks.
 
     Report data/store verification, not live health, readiness or authority.
@@ -39,7 +39,21 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,clock=time):
         if initial_args[1] in ("round2-role","round3-reviewed-pairing"):
             try:_source_kind(initial,initial_manifest);credential_source=True
             except (ValueError,ReleaseError):pass
-        if credential_source and is_credential_release(manifest):
+        recovery=False
+        if recovery_evidence_sha256 is not None:
+            from .generation_validation import _sha
+            from .recovery_generation_runtime import _exact
+            from .recovery_generation_stage import V3_TARGET,V3_COMMITS
+            from .recovery_migration_preview import SOURCE
+            if not credential_source or not _sha(evidence_sha256) or not _sha(recovery_evidence_sha256):
+                raise ReleaseError("Independent v2 and v3 evidence required")
+            recovery=_exact(manifest,V3_TARGET,V3_COMMITS)
+            if not recovery and not _exact(manifest,SOURCE):raise ReleaseError("Unreviewed recovery profile current")
+        if recovery:
+            from .recovery_generation_validation import verify_committed as verify_recovery
+            proof=verify_recovery(root,cache,key,host,release,evidence_sha256,recovery_evidence_sha256,clock=clock)
+            anchor=proof["selected_manifest_sha256"];fingerprint=proof["selected_continuity"];migration=True
+        elif credential_source and is_credential_release(manifest):
             if evidence_sha256 is None:raise ReleaseError("Reviewed credential generation digest required")
             proof=verify_committed(root,cache,key,host,release,evidence_sha256,clock=clock)
             anchor=proof["target_manifest_sha256"];fingerprint=proof["selected_continuity"];migration=True
@@ -75,9 +89,13 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,clock=time):
                 or private_read(root,"host-binding.json",4096)!=binding_raw
                 or journal._existing(state["current"])!=(release,manifest)):
             raise ReleaseError("Journal changed during generation inspection")
-        return {"schema_version":1,"profile":"test","observed_at":int(clock()),
+        result={"schema_version":1,"profile":"test","observed_at":int(clock()),
                 "status":"verified-committed-generation","selected_migrated_generation":migration,
                 "current_release_id":manifest["release_id"],"current_sequence":manifest["sequence"],
                 "current_manifest_sha256":digest,"generation_anchor_manifest_sha256":anchor,
                 "selected_store_continuity_sha256":fingerprint,"pending_recovery":state["pending"] is not None,
                 "live_health_checked":False,"activation_authorized":False,"read_only":True}
+        if recovery_evidence_sha256 is not None:
+            result["selected_recovery_generation"]=recovery
+            if recovery:result["credential_anchor_manifest_sha256"]=proof["source_anchor_manifest"]
+        return result

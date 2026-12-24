@@ -16,6 +16,7 @@ from bench_profile import load_profile
 
 def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False,selected_tiles=False):
     """Construct only fixed typed existing supervisor commands, no shell."""
+    recovery_sha=getattr(profile,"recovery_sha",None)
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
           "--trusted-key",str(profile.trusted),"--trusted-key-sha256",profile.trusted_sha,
@@ -24,6 +25,7 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         args=base+[mode]
         if mode=="generation-status" and profile.migration_sha:
             args+=["--migration-evidence-sha256",profile.migration_sha]
+            if recovery_sha:args+=["--recovery-generation-evidence-sha256",recovery_sha]
         return args
     if mode in ("reg-migration-preview","credential-migration-preview"):
         if reg_review is None or profile.migration_sha is not None:
@@ -46,6 +48,7 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
     runtime=["--runtime",str(profile.bench_root/"runtime"),"--baseline",str(profile.baseline),
              "--cert",str(profile.cert),"--key",str(profile.key)]
     if mode=="bootstrap":
+        if recovery_sha is not None:raise ReleaseError("Reviewed recovery profile cannot bootstrap a fresh host")
         if not confirm:raise ReleaseError("Explicit new TEST host confirmation required")
         return base+["bootstrap-local",*runtime,"--expected-manifest-sha256",profile.baseline_sha]
     if mode=="watch":
@@ -53,6 +56,7 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         args=base+["watch",*runtime,"--expected-baseline-manifest-sha256",profile.baseline_sha,
                    "--ci-policy",str(profile.ci_policy),"--ci-policy-sha256",profile.ci_sha]
         if profile.migration_sha:args+=["--migration-evidence-sha256",profile.migration_sha]
+        if recovery_sha:args+=["--recovery-generation-evidence-sha256",recovery_sha]
         if once:args.append("--once")
         return args
     if mode=="session":
@@ -64,6 +68,7 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         if selected:
             if profile.migration_sha is None:raise ReleaseError("Reviewed selected TEST credential generation required")
             args+=["--selected-credential-evidence-sha256",profile.migration_sha]
+            if recovery_sha:args+=["--selected-recovery-evidence-sha256",recovery_sha]
             if prepare_selected:args.append("--prepare-selected-training")
             if onsite_browser:args.append("--onsite-browser")
             if private_browser:args.append("--private-browser")
@@ -169,10 +174,12 @@ def main(argv=None):
             from profile_service import existing_host
             existing_host(profile)
         if args.mode=="profile-check":
-            print(json.dumps({"profile":"test","status":"verified-local-profile","host_platform":profile.host_platform,
+            info={"profile":"test","status":"verified-local-profile","host_platform":profile.host_platform,
                 "baseline_manifest_sha256":profile.baseline_sha,"ci_policy_configured":profile.ci_policy is not None,
                 "generation_review_configured":profile.migration_sha is not None,"owner_session_configured":profile.owner_bind is not None,
-                "actual_target_approval":False,"deployment_authorized":False},sort_keys=True))
+                "actual_target_approval":False,"deployment_authorized":False}
+            if profile.recovery_sha:info["recovery_review_configured"]=True
+            print(json.dumps(info,sort_keys=True))
             return 0
         if args.mode.startswith("owner-status-service-"):
             from owner_status_service import service_command as relay_service
