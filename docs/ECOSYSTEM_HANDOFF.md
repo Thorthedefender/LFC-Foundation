@@ -333,3 +333,13 @@ filesystem identity, optional pre-existing TEST key; revalidate on every
 lab action. Actual signed selected desktop/mobile plan revocation and
 create/inspect/restore proof passed with no stale results or source
 changes. No key generation, physical kit alteration or production.
+
+[021.69](transactions/021.69-NATIVE-OWNER38-ACCEPTANCE-HANDOFF.md)
+records exact Master PR84 `9c816b389b52507e1818bda4835bd29914e7c071`
+with Owner38/Windows24/Android22 actual unsigned native and portable
+reproducibility after owner-approved exact toolchain downloads, SDK
+same-signer eligibility and actual signed portable inventory proof.
+[Round 3 acceptance matrix](ROUND3_ACCEPTANCE_READINESS_MATRIX.md)
+separates local engineering from actual Pi/phone/Windows, trust, approved
+CI/publication and production acceptance. Prior signed Owner37 reference
+and physical preparation remain exact and are not replaced.
