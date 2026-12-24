@@ -205,3 +205,11 @@ post-health rollback, replay denial, higher-sequence activation and
 restart preserve active v3 and frozen v2. The current manifest remains
 distinct from the retained v3 generation anchor; new host tooling is
 required and the previously delivered physical kit remains immutable.
+
+[021.57](transactions/021.57-SELECTED-OWNER37-ACTUAL-REPORT-HISTORY.md)
+repeats the complete recovered v3 signed local update sequence and proves
+that both registered native Master report paths show the actual rollback
+and activation outcomes from the selected host, with default-denied scope
+and unchanged journal, owning stores and report bytes. Test-only Master
+PR82 changes no native/runtime artifacts; physical no-SSH/USB/ULA
+acceptance remains separate.

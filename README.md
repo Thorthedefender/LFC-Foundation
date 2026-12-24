@@ -434,3 +434,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.55 — exact Owner37 report cohort:** [Separate reviewed successor preview](docs/transactions/021.55-OWNER-REPORTS-SUCCESSOR-PREVIEW.md). Windows23/Android21 reports, signed complete candidate and retained v3 source continuity review only; no stage/selection or new physical kit.
 
 **021.56 — exact Owner37 same-generation continuation:** [Signed local watcher and rollback evidence](docs/transactions/021.56-OWNER-SUCCESSOR-SAME-GENERATION.md). Independent v2/v3 proofs and an authenticated inert continuation link preserve the original v3 owning stores; normal signed/CI/health journal remains sole selector. No generic chain or new physical kit.
+
+**021.57 — selected Owner37 real update history:** [Actual native report witness](docs/transactions/021.57-SELECTED-OWNER37-ACTUAL-REPORT-HISTORY.md). Both registered Master native protocol probes read the signed test watcher's actual failed-candidate rollback and newer activation history through the independently enabled report relay. Same exact artifacts; no device/production claim.
