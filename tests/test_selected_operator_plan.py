@@ -29,6 +29,8 @@ class SelectedOperatorPlan(TestCase):
         self.assertEqual(selected[selected.index("--selected-credential-evidence-sha256")+1],p.migration_sha)
         self.assertNotIn("--prepare-selected-training",selected)
         self.assertIn("--prepare-selected-training",prepared)
+        self.assertIn("--onsite-browser",command(p,"session",output=output,selected=True,onsite_browser=True))
+        with self.assertRaises(ReleaseError):command(p,"session",output=output,onsite_browser=True)
         for opts in ({"selected":True,"tiles":True},{"selected":True,"master":True},{"prepare_selected":True}):
             with self.assertRaises(ReleaseError):command(p,"session",output=output,**opts)
         with self.assertRaises(ReleaseError):command(self.profile(None),"session",output=output,selected=True)
