@@ -394,3 +394,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **Round 3 v0.0.1 staged promotion rehearsal:** [Production readiness and separate approval gates](docs/ROUND3_V0_0_1_PRODUCTION_REHEARSAL.md). Exact current four-target local promotion/rollback and canonical public edge rehearsal passed; production remains HOLD.
 
 **021.36 — optional registered Master diagnostics plan:** [Local config and evidence](docs/transactions/021.36-REGISTERED_MASTER_DIAGNOSTICS_PLAN.md). Exact approved host/profile/status binding and exclusive private config export, no listener activation or new management authority.
+
+**021.37 — optional ordinary native TEST recovery relay:** [Exact Reg32 contract and local TLS evidence](docs/transactions/021.37-NATIVE_ATTENDEE_RECOVERY_RELAY.md). Separate opt-in Android attendee route; previous sessions and selected schema remain unchanged. Native UI and selected migration follow separately.
