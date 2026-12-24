@@ -388,3 +388,13 @@ exact pins checked together, with field-specific input diagnostics and
 private candidate-directory checks. Actual locally signed source/anchor
 witness passes separate existing receipt verification; no permission
 repair, automatic trust, physical kit alteration or setup authority.
+
+[021.76](transactions/021.76-EXISTING-TEST-RECOVERY-PROOF.md) adds
+receipt-bound existing independent TEST backup verification and
+read-only restored content/integrity review through the typed local
+terminal. Exact independently reviewed receipt/key, source images and
+encrypted authenticated content, existing isolated restored logical
+rows and schema, bounded backup age and no writes. Actual selected-v3
+recovery lab passed valid, tamper, busy/overlap and repeat checks.
+This is not active-store backup or native registered maintenance
+authority; no earlier physical kit change.

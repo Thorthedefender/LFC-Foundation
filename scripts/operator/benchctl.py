@@ -120,17 +120,21 @@ def main(argv=None):
     lab.add_argument("--expected-plan-sha256",required=True)
     lab.add_argument("--output-dir",required=True,type=Path)
     lab.add_argument("--confirm-new-test-database-lab",required=True,action="store_true")
-    for mode in ("database-lab-inspect","database-lab-backup-restore"):
+    for mode in ("database-lab-inspect","database-lab-backup-restore","database-lab-recovery-verify"):
         lab_command=modes.add_parser(mode,help="Receipt-bound local TEST empty lab inspection or isolated recovery proof")
         database_lab_arguments(lab_command)
         lab_command.add_argument("--expected-plan-sha256",required=True)
         lab_command.add_argument("--expected-receipt-sha256",required=True)
         lab_command.add_argument("--lab-dir",type=Path,required=True)
-        if mode=="database-lab-backup-restore":
+        if mode in ("database-lab-backup-restore","database-lab-recovery-verify"):
             lab_command.add_argument("--backup-key",type=Path,required=True)
             lab_command.add_argument("--expected-backup-key-sha256",required=True)
+        if mode=="database-lab-backup-restore":
             lab_command.add_argument("--output-dir",type=Path,required=True)
             lab_command.add_argument("--confirm-isolated-test-restore",action="store_true",required=True)
+        if mode=="database-lab-recovery-verify":
+            lab_command.add_argument("--proof-dir",type=Path,required=True)
+            lab_command.add_argument("--expected-recovery-receipt-sha256",required=True)
     lab_export=modes.add_parser("database-lab-dashboard-plan-export",help="Exclusive private exact-current local TEST lab dashboard plan")
     database_lab_arguments(lab_export)
     lab_export.add_argument("--workspace",type=Path,required=True)
@@ -359,11 +363,16 @@ def main(argv=None):
             base=(args.profile,args.expected_profile_sha256,args.expected_host_binding_sha256,args.expected_current_manifest_sha256)
             result=preview(*base) if args.mode=="database-lab-preview" else create(*base,args.expected_plan_sha256,args.output_dir)
             print(json.dumps(result,sort_keys=True));return 0
-        if args.mode in ("database-lab-inspect","database-lab-backup-restore"):
+        if args.mode in ("database-lab-inspect","database-lab-backup-restore","database-lab-recovery-verify"):
             from database_lab_recovery import inspect,rehearse
             base=(args.profile,args.expected_profile_sha256,args.expected_host_binding_sha256,args.expected_current_manifest_sha256,
                   args.expected_plan_sha256,args.expected_receipt_sha256,args.lab_dir)
-            result=inspect(*base) if args.mode=="database-lab-inspect" else rehearse(*base,key_path=args.backup_key,key_sha=args.expected_backup_key_sha256,output=args.output_dir)
+            if args.mode=="database-lab-recovery-verify":
+                from database_lab_recovery_verify import verify_recovery
+                result=verify_recovery(*base,key_path=args.backup_key,key_sha=args.expected_backup_key_sha256,
+                                       proof_dir=args.proof_dir,proof_sha=args.expected_recovery_receipt_sha256)
+            elif args.mode=="database-lab-inspect":result=inspect(*base)
+            else:result=rehearse(*base,key_path=args.backup_key,key_sha=args.expected_backup_key_sha256,output=args.output_dir)
             print(json.dumps(result,sort_keys=True));return 0
         if args.mode=="database-lab-dashboard-plan-export":
             from profile_database_lab_plan import export
