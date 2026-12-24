@@ -62,6 +62,7 @@ class _Copy:
     tag:SecretValue=field(repr=False)
     badge:SecretValue=field(repr=False)
     report:dict
+    recheck:object=field(repr=False)
 
 
 def _keys(raw,anchor):
@@ -148,17 +149,19 @@ def _reviewed_copies(root,cache,key,host,artifacts,expected_current,anchor_evide
                     "target_artifacts":{lane:pin for lane,(_,pin) in TARGET.items()},"stores":reviewed,
                     "training_plan_sha256":_digest(plan_raw),"badge_public_key_sha256":_digest(badge_public),
                     "credential_derivation_anchor_preserved":True,"staged":False,"activation_authorized":False}
-            try:
-                yield _Copy(copies,release,SecretValue(wrap),SecretValue(tag),SecretValue(badge),report)
-            finally:
+            def recheck():
                 # Recheck exact selected source and original anchor metadata
-                # even if an isolated witness failed or mutated its copy.
+                # while both existing locks are still held.
                 for p,n,size in source_metadata:_check(private_read(p,n,size)==snapshots[p,n])
                 _check(_plan(gen,tag)==(name,plan_raw))
                 _check(all(_snapshot(gen,n,owner,old_schemas[n])==originals[n] for n,owner in STORES.items()))
                 _check(verify_committed(root,cache,key,host,current,anchor_evidence,clock=clock)==proof)
                 for file,pin in TARGET.values():_check(sha256(read_artifact(artifacts,file,64*1024*1024)).hexdigest()==pin)
                 require_no_local_bootstrap(root)
+            try:
+                yield _Copy(copies,release,SecretValue(wrap),SecretValue(tag),SecretValue(badge),report,recheck)
+            finally:
+                recheck()
 
 
 def preview(root,cache,key,host,artifacts,expected_current,anchor_evidence):

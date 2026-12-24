@@ -33,3 +33,25 @@ selection/rollback are NOT implemented by the preview. Physical Pi automatic
 update with no SSH/USB, phone in-place install, actual ULA, stable TEST key,
 real approved CI and production v0.0.1 remain independent gates. Zero
 GitHub Actions, production or physical changes.
+
+
+## Full native alignment and inert stage (021.40)
+
+The preceding Android28 row records the earlier independent preview. The
+current exact locally rehearsed recovery-target native rows are:
+
+| Lane | Version | Source | Artifact SHA-256 |
+|---|---|---|---|
+| Ordinary Windows | dev33 | ac4d74912201eb1c83331f5bd2c2e6047d6cabb2 | 778a4629842bd46cab5ce2be2a20ddc6c93349315b8ce993d413210b40df9d85 |
+| Ordinary Android (unsigned) | dev29 | c71734a7d35a34700d1076fc85d1827704ea9353 | d1ef20a1b38a8337f3ad34fc8bf64bb5f633cbd2946dd85dd51516d875c61538 |
+| Master Windows | dev22 | b8e90b513b21b0f1dc837bebeea98e062ad0098e | 8f0469058950efcb438f10af6636a1cb558830d47d34b096dba200baf08fa909 |
+| Master Android (unsigned) | dev20 | b8e90b513b21b0f1dc837bebeea98e062ad0098e | e8425d2a96fc660021dfb7eba6ce45172acb50880425bb347052a3e132b17005 |
+
+[Windows33](https://github.com/Thorthedefender/LFC-Windows/pull/40)
+actual portable TLS recovery, MFA, session revocation and repeated
+byte-identical x64 EXE builds passed. Both Master clients retain identical
+bytes. The exact native and provider lanes have been exercised together
+in a disposable signed [v3 inert staging rehearsal](transactions/021.40-RECOVERY_GENERATION_INERT_STAGE.md).
+No published signed update or selector change. V3 activation, retained
+source verification after selection, live selected recovery mounts,
+rollback, real CI and physical acceptance remain separate.
