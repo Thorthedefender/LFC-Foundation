@@ -11,7 +11,7 @@ from time import time
 
 
 @contextmanager
-def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,browser_assets=None,private_browser=False,recovery_artifacts=None):
+def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,browser_assets=None,private_browser=False,recovery_artifacts=None,recovery_website_artifact=None):
     from lfc_foundation.data import LocalStore,StoreConfig
     from lfc_foundation.security import TlsClientPolicy,TlsServerPolicy
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -35,7 +35,12 @@ def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,brows
     if stores.recovery_generation:
         from .selected_recovery_providers import validate
         validate(stores,recovery_artifacts)
-        if browser_assets is not None:raise ValueError("Recovery browser listener not reviewed for this mount")
+        if (browser_assets is not None)!=(recovery_website_artifact is not None):
+            raise ValueError("Explicit selected recovery Website artifact required for browser")
+        if recovery_website_artifact is not None:
+            from .selected_recovery_browser import validate as validate_website
+            validate_website(stores,recovery_website_artifact)
+    elif recovery_website_artifact is not None:raise ValueError("Recovery browser requires selected v3")
     stores.require_lease()
     check_contracts()
     clock_fn=lambda:int(clock())
@@ -86,5 +91,5 @@ def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,brows
         if browser_assets is not None:
             from .selected_browser import selected_browser
             state["browser"]=cleanup.enter_context(selected_browser(work,stores,plan,browser_assets,cred_uri,staff_client,
-                tls,client_tls,credential,serve,gateway,clock=clock_fn,private_binding=binding if private_browser else None))
+                tls,client_tls,credential,serve,gateway,clock=clock_fn,private_binding=binding if private_browser else None,recovery_artifact=recovery_website_artifact))
         yield state

@@ -152,7 +152,6 @@ def run(args):
     selected_tiles=getattr(args,"selected_tiles",False)
     if selected_tiles and prepare_selected:raise ValueError("Prepare selected training in the local terminal first")
     if onsite_browser and private_browser:raise ValueError("Choose one selected browser binding")
-    if recovery_selected and (onsite_browser or private_browser):raise ValueError("Selected recovery browser not yet mounted")
     if (prepare_selected or onsite_browser or private_browser or selected_tiles) and not selected:raise ValueError("Selected TEST context required")
     if selected and (reviewed is None or args.self_test or args.tiles or args.owner_service is None or
                      args.owner_bind_ipv6 or args.owner_inventory is not None or
@@ -244,14 +243,15 @@ def run(args):
                 if recovery_selected and not recovery_eligible(reviewed):raise ValueError("Exact selected recovery account contracts required")
                 if onsite_browser or private_browser:
                     from native_bench.selected_browser import eligible as browser_eligible
-                    if not browser_eligible(reviewed,private=private_browser):raise ValueError("Exact reviewed selected Website browser required")
+                    if not browser_eligible(reviewed,private=private_browser,recovery=recovery_selected):raise ValueError("Exact reviewed selected Website browser required")
                 stores=open_context(selected_fd,args.foundation,{"staff":args.staff,"reg":args.reg,
                     "website":args.website,"owner-service":args.owner_service})
                 if prepare_selected:
                     print("Prepare or resume a synthetic free training event in the selected TEST databases.",flush=True)
                     if input("Type SELECTED-TEST to continue: ")!="SELECTED-TEST":return
                 recovery_artifacts={name:staged_artifacts[name] for name in ("staff","reg")} if recovery_selected else None
-                with build_selected_accounts(root,stores,binding,prepare=prepare_selected,browser_assets=assets if onsite_browser or private_browser else None,private_browser=private_browser,recovery_artifacts=recovery_artifacts) as state:
+                with build_selected_accounts(root,stores,binding,prepare=prepare_selected,browser_assets=assets if onsite_browser or private_browser else None,private_browser=private_browser,recovery_artifacts=recovery_artifacts,
+                        recovery_website_artifact=staged_artifacts["website"] if recovery_selected and (onsite_browser or private_browser) else None) as state:
                     if selected_tiles:
                         from native_bench.selected_account_tiles import run_selected_tiles
                         run_selected_tiles(state["gateway"],args.output.absolute(),state.get("browser"),data_status=state["data_status"])

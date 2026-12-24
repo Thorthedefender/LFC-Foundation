@@ -410,3 +410,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.43 — selected recovery credential context:** [Distinct sealed v3 purpose and frozen v2 key derivation](docs/transactions/021.43-SELECTED_RECOVERY_CREDENTIAL_CONTEXT.md). Actual selected inherited child and exact evidence/lease/provider denials passed; listener attachment follows.
 
 **021.44 — selected native recovery:** [Exact committed v3 HTTPS listener mount and terminal](docs/transactions/021.44-SELECTED_NATIVE_RECOVERY_MOUNT.md). Staff and attendee recovery, existing MFA, role/receipt/badge continuity and actual supervisor terminal passed locally.
+
+**021.45 — selected private browser recovery:** [Website38 attendee + Staff recovery](docs/transactions/021.45-SELECTED_PRIVATE_BROWSER_RECOVERY.md) verified on the exact signed local v3 generation with the native realm, role/receipt/badge continuity, revoked browser/native proofs and actual private browser terminal.

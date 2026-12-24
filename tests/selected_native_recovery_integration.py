@@ -88,12 +88,13 @@ def child(fd,release,epoch,witness_path):
             assert reg("account",{},at)["handle"]==HANDLE
             print("PASS: actual selected native Staff/attendee recovery, cross-client and bearer denial, replay/revocation and MFA, actor/role/order/badge continuity",flush=True)
 
-def terminal(s,selected,eid):
+def terminal(s,selected,eid,*,private=False):
     output=s.root/"recovery-operator-trust"
     command=[sys.executable,str(ROOT/"scripts/connected_bench_supervisor.py"),"--cache",str(s.cache.root),
         "--host-root",str(s.host),"--trusted-key",str(s.public),"--trusted-key-sha256",sha256(s.public.read_bytes()).hexdigest(),
         "--host-platform",HOST,"session","--selected-credential-evidence-sha256",s.evidence,
         "--selected-recovery-evidence-sha256",eid,"--bind","127.0.0.1","--client","127.0.0.1","--output",str(output),"--lifetime","60"]
+    if private:command.append("--private-browser")
     master,slave=os.openpty();proc=subprocess.Popen(command,stdin=slave,stdout=slave,stderr=slave,close_fds=True);os.close(slave)
     buffer=b""
     try:
@@ -108,6 +109,10 @@ def terminal(s,selected,eid):
         info=json.loads((output/"connection.json").read_text())
         assert info["origin"].startswith("https://127.0.0.1:")
         assert sha256((output/"lfc-public-test-ca.der").read_bytes()).hexdigest()==info["certificate_sha256"]
+        if private:
+            browser=json.loads((output/"private-browser.json").read_text())
+            assert browser["origin"].startswith("https://127.0.0.1:") and browser["network_scope"]=="loopback-only"
+            assert sha256((output/"lfc-private-browser-ca.der").read_bytes()).hexdigest()==browser["certificate_sha256"]
     finally:
         if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
         os.close(master)
