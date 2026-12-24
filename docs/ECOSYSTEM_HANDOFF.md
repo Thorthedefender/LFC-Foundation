@@ -141,3 +141,9 @@ The native metadata checks and whole local four-stage successor passed.
 The separate Website two-convention witness passed source and package;
 it does not change the signed runtime identity. Physical acceptance,
 stable TEST signing, real approved CI and production remain separate.
+
+**Round 3 registered Master diagnostics cohort:** [Current exact local
+engineering snapshot](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-MASTER-DIAGNOSTICS.md).
+Optional scoped read-only host resources and local config preparation
+pass; existing selected account ownership and native session continuity
+remain verified. No physical or production approval.
