@@ -162,3 +162,10 @@ exclusive local plan/profile export after complete signed approved-channel
 inert generation verification. Original anchor/CI/profile remain exact;
 the owner independently reviews the new profile and separately configures
 the ordinary watcher. Local TEST only; no actual Pi/CI or production claim.
+
+[021.51](transactions/021.51-SIX_STAGE_RECOVERY_PREPARATION.md) records a
+separate six-stage physical TEST preparation with exact 021.50 host source,
+original proven ARM313 wheels and current37/v3 recipe inputs. The original
+delivered kits are immutable. Actual combined local TEST validation and
+x64 semantic signed ARM input checks do not confer physical or production
+approval. See the updated physical runbook for the owner acceptance gates.
