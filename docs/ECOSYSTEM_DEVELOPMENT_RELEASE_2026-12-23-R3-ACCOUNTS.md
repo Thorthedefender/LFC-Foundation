@@ -17,7 +17,7 @@ official native signing is approved or claimed.
 | foundation-legacy-shared | 0.1.0-dev.18 | `b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8` | `8a494a29863d56667c82d8b5f9e93d4c8cfb8758b339cb8e64c7cf1c14a4ffe3` |
 | staff-service | 0.1.0-dev.36 | `daa0ac88bceeb80f63a0defde0839952d3f9e475` | `ceddd640162f17752171c68ce95f3a22144e5e0de970d3ea9ebc67448a005b30` |
 | registration-service | 0.1.0-dev.30 | `7fbb1263d49a0fa1e6779ca6abef9ae635e79d28` | `ef6d6b39f4c373c7c136a0007e4793b250b05b004c7a6f4354f1e22eb406c91d` |
-| website-service | 0.1.0-dev.34 | `ffe8da48db96ea150b9ad388df0dddf97f50651f` | `46f3aa879bdd9c77c3fe83d38a244b6f7bd677a1fc155e6f40d360871fa97a0f` |
+| website-service | 0.1.0-dev.35 | `a5e885ed7453a7bb236e5cf8d2108c8e91eb575a` | `7a3da91d152ae32814a48260ca3a267f308ae22672f85291ef2483e3958498c5` |
 | owner-service | 0.1.0-dev.32 | `f62bd94090d5c6c5f9ee25782eae32851ab0ddbd` | `6ce08e804e4e9f86190b5270d7db0f1d76e1ca7beea21b862911a25450abfb9e` |
 | staff-windows | 0.1.0-dev.32 | `5629b6e72e16a55dab13f6987f9dbca5fa80246d` | `a535bebf18e57a982849df52c09b5386ff60b1f0c1849cf4323bd80b939e9ca5` |
 | attendee-staff-android | 0.1.0-dev.27 | `bfec01b7573b53dd3078d6f423540dc9663e0cac` | `1f15d21ed31cf9e480336f30bb92e14ce51e551c33ac3307619221c7483005f5` |
@@ -79,14 +79,15 @@ eligibility, not an actual upgrade of the previously installed app.
   without SSH/USB after separately approved one-time TEST signing/trust/CI
   provisioning. Local normal watcher and crash-safe migration witness pass.
 - Browser Staff local invitation/MFA/account management integration and
-  persistent owning native account data. Android27 and Windows32 native
+  persistent owning role administration. Android27 and Windows32 native
   Staff account sign-in/shift platform builds and portable TLS tests pass. Existing private
   Staff36 account core owns invited roles only; no arbitrary role
   grants or local privileged-account self-registration. Existing reviewed
   Windows HR roles remain provider-owned.
-- Persistent selected-generation bench database access from native account
-  sessions, with exact ownership/lease and rollback/continuity evidence.
-  Current native account gateway is a disposable fixture.
+- Selected-generation native and attendee browser account sessions now pass
+  local exact ownership/lease and signed successor/restart continuity.
+  Physical private LAN/Pi testing, roles and final acceptance remain gates.
+  The separate legacy paired fixture remains disposable.
 - Android stable signing identity and actual same-signer increasing-version
   installation without deletion. Earlier disposable signer is destroyed;
   existing data must not be uninstalled or overwritten. A separately
@@ -159,3 +160,18 @@ manual fallback and independently decoded fake vectors.
 Physical Windows/Android UI execution, stable TEST signer installation,
 persistent selected-generation native account data, actual Pi
 hands-off update and separate production approval remain open.
+
+## 021.26–021.29 selected persistent account and Website35 witness
+
+The current artifact table now pins exact Website35. The selected native
+account and onsite browser modes (021.26–28) and the separately approved
+private-peer Website35 adapter (021.29) use the exact committed credential
+generation and free synthetic scope; the legacy paired fixture and public
+read-only Website remain separate. Actual signed Website35 local successor
+manifest `86351355c347efc3bee7b23f60f22eb1c0c32e75bf3d013b5bb620e1b646b7ea`
+passed native/attendee browser shared data, two-way proof revocation,
+original frozen data continuity and real selected supervisor loopback
+`--private-browser` trust export and stop. Website35 independently passed
+real desktop/mobile Chromium, legacy browser and public regression.
+Physical private LAN/phone/Pi and product/production acceptance remain
+unverified and separately gated.

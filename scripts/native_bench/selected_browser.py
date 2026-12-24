@@ -1,4 +1,4 @@
-"""Selected TEST attendee browser, literal loopback only and independently bounded.
+"""Selected TEST attendee browser, exact onsite or private peer binding.
 
 The existing read-only public Website benchmark is not changed. Browser and
 native account credentials share the owning Reg store, never their bearer
@@ -13,16 +13,19 @@ import re
 from urllib.parse import urlsplit
 
 WEBSITE34="46f3aa879bdd9c77c3fe83d38a244b6f7bd677a1fc155e6f40d360871fa97a0f"
+WEBSITE35="7a3da91d152ae32814a48260ca3a267f308ae22672f85291ef2483e3958498c5"
 
 
-def eligible(reviewed):
-    return reviewed["providers"]["website"]=={
-        "name":"lfc-website-0.1.0-dev.34.pyz","version":"0.1.0-dev.34","sha256":WEBSITE34}
+def eligible(reviewed,*,private=False):
+    versions=((35,WEBSITE35),) if private else ((34,WEBSITE34),(35,WEBSITE35))
+    return any(reviewed["providers"]["website"]=={
+        "name":f"lfc-website-0.1.0-dev.{number}.pyz","version":f"0.1.0-dev.{number}","sha256":digest}
+        for number,digest in versions)
 
 
 @contextmanager
 def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provider_tls,client_tls,
-                     credential,serve,gateway,*,clock):
+                     credential,serve,gateway,*,clock,private_binding=None):
     from lfc_foundation.config import Config
     from lfc_foundation.data import LocalStore,StoreConfig
     from lfc_foundation.security import TlsServerPolicy
@@ -41,7 +44,8 @@ def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provide
     from bench_update.operator_status import _root,_private
     import stat
 
-    if (type(stores) is not SelectedCredentialStores or stores.website_artifact_sha256!=WEBSITE34
+    if (type(stores) is not SelectedCredentialStores or stores.website_artifact_sha256 not in (WEBSITE34,WEBSITE35)
+            or (private_binding is not None and stores.website_artifact_sha256!=WEBSITE35)
             or type(assets) is not dict or not gateway.active()):
         raise ValueError("Exact selected TEST browser context required")
     stores.require_lease()
@@ -56,11 +60,17 @@ def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provide
     portal=serve(PortalServer(PortalProvider(stores.reg,trust,introspector,profile="test",clock=clock),provider_tls,profile="test"))
     reg=RegistrationClient(browser_reg,portal,client_tls,profile="test",scope=Scope(plan["org"],plan["event"]))
     creds=LocalCredentialClient(credential_uri,client_tls,profile="test")
-    sessions=AttendeeSessions(reg,profile="test",clock=clock,credentials=creds)
+    modern=stores.website_artifact_sha256==WEBSITE35
+    options={"require_peer":True} if modern else {}
+    sessions=AttendeeSessions(reg,profile="test",clock=clock,credentials=creds,**options)
     login=LocalAttendeeLogin(sessions,creds,profile="test")
     runtime=WebsiteRuntime(Config(profile="test"))
     directory=work/"selected-browser";directory.mkdir(mode=0o700)
-    pem,der,key,raw=make_gateway_certificate(directory,"127.0.0.1")
+    if private_binding is None:
+        bind,peers,probe="127.0.0.1",("127.0.0.1",),True
+    else:
+        bind,peers,_,probe=private_binding
+    pem,der,key,raw=make_gateway_certificate(directory,bind)
     class SelectedHandler(Handler):
         def parse_request(self):
             if not super().parse_request():return False
@@ -100,11 +110,23 @@ def selected_browser(work,stores,plan,assets,credential_uri,staff_client,provide
         def handler_class(self):return SelectedHandler
     runtime.start()
     try:
-        with Browser(0,runtime,TlsServerPolicy(pem,key),assets,webroot,
-                     registration=reg,attendee_sessions=sessions,attendee_login=login) as server:
+        browser_tls=TlsServerPolicy(pem,key)
+        if modern:
+            from website.private_attendee_bench import PrivateAttendeeBinding,PrivateAttendeeServer
+            def server_factory():
+                return PrivateAttendeeServer(PrivateAttendeeBinding(bind,tuple(peers),gateway.remaining(),probe),
+                    0,runtime,browser_tls,assets,webroot,
+                    registration=reg,attendee_sessions=sessions,attendee_login=login)
+        else:
+            def server_factory():
+                return Browser(0,runtime,browser_tls,assets,webroot,
+                    registration=reg,attendee_sessions=sessions,attendee_login=login)
+        with server_factory() as server:
             thread=Thread(target=server.serve_forever,daemon=True);thread.start()
             try:
-                yield {"origin":server.public_origin,"certificate":der,"fingerprint":sha256(raw).hexdigest()}
+                yield {"origin":server.public_origin,"certificate":der,"fingerprint":sha256(raw).hexdigest(),
+                       "network_scope":"loopback-only" if probe else "private-peer-allowlist",
+                       "mode":"private" if private_binding is not None else "onsite"}
             finally:
                 server.shutdown();thread.join(3)
                 # Invalidate the local cookie map before best-effort upstream
