@@ -128,6 +128,8 @@ def render(controller,csrf,*,message="",section="status",review=None):
     status_html+="<p class='muted'>Journal inspection only; live service health is not claimed.</p>"
     check_available=controller.profile.ci_policy is not None and current and not journal["blocked"] and not journal["pending"]
     update="<p>Periodic signed, approved-CI-only watcher; no Actions dispatch.</p>"
+    if getattr(controller.profile,"recovery_sha",None):
+        update+="<p>Independent original credential anchor and recovery generation review configured.</p>"
     update+=button("review","Review an early update check") if check_available else "<p>Reviewed CI policy or ready journal unavailable.</p>"
     if review:
         update+="<p>Review sequence "+_text(review["sequence"])+"<br>Manifest SHA-256: <code>"+_text(review["manifest_sha256"])+"</code></p><p>Queue one normal check within 30 seconds. This is not release activation approval.</p>"+button("confirm","Queue this check")+button("cancel","Cancel review")
@@ -150,7 +152,7 @@ def render(controller,csrf,*,message="",section="status",review=None):
     details=""
     if section=="stores":
         info=_show(controller,"stores")
-        details="<section class='tile'><h2>Database store verification</h2>"+("<p>"+_text(info["status"])+" · sequence "+_text(info["current_sequence"])+"</p><p>Selected migrated generation: "+("Yes" if info["selected_migrated_generation"] else "No")+"</p><p>Read-only verified store identity; no live query, change or migration.</p>" if info else "<p>Store evidence unavailable or test session busy.</p>")+"</section>"
+        details="<section class='tile'><h2>Database store verification</h2>"+("<p>"+_text(info["status"])+" · sequence "+_text(info["current_sequence"])+"</p><p>Selected migrated generation: "+("Yes" if info["selected_migrated_generation"] else "No")+"</p>"+("<p>Exact recovery generation selected.</p>" if info.get("selected_recovery_generation") else "")+"<p>Read-only verified store identity; no live query, change or migration.</p>" if info else "<p>Store evidence unavailable or test session busy.</p>")+"</section>"
     elif section=="reports":
         rows=_show(controller,"reports")
         details="<section class='tile'><h2>Recent test logs (UTC)</h2>"+("<ul>"+''.join("<li>"+_text(row["occurred_at_utc"])+" · "+_text(row["code"])+" · "+_text(row["recovery"])+"</li>" for row in rows)+"</ul>" if rows else "<p>No reports available, or verification busy.</p>")+"</section>"

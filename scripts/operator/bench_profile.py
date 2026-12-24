@@ -76,6 +76,7 @@ class BenchProfile:
     owner_bind:str|None
     owner_inventory:Path|None
     promotion:tuple|None
+    recovery_sha:str|None=None
 
 
 def _profile_bytes(path):
@@ -92,12 +93,13 @@ def load_profile(path,*,expected_sha=None):
     if expected_sha is not None:
         _check(sha256(raw).hexdigest()==_sha(expected_sha))
     value=json.loads(raw,object_pairs_hook=_pairs,parse_constant=lambda _: _check(False))
-    _check(type(value) is dict and set(value)=={
-        "schema_version","profile","host_platform","bench_root","baseline","baseline_manifest_sha256",
+    fields={"schema_version","profile","host_platform","bench_root","baseline","baseline_manifest_sha256",
         "trusted_key","trusted_key_sha256","tls_cert","tls_key","ci_policy","ci_policy_sha256",
-        "migration_evidence_sha256","session"} and type(value["schema_version"]) is int
-        and value["schema_version"]==1 and value["profile"]=="test"
-        and type(value["host_platform"]) is str and value["host_platform"] in HOSTS)
+        "migration_evidence_sha256","session"}
+    _check(type(value) is dict and type(value.get("schema_version")) is int and value["schema_version"] in (1,2))
+    recovery_profile=value["schema_version"]==2
+    _check(set(value)==fields|({"recovery_generation_evidence_sha256"} if recovery_profile else set())
+        and value["profile"]=="test" and type(value["host_platform"]) is str and value["host_platform"] in HOSTS)
     root=_path(value["bench_root"],directory=True,private=True)
     baseline=_path(value["baseline"],directory=True)
     _check(all(baseline!=root/name and root/name not in baseline.parents and baseline not in (root/name).parents
@@ -124,6 +126,11 @@ def load_profile(path,*,expected_sha=None):
         _policy(_pinned(ci,ci_sha,MAX_MANIFEST))
     migration=value["migration_evidence_sha256"]
     if migration is not None:_sha(migration)
+    recovery=None
+    if recovery_profile:
+        _check(migration is not None and ci is not None)
+        recovery=_sha(value["recovery_generation_evidence_sha256"])
+        _check(recovery!=migration)
     session=value["session"]
     _check(type(session) is dict and set(session)=={"bind","clients","lifetime","owner_bind_ipv6","owner_inventory","promotion"})
     bind=_ip(session["bind"]);clients=session["clients"]
@@ -145,4 +152,4 @@ def load_profile(path,*,expected_sha=None):
                    _path(promotion["candidate"],directory=True),_path(promotion["candidate_key"]),
                    _path(promotion["owner_candidate_inventory"],private=True))
     return BenchProfile(value["host_platform"],root,baseline,baseline_sha,trusted,trusted_sha,cert,key,
-                        ci,ci_sha,migration,bind,clients,lifetime,owner,inventory,promotion)
+                        ci,ci_sha,migration,bind,clients,lifetime,owner,inventory,promotion,recovery)
