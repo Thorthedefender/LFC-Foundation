@@ -470,3 +470,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.73 — exact fresh Owner38 focus route:** [Independent signed TEST proof](docs/transactions/021.73-OWNER38-FOCUS-ROUTE.md). Normal Owner37 stage 7 leaves the one-shot unused; stage 9 CI denial, verified rollback, replay/rearm denial and higher stage 10 restart preserve the original generation, predecessor and databases. No physical or publication claim.
 
 **021.74 — additive Owner38 fresh TEST preparation:** [Exact four-input composition and local admission](docs/transactions/021.74-OWNER38-ADDITIVE-TEST-COMPANION.md). Deterministic separate companion; all nine permitted signed ARM313 inputs verified locally. Prior physical Owner37 reference is untouched; the new CI draft and real testing remain unapproved.
+
+**021.75 — initial public transfer preflight:** [Read-only exact pin and permission diagnostics](docs/transactions/021.75-PUBLIC-TRANSFER-PREFLIGHT.md). A grouped check identifies path/hash transcription and USB permission problems before full signed verification; it cannot change file mode, create state or grant approval.
