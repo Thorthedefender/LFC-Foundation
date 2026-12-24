@@ -99,3 +99,20 @@ Existing prep kit predates this feature and remains immutable. A
 separately reviewed later TEST host may export its exact scoped read-only
 diagnostics config to enable the optional native resources button;
 default status-only and independent early-check capabilities remain.
+
+## Separate six-stage recovery preparation (later Dec 24 checkpoint)
+
+The earlier physical preparation described above remains immutable.
+[021.51](transactions/021.51-SIX_STAGE_RECOVERY_PREPARATION.md) records a
+new standalone preparation containing the same original source/anchor
+and proven offline ARM313 wheels, exact current37 for stages 3–5,
+and exact target-v3 for separate account-recovery stage 6. Use the
+new folder's START-HERE; do not mix old and new kit files or replace an
+existing bench. The complete approved-channel recovery candidate must
+be reviewed/staged onsite, not manually copied after setup. Guided
+recovery.sh plan/dashboard/profile commands use the same protected
+operators from 021.49/021.50. The new v2 profile is separately exported,
+reviewed and configured; the original profile and source remain intact.
+Stable TEST signing, real CI and publication, physical installations,
+actual Master ULA, automatic update and rollback acceptance, and
+production v0.0.1 are still owner gates. No Actions or production change.
