@@ -450,3 +450,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.63 — independent TEST owning-store inventory relay:** [Pinned local TLS relay and inert registered plan](docs/transactions/021.63-INDEPENDENT-STORE-INVENTORY-RELAY.md). Dedicated loopback-only read proof and certificate, separate exact registered plan export, no raw data, mutation, native scope or physical deployment.
 
 **021.64 — exact selected Owner38 store inventory witness:** [Independent reviewed service and signed local host](docs/transactions/021.64-SELECTED-OWNER38-STORE-INVENTORY-WITNESS.md). Both registered client scopes, exact redacted store view and prior scope/denial/rollback/data continuity pass. Existing native and physical artifacts unchanged.
+
+**021.65 — independently reviewed fresh TEST owning database lab:** [Typed new-store preview and creation](docs/transactions/021.65-INDEPENDENT-TEST-DATABASE-LAB.md). Exact signed selected providers create three independent empty owning databases, migration/integrity checks and private receipt; no copied records, active generation change, arbitrary SQL or physical deployment.

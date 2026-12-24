@@ -110,6 +110,16 @@ def main(argv=None):
     parser.add_argument("--profile",required=True,type=Path,help="Private local TEST operator profile")
     modes=parser.add_subparsers(dest="mode",required=True)
     for name in ("profile-check","status","generation-status","generation-store-status","service-status","service-start","service-stop"):modes.add_parser(name)
+    def database_lab_arguments(parser):
+        parser.add_argument("--expected-profile-sha256",required=True)
+        parser.add_argument("--expected-host-binding-sha256",required=True)
+        parser.add_argument("--expected-current-manifest-sha256",required=True)
+    database_lab_arguments(modes.add_parser("database-lab-preview",help="Review new independent empty owning TEST databases only"))
+    lab=modes.add_parser("database-lab-create",help="Create only new independent TEST owning stores, never adopt into active generation")
+    database_lab_arguments(lab)
+    lab.add_argument("--expected-plan-sha256",required=True)
+    lab.add_argument("--output-dir",required=True,type=Path)
+    lab.add_argument("--confirm-new-test-database-lab",required=True,action="store_true")
     modes.add_parser("rollback-rehearsal-status",help="Read local TEST rollback rehearsal evidence, never activate")
     rehearsal=modes.add_parser("arm-rollback-rehearsal",help="Arm one exact local TEST rollback fault after real health; never approve or activate")
     rehearsal.add_argument("--expected-current-manifest-sha256",required=True)
@@ -319,6 +329,11 @@ def main(argv=None):
             return serve(args.profile,args.expected_profile_sha256,args.store_config,args.expected_store_config_sha256,
                          args.store_certificate_sha256,args.store_tls_key,args.status_config,args.expected_status_config_sha256,
                          args.report_config,args.expected_report_config_sha256,args.expected_host_binding_sha256)
+        if args.mode in ("database-lab-preview","database-lab-create"):
+            from database_lab import preview,create
+            base=(args.profile,args.expected_profile_sha256,args.expected_host_binding_sha256,args.expected_current_manifest_sha256)
+            result=preview(*base) if args.mode=="database-lab-preview" else create(*base,args.expected_plan_sha256,args.output_dir)
+            print(json.dumps(result,sort_keys=True));return 0
         if args.mode=="rollback-rehearsal-status":
             from bench_update.rollback_rehearsal import status as rehearsal_status
             result=rehearsal_status(profile.bench_root/"host",profile.bench_root/"cache",profile.trusted.read_bytes(),profile.host_platform)
