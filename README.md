@@ -432,3 +432,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.54 — independent TEST reports relay:** [Reviewed config, fixed loopback TLS and local evidence](docs/transactions/021.54-INDEPENDENT-REGISTERED-REPORTS-RELAY.md). Separate read proof and exact profile/host binding, bounded redacted outcome snapshot, service and registered capability plan exports; no broader scope or activation.
 
 **021.55 — exact Owner37 report cohort:** [Separate reviewed successor preview](docs/transactions/021.55-OWNER-REPORTS-SUCCESSOR-PREVIEW.md). Windows23/Android21 reports, signed complete candidate and retained v3 source continuity review only; no stage/selection or new physical kit.
+
+**021.56 — exact Owner37 same-generation continuation:** [Signed local watcher and rollback evidence](docs/transactions/021.56-OWNER-SUCCESSOR-SAME-GENERATION.md). Independent v2/v3 proofs and an authenticated inert continuation link preserve the original v3 owning stores; normal signed/CI/health journal remains sole selector. No generic chain or new physical kit.

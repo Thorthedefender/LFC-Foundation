@@ -33,7 +33,7 @@ def _verify(root,cache,key,host,target,anchor,expected_evidence,phase,clock):
     journal=_ExistingJournal(root,key,host,clock);state=journal.state()
     saved=private_read(root,"state.json",8192)
     _check(state["current"] is not None and not state["blocked"])
-    current,current_manifest=journal._existing(state["current"]);pending=state["pending"]
+    current,current_manifest=journal._existing(state["current"]);pending=state["pending"];linked=None;selected_digest=None
     if phase=="pending":
         _check(pending is not None and pending["previous"]==state["current"])
         release,manifest=journal._existing(pending["candidate"])
@@ -41,6 +41,12 @@ def _verify(root,cache,key,host,target,anchor,expected_evidence,phase,clock):
     else:
         release,manifest=current,current_manifest;_check(target==release)
         _check(pending is None or pending["previous"]==state["current"])
+        from .recovery_owner_successor_links import exact,resolve
+        if exact(manifest):
+            binding=_digest(private_read(root,"host-binding.json",4096))
+            linked=resolve(root,journal,release,anchor,expected_evidence,binding,pending=False)
+            selected_digest,_=connected_arguments(release)
+            release,manifest=linked["anchor"],linked["anchor_manifest"]
     _pins(manifest,V3_TARGET)
     _check({r["id"]:r["source_commit"] for r in manifest["artifacts"]}==V3_COMMITS)
     digest,_=connected_arguments(release);verify_service_runtime_pins(release,manifest)
@@ -54,7 +60,7 @@ def _verify(root,cache,key,host,target,anchor,expected_evidence,phase,clock):
         _check(proof["pending"] and proof["selected_continuity"]==pending["continuity"])
     else:
         old,old_manifest=_retained_source(journal,row.get("source_manifest_sha256"))
-        proof=verify_retained_for_recovery(root,cache,key,host,old,anchor,target,expected_evidence,clock=clock)
+        proof=verify_retained_for_recovery(root,cache,key,host,old,anchor,release,expected_evidence,clock=clock)
     _pins(old_manifest,SOURCE)
     _check(set(r["id"] for r in old_manifest["artifacts"])==set(SOURCE) and proof["committed"])
     verify_successor(old_manifest,manifest);_check(manifest["sequence"]>old_manifest["sequence"])
@@ -91,15 +97,33 @@ def _verify(root,cache,key,host,target,anchor,expected_evidence,phase,clock):
     # Source chain and frozen continuity independently rechecked; only active
     # committed v3 rows may evolve. Neither proof mutates a journal or store.
     if phase=="pending":again=verify_v2(root,cache,key,host,old,anchor,clock=clock)
-    else:again=verify_retained_for_recovery(root,cache,key,host,old,anchor,target,expected_evidence,clock=clock)
+    else:again=verify_retained_for_recovery(root,cache,key,host,old,anchor,release,expected_evidence,clock=clock)
     _check(again==proof and private_read(source,"backup-key.bin",32)==oldkey
            and private_read(gen,"backup-key.bin",32)==fresh and private_read(gen,"generation-evidence.json",8192)==raw
            and all(_snapshot(gen,n,owner,schemas[n])==images[n] for n,owner in STORES.items())
            and journal._existing(journal._name(manifest))==(release,manifest)
            and journal.state()==state and private_read(root,"state.json",8192)==saved)
     require_no_local_bootstrap(root)
+    if linked is not None:
+        _check(resolve(root,journal,current,anchor,expected_evidence,binding,pending=False)==linked)
     return {"generation":gen,"anchor_release":release,"source_generation":source,"source_anchor_evidence":anchor,
             "source_anchor_manifest":proof["target_manifest_sha256"],"source_release":old,
             "source_continuity":proof["selected_continuity"],"selected_continuity":continuity,
-            "selected_manifest_sha256":digest,"evidence_sha256":expected_evidence,"committed":phase=="committed",
+            "selected_manifest_sha256":selected_digest or digest,"evidence_sha256":expected_evidence,"committed":phase=="committed",
             "pending":pending is not None,"target_stores":staged}
+
+def verify_successor_pending(root,cache,key,host,target,anchor,expected_evidence,*,clock=time):
+    """Exact pending same-generation owner-only successor; current remains v3."""
+    from .recovery_owner_successor_links import resolve
+    root,cache,target=map(_root,(root,cache,target))
+    journal=_ExistingJournal(root,key,host,clock);state=journal.state()
+    _check(state["pending"] is not None and state["current"] is not None and not state["blocked"])
+    current,_=journal._existing(state["current"])
+    proof=verify_committed(root,cache,key,host,current,anchor,expected_evidence,clock=clock)
+    binding=_digest(private_read(root,"host-binding.json",4096))
+    link=resolve(root,journal,target,anchor,expected_evidence,binding,pending=True)
+    _check(link["anchor"]==current and link["generation"]==proof["generation"]
+           and link["source_continuity"]==proof["selected_continuity"] and journal.state()==state)
+    digest,_=connected_arguments(target)
+    return {**proof,"committed":False,"pending":True,"same_generation":True,"selected_manifest_sha256":digest,
+            "pending_source_continuity":link["source_continuity"]}

@@ -47,12 +47,13 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,recovery_eviden
             from .recovery_migration_preview import SOURCE
             if not credential_source or not _sha(evidence_sha256) or not _sha(recovery_evidence_sha256):
                 raise ReleaseError("Independent v2 and v3 evidence required")
-            recovery=_exact(manifest,V3_TARGET,V3_COMMITS)
+            from .recovery_owner_successor_links import exact as exact_owner_successor
+            recovery=_exact(manifest,V3_TARGET,V3_COMMITS) or exact_owner_successor(manifest)
             if not recovery and not _exact(manifest,SOURCE):raise ReleaseError("Unreviewed recovery profile current")
         if recovery:
             from .recovery_generation_validation import verify_committed as verify_recovery
             proof=verify_recovery(root,cache,key,host,release,evidence_sha256,recovery_evidence_sha256,clock=clock)
-            anchor=proof["selected_manifest_sha256"];fingerprint=proof["selected_continuity"];migration=True
+            anchor=connected_arguments(proof["anchor_release"])[0];fingerprint=proof["selected_continuity"];migration=True
         elif credential_source and is_credential_release(manifest):
             if evidence_sha256 is None:raise ReleaseError("Reviewed credential generation digest required")
             proof=verify_committed(root,cache,key,host,release,evidence_sha256,clock=clock)
