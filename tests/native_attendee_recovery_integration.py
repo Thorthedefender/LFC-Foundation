@@ -15,12 +15,15 @@ from time import time,monotonic
 import json,ssl,sys
 
 ROOT=Path(__file__).resolve().parents[1]
-REG="6f451cda7ddc2c3dfdecc7940c1bb9b2b944cf0185ff15d214656fef744c9ab0"
+REG={
+    "lfc-reg-system-0.1.0-dev.32.pyz":"6f451cda7ddc2c3dfdecc7940c1bb9b2b944cf0185ff15d214656fef744c9ab0",
+    "lfc-reg-system-0.1.0-dev.33.pyz":"6f5046944b8f0b03282319618c74092c641c57fd52c471688fd85f05eb46d862",
+}
 
 
 @contextmanager
 def fixture(candidate,artifact,enabled=True):
-    assert sha256(artifact.read_bytes()).hexdigest()==REG
+    assert sha256(artifact.read_bytes()).hexdigest()==REG[artifact.name]
     sys.path[:0]=[str(artifact),str(ROOT/"scripts")]
     from reg_system.bootstrap import verified_foundation
     with verified_foundation(candidate),TemporaryDirectory(prefix="lfc-native-recovery-") as tmp,ExitStack() as cleanup:
@@ -146,7 +149,7 @@ if __name__=="__main__":
     if len(sys.argv)==3:
         for enabled in ("disabled","enabled"):
             run([sys.executable,str(Path(__file__).resolve()),str(candidate),str(artifact),enabled],check=True,timeout=120)
-        print("PASS exact Reg32 TLS native recovery opt-in, default deny, peer/client/framing, replacement, replay, cross-browser revocation and actor continuity.")
+        print("PASS exact Reg32/33 TLS native recovery opt-in, default deny, peer/client/framing, replacement, replay, cross-browser revocation and actor continuity.")
     else:
         assert sys.argv[3] in ("enabled","disabled")
         exercise(candidate,artifact,sys.argv[3]=="enabled")
