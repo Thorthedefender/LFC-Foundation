@@ -160,7 +160,7 @@ def denied(operation):
     raise AssertionError("Invalid selected credential context accepted")
 
 
-def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False,private_browser_probe=False,role_probe=False):
+def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False,private_browser_probe=False,role_probe=False,tiles_probe=False):
     with TemporaryDirectory(prefix="lfc-selected-credential-", dir="/tmp") as td:
         root = Path(td)
         private = root/"keys"
@@ -307,6 +307,59 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
                 print("PASS: actual selected local role menu preview, confirmation and owning commit",flush=True)
             s.assert_original()
             print("PASS: actual supervisor selected-context terminal, trust export and stop",flush=True)
+            if tiles_probe:
+                from http.client import HTTPConnection
+                from urllib.parse import urlencode,urlsplit
+                import re
+                tiles_output=s.root/"selected-tiles-trust"
+                tile_cmd=list(command);tile_cmd[tile_cmd.index("--output")+1]=str(tiles_output)
+                tile_cmd.append("--selected-tiles")
+                master,slave=os.openpty()
+                proc=subprocess.Popen(tile_cmd,stdin=slave,stdout=slave,stderr=slave,close_fds=True)
+                os.close(slave);buffer=b""
+                try:
+                    limit=monotonic()+60;match=None
+                    while monotonic()<limit:
+                        if select([master],[],[],.5)[0]:
+                            try:buffer+=os.read(master,8192)
+                            except OSError:break
+                        match=re.search(rb"Onsite selected TEST session status tiles: (http://127\.0\.0\.1:\d+)\r?\nOne-use local operator access code: ([A-Za-z0-9_-]+)\r?\n",buffer)
+                        if match or proc.poll() is not None:break
+                    assert match is not None,"Selected tiles did not launch"
+                    origin,code=(x.decode("ascii") for x in match.groups())
+                    endpoint=urlsplit(origin)
+                    def req(path,fields=None,cookie=None,status=200,wrong_origin=False):
+                        h={}
+                        if cookie:h["Cookie"]=cookie
+                        if fields is not None:
+                            h["Origin"]="http://synthetic.invalid" if wrong_origin else origin
+                            h["Content-Type"]="application/x-www-form-urlencoded"
+                        conn=HTTPConnection(endpoint.hostname,endpoint.port,timeout=5)
+                        try:
+                            conn.request("GET" if fields is None else "POST",path,urlencode(fields) if fields is not None else None,h)
+                            res=conn.getresponse();body=res.read().decode()
+                            assert res.status==status,(path,res.status,status)
+                            return body,dict(res.headers)
+                        finally:conn.close()
+                    req("/signin",{"code":code},status=403,wrong_origin=True)
+                    _,headers=req("/signin",{"code":code},status=303)
+                    cookie=headers["Set-Cookie"].split(";",1)[0]
+                    html,_=req("/",cookie=cookie)
+                    native=json.loads((tiles_output/"connection.json").read_text())
+                    assert native["origin"] in html and native["certificate_sha256"] in html
+                    if onsite_browser_probe or private_browser_probe:
+                        prefix="private-browser" if private_browser_probe else "onsite-browser"
+                        website=json.loads((tiles_output/(prefix+".json")).read_text())
+                        assert website["origin"] in html and website["certificate_sha256"] in html
+                    csrf=re.search(r"name='csrf' value='([^']+)'",html).group(1)
+                    req("/action",{"action":"stop","csrf":"invalid"},cookie,status=403)
+                    req("/action",{"action":"stop","csrf":csrf},cookie)
+                    assert proc.wait(timeout=15)==0
+                finally:
+                    if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
+                    os.close(master)
+                s.assert_original()
+                print("PASS: actual selected account GUI session status, one-use code, CSRF denial, trust and clean stop",flush=True)
         print("PASS: committed generation only, lease exclusion, wrong evidence/release/provider denial, linked successor and restart retain owning credentials", flush=True)
 
 
