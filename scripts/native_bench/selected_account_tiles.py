@@ -14,7 +14,7 @@ from pi2_web_console import LocalAccess,TileHandler,html_page,login_page,read_fo
 def _text(value):return escape(str(value),quote=True)
 
 
-def page(gateway,output,csrf,browser=None):
+def page(gateway,output,csrf,browser=None,*,data_status=None,show_stores=False):
     token=f"<input type='hidden' name='csrf' value='{_text(csrf)}'>"
     native=("<section class='tile'><h2>Native account connection</h2><pre>"+_text(gateway.origin)+
             "\nSHA-256: "+_text(gateway.fingerprint)+"</pre><p>Public Windows trust file:</p><pre>"+
@@ -26,11 +26,28 @@ def page(gateway,output,csrf,browser=None):
         website=("<section class='tile'><h2>Attendee Website</h2><p>"+scope+"</p><pre>"+
                  _text(browser["origin"])+"\nSHA-256: "+_text(browser["fingerprint"])+"</pre><p>Public browser trust file:</p><pre>"+
                  _text(output/("lfc-"+prefix+"-ca.der"))+"</pre></section>")
+    stores=""
+    if data_status is not None:
+        stores="<section class='tile'><h2>Selected databases</h2><p>Read-only owning database verification and synthetic counts.</p><a class='button' href='/stores'>Verify database status</a>"
+        if show_stores:
+            try:
+                data=data_status()
+                stores+="<p>Generation: "+_text(data["generation_id"])+"</p><p>Integrity, owning identity and exact schema verified. No live service health claim.</p>"
+                for name,value in data["stores"].items():
+                    stores+="<h3>"+_text(value["owner"])+"</h3><p>Applied migrations: "+_text(value["applied_migrations"])+"<br>Database bytes: "+_text(value["database_bytes"])+"</p><dl>"
+                    for label,count in value["counts"].items():
+                        if isinstance(count,dict):
+                            for role,number in count.items():stores+="<dt>"+_text(role)+"</dt><dd>"+_text(number)+"</dd>"
+                        else:stores+="<dt>"+_text(label.replace("_"," "))+"</dt><dd>"+_text(count)+"</dd>"
+                    stores+="</dl>"
+            except (ValueError,OSError,RuntimeError,KeyError,TypeError):
+                stores+="<p>Selected database verification unavailable; no data changed.</p>"
+        stores+="</section>"
     return html_page("<div class='grid'><section class='tile'><h2>Selected persistent TEST session</h2>"
         "<p>Remaining: <strong>"+_text(gateway.remaining())+" seconds</strong></p>"
         "<p>Native attendee and invited Staff accounts share the selected owning training databases. "
         "Stopping closes the temporary connection, not the accounts or database.</p><a class='button' href='/'>Refresh status</a></section>"+
-        native+website+
+        native+website+stores+
         "<section class='tile'><h2>Local operator</h2><p>Enrollment and ordinary role review remain in the explicit local terminal"
         "; no privileged commands, credential display or pairing codes in these tiles.</p>"
         "<form method='post' action='/action'>"+token+"<input type='hidden' name='action' value='stop'>"
@@ -38,8 +55,9 @@ def page(gateway,output,csrf,browser=None):
 
 
 class SelectedTiles(HTTPServer):
-    def __init__(self,gateway,output,browser=None,*,clock=monotonic):
+    def __init__(self,gateway,output,browser=None,*,clock=monotonic,data_status=None):
         self.gateway,self.output,self.browser=gateway,output,browser
+        self.data_status=data_status
         self.access=LocalAccess(clock=clock)
         self.stopped=False
         super().__init__(("127.0.0.1",0),SelectedTilesHandler)
@@ -65,10 +83,10 @@ class SelectedTilesHandler(TileHandler):
 
     def do_GET(self):
         if not self._local() or not self.server.active():return self._reply(403)
-        if self.path!="/":return self._reply(404)
         server=self.server
-        if not server.access.active(self._cookie()):return self._reply(200,login_page())
-        return self._reply(200,page(server.gateway,server.output,server.access.csrf,server.browser))
+        if self.path not in ("/","/stores") or (self.path=="/stores" and server.data_status is None):return self._reply(404)
+        if not server.access.active(self._cookie()):return self._reply(200,login_page()) if self.path=="/" else self._reply(403)
+        return self._reply(200,page(server.gateway,server.output,server.access.csrf,server.browser,data_status=server.data_status,show_stores=self.path=="/stores"))
 
     def do_POST(self):
         if not self._local(post=True) or not self.server.active():return self._reply(403)
@@ -86,10 +104,10 @@ class SelectedTilesHandler(TileHandler):
             cookie="lfc_selected_operator=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
 
 
-def run_selected_tiles(gateway,output,browser=None):
+def run_selected_tiles(gateway,output,browser=None,*,data_status=None):
     from .selected_account_terminal import export_selected_trust
     export_selected_trust(gateway,output,browser)
-    with SelectedTiles(gateway,output,browser) as server:
+    with SelectedTiles(gateway,output,browser,data_status=data_status) as server:
         print("Onsite selected TEST session status tiles:",server.origin,flush=True)
         print("One-use local operator access code:",server.access.code,flush=True)
         try:

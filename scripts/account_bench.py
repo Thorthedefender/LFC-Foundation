@@ -240,8 +240,8 @@ def run(args):
                 with build_selected_accounts(root,stores,binding,prepare=prepare_selected,browser_assets=assets if onsite_browser or private_browser else None,private_browser=private_browser) as state:
                     if selected_tiles:
                         from native_bench.selected_account_tiles import run_selected_tiles
-                        run_selected_tiles(state["gateway"],args.output.absolute(),state.get("browser"))
-                    else:selected_menu(state["gateway"],args.output.absolute(),state["staff_training"],browser=state.get("browser"))
+                        run_selected_tiles(state["gateway"],args.output.absolute(),state.get("browser"),data_status=state["data_status"])
+                    else:selected_menu(state["gateway"],args.output.absolute(),state["staff_training"],browser=state.get("browser"),data_status=state["data_status"])
             return
         with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=cohort_name in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=cohort_name in ("round2-department","round2-role","round3-pairing"),role_cohort=cohort_name in ("round2-role","round3-pairing"),local_attendee=local_attendee,local_staff=local_staff,staff_self_test=args.self_test) as state:
             state["pairing_cohort"]=cohort_name=="round3-pairing"

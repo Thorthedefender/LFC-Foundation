@@ -67,7 +67,9 @@ def build_selected_accounts(work,stores,binding,*,prepare=False,clock=time,brows
         attendee_ports=tuple(int(uri.rsplit(":",1)[1]) for uri in (cred_uri,registration_uri))
         staff_ports,training=start_selected_staff(stores,EventScope(plan["org"],plan["event"]),tls,serve,clock=clock_fn)
         gateway=cleanup.enter_context(start_selected_gateway(work,plan,binding,client_tls,attendee_ports,staff_ports,badge_pub.hex(),clock_fn))
-        state={"gateway":gateway,"staff_training":training,"plan":plan,"badge_public_key":badge_pub.hex()}
+        from .selected_data_status import inspect as inspect_data
+        state={"gateway":gateway,"staff_training":training,"plan":plan,"badge_public_key":badge_pub.hex(),
+               "data_status":lambda:inspect_data(stores,clock=clock_fn)}
         if browser_assets is not None:
             from .selected_browser import selected_browser
             state["browser"]=cleanup.enter_context(selected_browser(work,stores,plan,browser_assets,cred_uri,staff_client,

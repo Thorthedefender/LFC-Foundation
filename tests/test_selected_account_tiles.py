@@ -30,7 +30,12 @@ class SelectedTileTests(TestCase):
     def test_status_csrf_stop_and_separate_operator_cookie(self):
         browser={"mode":"private","network_scope":"private-peer-allowlist",
                  "origin":"https://192.168.1.143:34568","fingerprint":"b"*64}
-        with SelectedTiles(Gateway(),Path("/tmp/synthetic-trust"),browser) as server:
+        calls=[]
+        def status():
+            calls.append(True)
+            return {"generation_id":"g-synthetic","stores":{"staff":{"owner":"LFC-Staff-System","applied_migrations":18,
+                "database_bytes":100,"counts":{"ordinary_role_counts":{"volunteer":2}}}}}
+        with SelectedTiles(Gateway(),Path("/tmp/synthetic-trust"),browser,data_status=status) as server:
             thread=Thread(target=server.serve_forever,daemon=True);thread.start()
             def req(path="/",fields=None,*,cookie=None,status=200,extra=None):
                 head=dict(extra or {})
@@ -46,6 +51,7 @@ class SelectedTileTests(TestCase):
                 finally:conn.close()
             try:
                 html,_=req();self.assertNotIn(Gateway.origin,html)
+                req("/stores",status=403);self.assertEqual(calls,[])
                 req(extra={"Host":"wrong.invalid"},status=403)
                 req(extra={"X-Forwarded-Host":"wrong.invalid"},status=403)
                 req("/signin",{"code":server.access.code},extra={"Origin":"http://other.invalid"},status=403)
@@ -57,6 +63,8 @@ class SelectedTileTests(TestCase):
                 html,_=req(cookie=cookie)
                 self.assertIn(Gateway.origin,html);self.assertIn(browser["origin"],html)
                 self.assertIn("private-browser-ca.der",html)
+                self.assertEqual(calls,[])
+                stores,_=req("/stores",cookie=cookie);self.assertIn("LFC-Staff-System",stores);self.assertEqual(calls,[True])
                 self.assertNotIn("value='enroll'",html);self.assertNotIn("value='role'",html)
                 csrf=Nonce(html).value;self.assertIsNotNone(csrf)
                 req("/action",{"action":"stop","csrf":"invalid"},cookie=cookie,status=403)
