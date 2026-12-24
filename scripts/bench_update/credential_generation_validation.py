@@ -48,7 +48,16 @@ def _retained_recovery(root,journal,state,current,current_manifest,selected,sele
     from .recovery_generation_stage import V3_TARGET,V3_COMMITS,TRANSITION,SOURCE,_name
     target,evidence_sha=retained
     pending=state["pending"]
-    _require(_root(target)==current and _sha(evidence_sha)
+    target=_root(target)
+    if target!=current:
+        # The only retained v3 exception is an authenticated exact owner-only
+        # continuation selected by the ordinary journal, never an arbitrary
+        # older provider or a different generation.
+        from .recovery_owner_successor_links import resolve
+        linked=resolve(root,journal,current,anchor,evidence_sha,_hash(binding_raw),pending=False)
+        _require(linked["anchor"]==target)
+        current,current_manifest=linked["anchor"],linked["anchor_manifest"]
+    _require(target==current and _sha(evidence_sha)
              and (pending is None or pending["previous"]==state["current"]
                   and pending["candidate"]!=state["current"]))
     _pins(current_manifest,V3_TARGET)

@@ -23,9 +23,14 @@ def eligible(reviewed):
     from bench_update.recovery_generation_stage import V3_TARGET
     from bench_update.recovery_migration_preview import TARGET
     lanes={"staff":"staff-service","reg":"registration-service","website":"website-service","owner-service":"owner-service"}
-    return reviewed["foundation"]==FOUNDATION and reviewed["providers"]=={
-        name:{"name":TARGET[lane][0],"version":V3_TARGET[lane][0],"sha256":V3_TARGET[lane][1]}
-        for name,lane in lanes.items()}
+    original={name:{"name":TARGET[lane][0],"version":V3_TARGET[lane][0],"sha256":V3_TARGET[lane][1]}
+              for name,lane in lanes.items()}
+    from bench_update.recovery_owner_successor_preview import PINS
+    successor={**original,"owner-service":{"name":"lfc-thor-master-control-panel-0.1.0-dev.37.pyz",
+                    "version":PINS["owner-service"][0],"sha256":PINS["owner-service"][1]}}
+    # Provider recognition alone is not authority: _selected independently
+    # verifies the current journal and the authenticated exact v3 link.
+    return reviewed["foundation"]==FOUNDATION and reviewed["providers"] in (original,successor)
 
 
 def _selected(root,cache,key,host,binding,release,anchor,evidence,lease,provider_paths=None):

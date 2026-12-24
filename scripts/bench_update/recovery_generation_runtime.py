@@ -8,8 +8,10 @@ from .credential_migration_preview import _pins
 from .generation_validation import _sha
 from .recovery_generation_stage import V3_TARGET,V3_COMMITS
 from .recovery_migration_preview import SOURCE
-from .recovery_generation_validation import verify_pending,verify_committed
-from .persistent_runtime import PersistentDiagnosticRuntime
+from .recovery_generation_validation import verify_pending,verify_committed,verify_successor_pending
+from .recovery_owner_successor_links import exact as exact_owner_successor,publish
+from .persistent_runtime import PersistentDiagnosticRuntime,private_read
+from hashlib import sha256
 
 
 def _exact(manifest,pins,commits=None):
@@ -21,11 +23,12 @@ def _exact(manifest,pins,commits=None):
 
 
 class RecoveryGenerationRuntime(TestHostRuntime):
-    """Only exact current37 -> reviewed recovery v3, with original v2 rollback.
+    """Exact current37 -> reviewed v3 -> reviewed Owner37 same-generation continuation.
 
     No private browser/native recovery relay is mounted here. Health checks
     use owning provider diagnostics, same connected readiness gate and journal.
-    Later updates are not admitted without a separately reviewed successor.
+    Original v2 remains frozen and original v3 remains the continuation anchor.
+    Further updates need a separately reviewed successor; no generic chaining.
     """
     def __init__(self,previous,evidence_sha256,*,clock=time):
         if not isinstance(previous,CredentialGenerationRuntime) or not _sha(evidence_sha256):
@@ -48,18 +51,30 @@ class RecoveryGenerationRuntime(TestHostRuntime):
         args=(self.root,self.cache,self.key,self.host,release,self.anchor,self.evidence)
         if current==release:
             if _exact(manifest,SOURCE):return None
-            if _exact(manifest,V3_TARGET,V3_COMMITS):return verify_committed(*args,clock=self.clock)
+            if _exact(manifest,V3_TARGET,V3_COMMITS) or exact_owner_successor(manifest):return verify_committed(*args,clock=self.clock)
             raise ReleaseError("Unreviewed current recovery cohort")
         pending=state["pending"]
-        if pending is None or pending["previous"]!=state["current"] or not _exact(manifest,SOURCE):
-            raise ReleaseError("Exact current37 and pending recovery target required")
+        if pending is None or pending["previous"]!=state["current"]:
+            raise ReleaseError("Exact current and pending recovery target required")
         target,data=journal._existing(pending["candidate"])
-        if target!=release or not _exact(data,V3_TARGET,V3_COMMITS):
-            raise ReleaseError("Exact signed recovery candidate required")
+        if target!=release:raise ReleaseError("Exact signed recovery candidate required")
+        if _exact(manifest,V3_TARGET,V3_COMMITS) and exact_owner_successor(data):
+            return verify_successor_pending(*args,clock=self.clock)
+        if not _exact(manifest,SOURCE) or not _exact(data,V3_TARGET,V3_COMMITS):
+            raise ReleaseError("Unreviewed recovery successor")
         return verify_pending(*args,clock=self.clock)
 
     def activate(self,release):
         self.stop()
+        journal=self.previous._journal();state=journal.state();pending=state["pending"]
+        if pending is not None:
+            target,data=journal._existing(pending["candidate"])
+            if target==Path(release).absolute() and exact_owner_successor(data):
+                current,manifest=journal._existing(state["current"])
+                if not _exact(manifest,V3_TARGET,V3_COMMITS):raise ReleaseError("Reviewed direct v3 source required")
+                proof=verify_committed(self.root,self.cache,self.key,self.host,current,self.anchor,self.evidence,clock=self.clock)
+                binding=sha256(private_read(self.root,"host-binding.json",4096)).hexdigest()
+                publish(self.root,journal,current,target,proof,self.anchor,self.evidence,binding)
         proof=self._proof(release)
         if proof is None:self.active=self.previous
         else:
@@ -97,6 +112,7 @@ class RecoveryGenerationRuntime(TestHostRuntime):
         if proof is None:return self.previous.continuity(expected)
         if self.active is self.previous or self.active.root!=proof["generation"]:return False
         if proof["committed"]:return self.active.continuity(expected)
+        if proof.get("same_generation"):return proof["pending_source_continuity"]==expected and self.active.continuity(expected)
         return proof["pending"] and proof["source_continuity"]==expected
 
     def stop(self):

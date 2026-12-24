@@ -197,3 +197,11 @@ The optional report capability has actual local registered/native
 transport evidence. The new exact successor is previewed against
 committed recovery v3 only; durable same-generation continuation and
 normal watcher selection remain separate. Physical acceptance unchanged.
+
+[021.56](transactions/021.56-OWNER-SUCCESSOR-SAME-GENERATION.md) verifies
+the exact Owner37 native reports successor through the normal local
+signed/CI/health watcher on the recovered v3 generation. Rejected CI,
+post-health rollback, replay denial, higher-sequence activation and
+restart preserve active v3 and frozen v2. The current manifest remains
+distinct from the retained v3 generation anchor; new host tooling is
+required and the previously delivered physical kit remains immutable.
