@@ -18,6 +18,8 @@ class Controller:
         self.denied=False
         self.blocked=False
         self.watcher="inactive"
+        self.recovery_plan_path=None
+        self.continuity="3"*64
     def status(self):
         return {"observed_at":1760000000,"journal":{"current":{"sequence":9,"components":{"staff-service":"0.1.0-dev.33"}},"blocked":self.blocked,"pending":None,"journal_result":"manual-recovery-required" if self.blocked else "activated","highwater":9},"wake_history":[]}
     def plan(self):
@@ -28,6 +30,17 @@ class Controller:
         if expected!=self.current:raise ReleaseError("private stale details")
         self.calls.append(("queue",expected))
         return {"status":"queued"}
+    def recovery_available(self):
+        return not self.denied
+    def recovery_preview(self):
+        if self.denied:raise ReleaseError("private diagnostic")
+        self.calls.append("recovery-preview")
+        return {"current":self.current,"target":"4"*64,"continuity":self.continuity}
+    def recovery_stage(self,review):
+        if self.denied or review["current"]!=self.current or review["continuity"]!=self.continuity:
+            raise ReleaseError("private stale copy")
+        self.calls.append(("recovery-stage",review["continuity"]))
+        return "5"*64
     def watcher_status(self):
         return {"process_state":self.watcher,"boot_enabled":True}
     def watcher_control(self,operation):
@@ -115,6 +128,50 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.post("stop-watcher")[0],303)
         self.assertIn("Start approved-CI watcher",self.call()[1]);self.assertEqual(self.controller.calls,[("watcher","start"),("watcher","stop")])
         self.post("signout");self.assertEqual(len(self.controller.calls),2)
+    def test_recovery_review_requires_auth_exact_action_and_fresh_confirmation(self):
+        self.controller.recovery_plan_path="private plan path"
+        self.assertNotIn("Review recovery update",self.call()[1])
+        self.assertEqual(self.post("recovery-review")[0],403)
+        self.login()
+        self.assertIn("Review recovery update",self.call()[1])
+        self.assertEqual(self.call("/action",{"action":"recovery-review","csrf":self.server.access.csrf},{"Origin":"http://evil.invalid"})[0],403)
+        self.assertEqual(self.post("recovery-review",csrf="wrong")[0],403)
+        self.post("recovery-confirm")
+        self.assertFalse(self.controller.calls)
+        self.post("recovery-review")
+        page=self.call()[1]
+        self.assertIn("Stage reviewed TEST recovery",page)
+        self.assertIn(self.controller.continuity,page)
+        self.assertNotIn("private plan path",page)
+        self.assertEqual(self.post("recovery-confirm",target="x")[0],403)
+        csrf=self.server.access.csrf
+        self.post("recovery-confirm",csrf)
+        self.assertEqual(self.post("recovery-confirm",csrf)[0],403)
+        self.assertIn("5"*64,self.call()[1])
+        self.assertIn("No activation",self.call()[1])
+        self.post("recovery-confirm")
+        self.assertEqual(self.controller.calls,["recovery-preview",("recovery-stage","3"*64)])
+
+    def test_recovery_review_expiry_stale_cancel_and_other_operations(self):
+        self.controller.recovery_plan_path="reviewed"
+        self.login()
+        self.post("recovery-review");self.time+=120;self.post("recovery-confirm")
+        self.assertEqual(self.controller.calls,["recovery-preview"])
+        self.post("recovery-review");self.controller.continuity="6"*64;self.post("recovery-confirm")
+        self.assertIn("not confirmed",self.call()[1]);self.assertNotIn("private stale",self.call()[1])
+        for action in ("cancel","refresh","review","start-watcher"):
+            self.post("recovery-review");self.post(action);self.post("recovery-confirm")
+        self.assertFalse(any(isinstance(c,tuple) and c[0]=="recovery-stage" for c in self.controller.calls))
+        self.post("recovery-review");self.post("signout")
+        self.assertEqual(self.post("recovery-confirm")[0],403)
+        self.assertNotIn("Stage reviewed TEST recovery",self.call()[1])
+    def test_recovery_confirmation_needs_time_to_observe_stage(self):
+        self.controller.recovery_plan_path="reviewed"
+        self.login();self.time+=600
+        self.post("recovery-review");self.post("recovery-confirm")
+        self.assertEqual(self.controller.calls,["recovery-preview"])
+        self.assertIn("Too little local session time",self.call()[1])
+
     def test_failed_review_has_no_submit(self):
         self.login();self.controller.denied=True;self.post("review")
         page=self.call()[1];self.assertNotIn("private internal",page);self.assertNotIn("Queue this check",page)

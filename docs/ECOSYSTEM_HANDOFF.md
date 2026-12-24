@@ -149,3 +149,10 @@ engineering snapshot](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-MASTER-DIAGNOS
 Optional scoped read-only host resources and local config preparation
 pass; existing selected account ownership and native session continuity
 remain verified. No physical or production approval.
+
+**Round 3 reviewed recovery delivery and onsite GUI:** [021.49 local recovery
+dashboard](transactions/021.49-RECOVERY_DASHBOARD_DELIVERY.md) provides a
+separately digest-pinned review plan, signed preview and explicit inert
+stage. Exact original anchor and current/target trust are preserved;
+separate independent generation review and ordinary watcher selection
+remain required. This is local development, not actual Pi/CI acceptance.
