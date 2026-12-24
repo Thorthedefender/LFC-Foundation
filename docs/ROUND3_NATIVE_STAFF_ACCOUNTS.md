@@ -14,9 +14,11 @@ signed cohort. In its **local interactive terminal**, option 8 enrolls a
 training Staff account. This is not available as an HTTP or tile action.
 Confirm the explicit TRAINING prompt, choose a synthetic `test-...` login
 and one ordinary role (volunteer, registration desk, badge operator), then
-enter a unique synthetic password (15+ characters) twice. Add the
-one-time displayed synthetic TOTP seed to a temporary authenticator entry
-(SHA1, six digits, 30 seconds), and enter the current code in the terminal.
+enter a unique synthetic password (15+ characters) twice. Scan the
+locally displayed authenticator setup QR into a temporary LFC TEST entry
+(SHA1, six digits, 30 seconds), or choose the manual base32 seed fallback.
+Enter the current code in the local terminal. Never share or capture the
+QR or seed; remove the temporary authenticator entry after testing.
 Do not use any real name, password, authenticator entry, or account data.
 The training adapter creates the existing provider-owned invitation,
 using two independent synthetic reviewer principals in the disposable
@@ -91,3 +93,16 @@ Master and attendee regressions run in the same fixture.
 Native Staff GUI integration, persistent selected-generation credential
 stores, hardware tests, real reviewer/account lifecycle and actual
 production deployment are **not** provided by this host adapter.
+
+
+### 021.24 — authenticator setup without typing the seed
+
+Local terminal option 8 now defaults to a standard TOTP authenticator QR
+created from the exact synthetic handle and a fresh 32-byte training seed.
+The verified vendored encoder is reused independently; choose M for
+manual base32 fallback. Nothing is written to a file, web page, remote QR
+service or LAN enrollment route. The operator must still enter the current
+six-digit code, and enrollment consumes that period. Independent pinned
+ZXing decoding of three fixed fake seed vectors reproduced the full
+expected authenticator URI, label/issuer, SHA1, digits and period; invalid
+handle/seed lengths denied. Actual phone authenticator enrollment pending.

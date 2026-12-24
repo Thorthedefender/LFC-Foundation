@@ -29,7 +29,15 @@ def enroll_training(gateway,training):
                 print("Password mismatch or too short; no account enrolled.",flush=True);return
             seed=token_bytes(32)
             print("Add a temporary LFC TEST entry to your authenticator (TOTP, SHA1, 6 digits, 30 seconds).",flush=True)
-            print("One-time local training seed:",b32encode(seed).decode("ascii").rstrip("="),flush=True)
+            print("Do not share or capture the temporary QR or seed. Remove the authenticator entry after testing.",flush=True)
+            choice=input("Scan authenticator QR [Enter], or type M for manual seed: ").strip().upper()
+            if choice not in ("","M"):
+                print("Training enrollment cancelled.",flush=True);return
+            if choice=="M":
+                print("One-time local training seed:",b32encode(seed).decode("ascii").rstrip("="),flush=True)
+            else:
+                from .training_totp_qr import terminal
+                print(terminal(handle,seed),flush=True)
             code=getpass("Current six-digit authenticator code: ")
         if not gateway.active():
             print("Bench expired; no account enrolled. Remove the temporary authenticator entry.",flush=True);return
