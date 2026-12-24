@@ -1,0 +1,99 @@
+# Round 3 current native-account development checkpoint (Dec 23, Central time)
+
+This supersedes the earlier Round 3 pairing source/cohort snapshot as **local
+engineering evidence**, not a new distributable physical install kit.
+The actual Pi2 sequence8 Round 2 signed installation is unchanged.
+No GitHub Actions were executed or dispatched; no production deployment,
+real account data, actual ULA/key enrollment, live funds, DNS changes or
+official native signing is approved or claimed.
+
+## Exact current independently versioned artifacts
+
+| Component | Version | Reviewed source commit | Artifact SHA-256 |
+|---|---|---|---|
+| foundation-core | 0.1.0-dev.65 | `d57bba659e6f349414e3659c346775a4575e848f` | `b3e72c21090a9852e17a48b9a8ca8f65694b5616e54a7134ebee353ef0babfe1` |
+| foundation-shared | 0.1.0-dev.65 | `d57bba659e6f349414e3659c346775a4575e848f` | `af000cbf2aa62a6a3c876aabf6d8627789a939cc8aab72aee8a9061b9972be63` |
+| foundation-legacy-core | 0.1.0-dev.18 | `b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8` | `3d7fed1818023b65822916550f2f2d982a778fd0f3fe56d5b3a673f453676999` |
+| foundation-legacy-shared | 0.1.0-dev.18 | `b74d6af2f4ac6a5ff63da4d4f31559f3cb74e9c8` | `8a494a29863d56667c82d8b5f9e93d4c8cfb8758b339cb8e64c7cf1c14a4ffe3` |
+| staff-service | 0.1.0-dev.36 | `daa0ac88bceeb80f63a0defde0839952d3f9e475` | `ceddd640162f17752171c68ce95f3a22144e5e0de970d3ea9ebc67448a005b30` |
+| registration-service | 0.1.0-dev.30 | `7fbb1263d49a0fa1e6779ca6abef9ae635e79d28` | `ef6d6b39f4c373c7c136a0007e4793b250b05b004c7a6f4354f1e22eb406c91d` |
+| website-service | 0.1.0-dev.34 | `ffe8da48db96ea150b9ad388df0dddf97f50651f` | `46f3aa879bdd9c77c3fe83d38a244b6f7bd677a1fc155e6f40d360871fa97a0f` |
+| owner-service | 0.1.0-dev.32 | `f62bd94090d5c6c5f9ee25782eae32851ab0ddbd` | `6ce08e804e4e9f86190b5270d7db0f1d76e1ca7beea21b862911a25450abfb9e` |
+| staff-windows | 0.1.0-dev.31 | `68ed50c009cbb30f47701a51c900acfc01d24dc5` | `b250454dde680f0f5458f6b28de87870d447978759419e800b2b6461f731cb4b` |
+| attendee-staff-android | 0.1.0-dev.26 | `fdc9ae77779f82d1966ca70d02e0385797e59b9e` | `d3dc10667d7d548a940be6005784806e488104843c2c6b0fb0427e3add2e5262` |
+| owner-windows | 0.1.0-dev.21 | `0d058f7062808a26c6d1f0bea38a515f265d2426` | `2a93ace95082f3af15a4f82ae5e6b5caa3fcaa722b93e47389e953f034976db1` |
+| owner-android | 0.1.0-dev.19 | `da1c9aed77dd75d4982bc2156a2bce3571c4ef65` | `b9ce47e7ceddffc34ce25e34297f4beebebee4c476f05877d31d2fb6205c02cd` |
+
+The Foundation65 core/shared package has not changed in subsequent host
+operator transactions. The current local host tools include crash-safe
+credential generation stage/selection/link/restart rollback (021.14–021.17),
+independent private registered Master status/earlier-check relay lifecycle
+(021.10/11 and 021.18/19), and the exact reviewed native attendee login
+bridge (021.20).
+
+The local synthetic signed sequence1 witness in this transaction is
+manifest SHA-256
+`6f40406beb05255ecfeca73c9c56606c911601179ea2add639bc7db9b81000c8`. All twelve exact artifacts,
+all four native receipt and companion signature lanes, and their independent
+service dependency pins were verified. Generated disposable signing
+authority is not a new owner-held signer or physical release authorization.
+No actual native installation. Separately the full exact current host
+activated a fresh signed local TEST witness, manifest
+`0be5e81d184552e2090659291b249869f4cb2ec6e650b72ab9ce1954c7717433`,
+and passed the independent wake unit parser, typed controls and actual
+TLS request queue with original stores/journal unchanged.
+
+Portable evidence:
+* Staff Windows31: `99dff53905f05d3e9a101ccb3c957b58f7cc743fa2ed65cea8735710018fc240`
+* ordinary Android26: `932d43c9aa83239ba0f6417c7533ac4349bcca24e26910a77fd597e81d53c81e`
+* Master Windows21: `54b63126c03a6e19261de641d09f08d6a867d5f9f78d906a3d8be9859350efc0`
+* Master Android19: `fad0e9689bf8ce3a01775e23c0570c172964bef95d5aea25f8fbea920cc5d123`
+
+The actual signed connected local self-test used the exact reviewed
+Android26 portable code and reviewed paired probe
+`e73359280fd0f1f84bf2e731ee7eb9522b63e1d9557d502acc1b441893547d24`,
+verified returned attendee, public Website/vendors, signed badge replacement
+and duplicate admission, exact offline device lease and cross-device
+denial. The same signed witness passed Staff HR/role/department/attendance,
+onsite dashboard, public Website, bound Master summary/typed synthetic DB
+and worker controls, and new native attendee gateway signup/sign-in,
+profile/order/receipt/badge, peer/realm isolation, password change
+all-session revocation and logout. The Android26 portable local account
+native UI logic was independently exercised through actual TLS (Android
+009.18); Master21/19 registered optional update-check requests were
+independently exercised through actual portable encrypted device challenge
+and signature/MFA review/queue/recovery (Owner 015.26–28). Actual physical
+GUI, AndroidKeyStore/DPAPI/CNG and Pi hardware remain separate.
+
+Actual SDK signing review re-ran the stable TEST-signing matrix with
+ordinary Android25→26 and separate Master Android18→19 exact unsigned
+inputs. Independent ephemeral TEST keystores produced same-signer,
+same-package, increasing-version v2/v3 APKs; wrong signer, package,
+pin, downgrade, repeated version and overwrite were denied. The
+incompatible disposable signer fixture was preserved. This verifies
+eligibility, not an actual upgrade of the previously installed app.
+
+## Remaining Round 3 gates
+
+- Test bench auto-fetch/review/activate/health/rollback **on Thor's Pi**,
+  without SSH/USB after separately approved one-time TEST signing/trust/CI
+  provisioning. Local normal watcher and crash-safe migration witness pass.
+- Native and browser Staff local invitation/MFA/account management
+  integration and persistent owning native account data. Existing private
+  Staff36 account core owns invited roles only; no arbitrary role
+  grants or local privileged-account self-registration. Existing reviewed
+  Windows HR roles remain provider-owned.
+- Persistent selected-generation bench database access from native account
+  sessions, with exact ownership/lease and rollback/continuity evidence.
+  Current native account gateway is a disposable fixture.
+- Android stable signing identity and actual same-signer increasing-version
+  installation without deletion. Earlier disposable signer is destroyed;
+  existing data must not be uninstalled or overwritten. A separately
+  reviewed isolated side-by-side TEST package baseline or a separately
+  approved fresh test device is required.
+- Actual owner-approved local ULA/device enrollment, permanent registered
+  connection with independently scoped typed Master controls, and physical
+  Windows/phone acceptance.
+- Final v0.0.1 candidate release review, server staging, separate manual
+  product promotion, owner approval, canonical .net/.com redirect and
+  real domain TLS/DNS verification. None is authorized by this document.

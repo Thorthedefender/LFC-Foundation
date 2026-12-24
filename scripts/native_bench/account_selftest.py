@@ -102,7 +102,14 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
         if state.get("wake_cohort"):allowed.add("756d50f2c9b62a24d2a867bd6c47deab56e739e70bef9b662925739b9630b2dd")
         if state.get("pairing_cohort"):
             allowed={"7e2f09bfe62d8b0af71a78ed946df3da108438cfa0884e8c7ccd4fd26c2114d6"}
-        if sha256(jar.read_bytes()).hexdigest() not in allowed:
+        jar_sha=sha256(jar.read_bytes()).hexdigest()
+        if (state.get("pairing_cohort") and gateway.local_attendee_available()
+                and state.get("reviewed_provider_versions",{}).get("reg")=="0.1.0-dev.30"
+                and jar_sha=="932d43c9aa83239ba0f6417c7533ac4349bcca24e26910a77fd597e81d53c81e"):
+            if sha256(source.read_bytes()).hexdigest()!="e73359280fd0f1f84bf2e731ee7eb9522b63e1d9557d502acc1b441893547d24":
+                raise ValueError("Exact reviewed Android26 paired probe required.")
+            allowed.add(jar_sha)
+        if jar_sha not in allowed:
             raise ValueError("Exact reviewed Android paired artifact required.")
         probe=root/"android-paired-probe.json"
         fields={"origin":gateway.origin,"fingerprint":gateway.fingerprint,"staff_actor":staff_actor,
