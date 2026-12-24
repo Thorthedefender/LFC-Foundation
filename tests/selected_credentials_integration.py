@@ -1,5 +1,5 @@
 """Local signed TEST selected-generation account witness (no physical or CI IO)."""
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -72,10 +72,9 @@ def child(fd, release, phase, epoch, cert, key):
     providers = paths(release)
     stores = open_selected_credentials(fd, release, providers)
     sys.path[:0] = [str(p) for p in providers.values()]
-    from lfc_foundation.data import LocalStore, StoreConfig
-    from lfc_foundation.security import SecretValue, TlsServerPolicy
+    from lfc_foundation.security import SecretValue, TlsServerPolicy, TlsClientPolicy
     from lfc_foundation.values import new_id
-    from staff_system.domain import EventScope, StaffRepository
+    from staff_system.domain import EventScope
     from staff_system.identity.local_mfa import otp
     from staff_system.identity.local_server import LocalCredentialServer as StaffServer, LocalCredentialProvider as StaffProvider
     from reg_system.identity.local_server import LocalCredentialServer as RegServer, LocalCredentialProvider as RegProvider
@@ -84,21 +83,40 @@ def child(fd, release, phase, epoch, cert, key):
     def code():
         return otp(SEED, clock()//30)
     tls = TlsServerPolicy(cert, key)
+    from native_bench.selected_training import prepare_staff_scope,prepare_reg_scope,read_training_scope,PLAN
+    from native_bench.selected_reference import start_reference
     if phase == "create":
-        # A local test-only event and explicit invitation, not a generic
-        # production enrollment path and never a network reviewer grant.
-        org, con, venue, event = (new_id() for _ in range(4))
-        scope = EventScope(org, event)
-        with LocalStore(StoreConfig(stores.staff, "LFC-Staff-System", "test")) as store:
-            r = StaffRepository(store)
-            r.create_organization(org, "Synthetic selected account test")
-            r.create_convention(org, con, "Synthetic convention")
-            r.create_venue(org, venue, "Synthetic venue")
-            r.create_edition(scope, con, venue, "Synthetic edition",
-                             "2026-01-01T00:00:00.000Z", "2030-01-01T00:00:00.000Z")
-            r.transition(scope, 0, "published")
+        denied(lambda:read_training_scope(stores,clock=clock))
+        denied(lambda:prepare_staff_scope(stores,confirm_test=False,clock=clock))
+        plan=prepare_staff_scope(stores,confirm_test=True,clock=clock)
+        # Simulate restart after the Staff part: normal reopen refuses to seed Reg.
+        denied(lambda:read_training_scope(stores,clock=clock))
+        with ExitStack() as cleanup:
+            def serve(server):
+                cleanup.enter_context(server)
+                thread=Thread(target=server.serve_forever,daemon=True);thread.start()
+                def stop():server.shutdown();thread.join(3)
+                cleanup.callback(stop)
+                return f"https://127.0.0.1:{server.server_port}"
+            ref=start_reference(stores,plan,tls,TlsClientPolicy(ca_file=cert),serve,clock=clock)
+            assert prepare_reg_scope(stores,ref,confirm_test=True,clock=clock)==plan
+            assert prepare_reg_scope(stores,ref,confirm_test=True,clock=clock)==plan
+        assert prepare_staff_scope(stores,confirm_test=True,clock=clock)==plan
+        assert read_training_scope(stores,clock=clock)==plan
+        # Tampered plan is never healed or replaced by normal reopen.
+        path=stores.staff.parent/PLAN
+        raw=path.read_bytes()
+        altered=json.loads(raw);altered["plan"]["org"]=new_id()
+        path.write_bytes(encode_canonical(altered))
+        denied(lambda:read_training_scope(stores,clock=clock))
+        path.write_bytes(raw)
+        assert read_training_scope(stores,clock=clock)==plan
+        scope=EventScope(plan["org"],plan["event"])
         StaffTraining(stores.staff, scope, stores.staff_wrap_key, clock).enroll(
             HANDLE, SecretValue(PASSWORD.encode()), SecretValue(SEED), SecretValue(code().encode()), "volunteer")
+    else:
+        plan=read_training_scope(stores,clock=clock)
+    print("PASS: exact persistent synthetic training scope",phase,flush=True)
     with serving(RegServer(RegProvider(stores.reg, profile="test", clock=clock), tls, profile="test"), cert, "local-attendee") as reg:
         client = "android-attendee"
         if phase == "create":
@@ -142,7 +160,7 @@ def denied(operation):
     raise AssertionError("Invalid selected credential context accepted")
 
 
-def run(old_recipe, anchor_recipe, current_recipe):
+def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False):
     with TemporaryDirectory(prefix="lfc-selected-credential-", dir="/tmp") as td:
         root = Path(td)
         private = root/"keys"
@@ -188,7 +206,7 @@ def run(old_recipe, anchor_recipe, current_recipe):
                     incorrect = paths(release)
                     incorrect["reg"] = paths(first)["reg"]
                     denied(lambda: open_selected_credentials(os.dup(fd), release, incorrect))
-                    child_args = [sys.executable, str(Path(__file__).resolve()), "child", str(fd), str(release),
+                    child_args = [sys.executable, str(child_script or Path(__file__).resolve()), "child", str(fd), str(release),
                                   phase, str(epoch+offset), str(cert), str(key)]
                     result = subprocess.run(child_args, pass_fds=(fd, lease), capture_output=True, text=True, timeout=45)
                     if result.returncode:
@@ -201,7 +219,7 @@ def run(old_recipe, anchor_recipe, current_recipe):
             try:
                 assert supervisor.tick()[0] == "activated"
                 session(supervisor, "create", 0)
-                session(supervisor, "rotate", 30)
+                session(supervisor, "rotate", step)
                 s.source.files = current_payload
                 outcome, report = supervisor.tick()
                 assert outcome == "activated" and report["current"]["sequence"] == 3, (outcome, report)
@@ -211,10 +229,43 @@ def run(old_recipe, anchor_recipe, current_recipe):
             runtime, supervisor = s.build(s.evidence)
             try:
                 assert supervisor.tick()[0] == "current"
-                session(supervisor, "reopen", 60)
+                session(supervisor, "reopen", step*2)
             finally:
                 runtime.stop()
         s.assert_original()
+        if operator_probe:
+            # Actual supervisor and account_bench terminal subprocess boundary:
+            # local loopback only, no LAN address or extra account creation.
+            from select import select
+            from time import monotonic
+            output=s.root/"selected-operator-trust"
+            command=[sys.executable,str(ROOT/"scripts/connected_bench_supervisor.py"),
+                "--cache",str(s.cache.root),"--host-root",str(s.host),
+                "--trusted-key",str(s.public),"--trusted-key-sha256",digest(s.public.read_bytes()),
+                "--host-platform",HOST,"session","--selected-credential-evidence-sha256",s.evidence,
+                "--bind","127.0.0.1","--client","127.0.0.1","--output",str(output),"--lifetime","60"]
+            master,slave=os.openpty()
+            proc=subprocess.Popen(command,stdin=slave,stdout=slave,stderr=slave,close_fds=True)
+            os.close(slave)
+            buffer=b""
+            try:
+                deadline=monotonic()+60
+                while b"1 Status | 8 Enroll persistent Staff TEST account" not in buffer and monotonic()<deadline:
+                    if select([master],[],[],.5)[0]:
+                        try:buffer+=os.read(master,8192)
+                        except OSError:break
+                    if proc.poll() is not None:break
+                assert b"1 Status | 8 Enroll persistent Staff TEST account" in buffer,buffer.decode(errors="replace")
+                os.write(master,b"0\n")
+                assert proc.wait(timeout=15)==0
+                info=json.loads((output/"connection.json").read_text())
+                assert info["origin"].startswith("https://127.0.0.1:")
+                assert sha256((output/"lfc-public-test-ca.der").read_bytes()).hexdigest()==info["certificate_sha256"]
+            finally:
+                if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
+                os.close(master)
+            s.assert_original()
+            print("PASS: actual supervisor selected-context terminal, trust export and stop",flush=True)
         print("PASS: committed generation only, lease exclusion, wrong evidence/release/provider denial, linked successor and restart retain owning credentials", flush=True)
 
 
