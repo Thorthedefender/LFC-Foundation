@@ -279,3 +279,10 @@ verifies the separate minimal local generation/store projection against
 both actual original recovery v3 and linked Owner37. Busy/wrong-evidence
 denial returns no stale rows or private digest/path. A separate read
 relay and native scope are not granted by this projection.
+
+[021.63](transactions/021.63-INDEPENDENT-STORE-INVENTORY-RELAY.md)
+adds an optional separate fixed loopback TLS1.3 owning-store inventory
+relay and exclusive independently pinned registered plan export. Three
+distinct status/report/store authorities and exact owning generation
+metadata are required; no native scope, listener installation, database
+operation, physical kit or production change follows from this export.

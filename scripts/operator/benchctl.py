@@ -214,6 +214,24 @@ def main(argv=None):
     for mode in ("owner-reports-service-status","owner-reports-service-start","owner-reports-service-stop"):
         report_arguments(modes.add_parser(mode))
 
+    def store_inventory_arguments(parser):
+        parser.add_argument("--expected-profile-sha256",required=True)
+        parser.add_argument("--store-config",required=True,type=Path)
+        parser.add_argument("--expected-store-config-sha256",required=True)
+        parser.add_argument("--store-certificate-sha256",required=True)
+        parser.add_argument("--store-tls-key",required=True,type=Path)
+        parser.add_argument("--status-config",required=True,type=Path)
+        parser.add_argument("--expected-status-config-sha256",required=True)
+        parser.add_argument("--report-config",required=True,type=Path)
+        parser.add_argument("--expected-report-config-sha256",required=True)
+        parser.add_argument("--expected-host-binding-sha256",required=True)
+    store_inventory_arguments(modes.add_parser("owner-store-inventory-relay",help="Separate private TEST owning-store inventory only; no management"))
+    store_plan=modes.add_parser("owner-registered-store-inventory-plan",help="Export independently reviewed registered TEST store inventory capability")
+    store_inventory_arguments(store_plan)
+    store_plan.add_argument("--registered-profile-root",type=Path,required=True)
+    store_plan.add_argument("--registered-profile-sha256",required=True)
+    store_plan.add_argument("--output-dir",type=Path,required=True)
+
     boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
     boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
     watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
@@ -289,6 +307,18 @@ def main(argv=None):
             return serve(args.profile,args.expected_profile_sha256,args.report_config,args.expected_report_config_sha256,
                          args.report_certificate_sha256,args.report_tls_key,args.status_config,args.expected_status_config_sha256,
                          args.expected_host_binding_sha256)
+        if args.mode=="owner-registered-store-inventory-plan":
+            from owner_store_inventory_plan import export
+            print(json.dumps(export(args.profile,args.expected_profile_sha256,args.store_config,args.expected_store_config_sha256,
+                args.store_certificate_sha256,args.store_tls_key,args.status_config,args.expected_status_config_sha256,
+                args.report_config,args.expected_report_config_sha256,args.expected_host_binding_sha256,
+                args.registered_profile_root,args.registered_profile_sha256,args.output_dir),sort_keys=True))
+            return 0
+        if args.mode=="owner-store-inventory-relay":
+            from owner_store_inventory_relay import serve
+            return serve(args.profile,args.expected_profile_sha256,args.store_config,args.expected_store_config_sha256,
+                         args.store_certificate_sha256,args.store_tls_key,args.status_config,args.expected_status_config_sha256,
+                         args.report_config,args.expected_report_config_sha256,args.expected_host_binding_sha256)
         if args.mode=="rollback-rehearsal-status":
             from bench_update.rollback_rehearsal import status as rehearsal_status
             result=rehearsal_status(profile.bench_root/"host",profile.bench_root/"cache",profile.trusted.read_bytes(),profile.host_platform)
