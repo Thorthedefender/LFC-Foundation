@@ -1,5 +1,7 @@
 # LFC ecosystem — coordinated development handoff
 
+**Latest Round 3 recovery work:** [Independent new development checkpoint and selected copy rehearsal](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-24-R3-RECOVERY-PREVIEW.md). Staff38/Reg33/Website38/Owner36 and Android28 recovery development validated; existing signed current37 selected generation unchanged. V3 staging/activation, full native alignment and physical acceptance remain separate.
+
 **Owner-approved next scope:** [Round 3 execution objectives and actual Round 2 physical test closure](DEVELOPMENT_ROUND_3_OBJECTIVES.md). Round 2 hardware testing concluded: physical Pi 2 sequence8 activation, Windows staff operation and private Website HTTPS GET passed; Android manual pairing and Master ULA setup deferred. Actual continuous hands-off test-bench updates and browser/native remaining gates carry forward. Artifact pins below are unchanged.
 
 **Compatible post-migration successors:** [021.17 signed local continuation](transactions/021.17-CREDENTIAL_GENERATION_SUCCESSORS.md) retains the exact credential generation with independent HMAC-linked reviewed successors, including actual Website34 changed bytes with same schema; normal CI/health/continuity gate, rollback and restart unchanged. No physical deployment.

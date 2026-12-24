@@ -160,7 +160,7 @@ def denied(operation):
     raise AssertionError("Invalid selected credential context accepted")
 
 
-def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False,private_browser_probe=False,role_probe=False,tiles_probe=False,interim_recipe=None):
+def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False,private_browser_probe=False,role_probe=False,tiles_probe=False,interim_recipe=None,post_reopen=None):
     with TemporaryDirectory(prefix="lfc-selected-credential-", dir="/tmp") as td:
         root = Path(td)
         private = root/"keys"
@@ -244,6 +244,9 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
             finally:
                 runtime.stop()
         s.assert_original()
+        if post_reopen is not None:
+            post_reopen(s,epoch)
+            s.assert_original()
         if operator_probe:
             # Actual supervisor and account_bench terminal subprocess boundary:
             # local loopback only, no LAN address or extra account creation.

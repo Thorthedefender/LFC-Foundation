@@ -396,3 +396,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.36 — optional registered Master diagnostics plan:** [Local config and evidence](docs/transactions/021.36-REGISTERED_MASTER_DIAGNOSTICS_PLAN.md). Exact approved host/profile/status binding and exclusive private config export, no listener activation or new management authority.
 
 **021.37 — optional ordinary native TEST recovery relay:** [Exact Reg32 contract and local TLS evidence](docs/transactions/021.37-NATIVE_ATTENDEE_RECOVERY_RELAY.md). Separate opt-in Android attendee route; previous sessions and selected schema remain unchanged. Native UI and selected migration follow separately.
+
+**021.38 — selected recovery generation copy rehearsal:** [Evidence and separate v3 transition plan](docs/transactions/021.38-RECOVERY_GENERATION_COPY_PREVIEW.md). Actual signed selected Staff18/Reg13 copied to reviewed Staff19/Reg14, original authenticator, role, receipt and badge intact; original journal and data untouched. [Exact separate development checkpoint](docs/ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-24-R3-RECOVERY-PREVIEW.md). No staging/activation or physical change.
