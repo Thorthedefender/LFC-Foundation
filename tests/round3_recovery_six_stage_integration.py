@@ -23,7 +23,7 @@ from recovery_profile_export_integration import export
 from selected_browser_recovery_integration import after as browser_recovery
 
 
-def rollback_then_recover(s,epoch,current,target):
+def rollback_then_recover(s,epoch,current,target,after_v3=None):
     parent=s.root.parent;keys=parent/"keys"
     ed=keys/"release-ed25519.pub";p256=keys/"native-p256.pub"
     policy=encode_canonical(POLICY)
@@ -87,11 +87,17 @@ def rollback_then_recover(s,epoch,current,target):
     # The normal recovery witness now signs exact sequence 6, rather than
     # the four-stage shortcuts. Dashboard staging, independent profile
     # export and watcher activation all use the actual sequence 5 source.
-    witness(s,epoch,target,after=browser_recovery,via_cache=True,via_profile_delivery=True,
+    selected_proof=[]
+    def finish(s,epoch,active,eid):
+        browser_recovery(s,epoch,active,eid);selected_proof.append((active,eid))
+    witness(s,epoch,target,after=finish,via_cache=True,via_profile_delivery=True,
             via_dashboard_delivery=dashboard_stage,before_activate=export)
     assert state_at(s.host)["current"].startswith("r-0000000006-") and state_at(s.host)["highwater"]==6
     assert images()==before
     print("PASS: all six exact signed local TEST stages; frozen lineage, rollback and selected v3 browser/native recovery",flush=True)
+    if after_v3 is not None:
+        assert len(selected_proof)==1
+        after_v3(s,epoch,*selected_proof[0])
 
 
 if __name__=="__main__":

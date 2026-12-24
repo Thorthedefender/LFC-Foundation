@@ -116,3 +116,15 @@ reviewed and configured; the original profile and source remain intact.
 Stable TEST signing, real CI and publication, physical installations,
 actual Master ULA, automatic update and rollback acceptance, and
 production v0.0.1 are still owner gates. No Actions or production change.
+
+## Separate initial Owner37 companion (021.60)
+
+For the newer exact Owner37/Windows23/Android21 cohort, compose the
+small [reviewed additive companion](transactions/021.60-OWNER37-ADDITIVE-PHYSICAL-COMPANION.md)
+with the immutable six-stage preparation and independently pinned
+development checkpoint into a **new directory**. Never overlay an
+existing bench or prep. Read OWNER37-SUPPLEMENT.md before START-HERE.
+Choose one route: standard 1–7 (one-shot sequence4) or alternate new-host
+1/2/3/6/7/8 (one-shot sequence7). The consumed rehearsal cannot be rearmed.
+Actual signing, CI, publication, actual Pi/ULA, native signing/install and
+production acceptance remain separate owner gates.
