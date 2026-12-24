@@ -30,6 +30,8 @@ class SelectedCredentialStores:
     badge_signing_key: object = field(repr=False)
     _host: Path = field(repr=False)
     _lease_fd: int = field(repr=False)
+    staff_artifact_sha256: str
+    reg_artifact_sha256: str
     website_artifact_sha256: str
     schema_pins: tuple
 
@@ -102,6 +104,8 @@ def _selected(root, cache, key, host, binding, release, evidence, lease, provide
         badge = hmac_digest(prk, b"LFC TEST selected training badge signing v1\x01", "sha256")
         return manifest, SelectedCredentialStores(staff, reg, SecretValue(wrap),
                                                  SecretValue(scope_tag), SecretValue(badge), root, lease,
+                                                 reviewed["providers"]["staff"]["sha256"],
+                                                 reviewed["providers"]["reg"]["sha256"],
                                                  reviewed["providers"]["website"]["sha256"],
                                                  tuple(sorted((name,row["schema_sha256"]) for name,row in proof["target_stores"].items())))
 

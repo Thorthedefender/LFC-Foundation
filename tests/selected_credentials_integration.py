@@ -160,7 +160,7 @@ def denied(operation):
     raise AssertionError("Invalid selected credential context accepted")
 
 
-def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False,private_browser_probe=False,role_probe=False,tiles_probe=False):
+def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False,private_browser_probe=False,role_probe=False,tiles_probe=False,interim_recipe=None):
     with TemporaryDirectory(prefix="lfc-selected-credential-", dir="/tmp") as td:
         root = Path(td)
         private = root/"keys"
@@ -169,8 +169,13 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
         ed_key = private/"release-ed25519.seed"
         opts = {"test_ed25519_key": ed_key, "test_ed25519_public_sha256": pins["ed25519_public_sha256"],
                 "test_p256_key": private/"native-p256.scalar", "test_p256_public_sha256": pins["p256_public_sha256"]}
-        first, anchor, current = (root/f"sequence{i}" for i in (1, 2, 3))
-        for seq, recipe, directory in zip((1, 2, 3), (old_recipe, anchor_recipe, current_recipe), (first, anchor, current)):
+        first,anchor=(root/"sequence1",root/"sequence2")
+        interim=root/"sequence3" if interim_recipe is not None else None
+        sequence=4 if interim is not None else 3
+        current=root/f"sequence{sequence}"
+        recipes=[old_recipe,anchor_recipe]+([interim_recipe] if interim is not None else [])+[current_recipe]
+        directories=[first,anchor]+([interim] if interim is not None else [])+[current]
+        for seq,recipe,directory in zip(range(1,sequence+1),recipes,directories):
             assemble(recipe, directory, CHANNEL, HOST, seq, **opts)
             verify(directory, public, CHANNEL, HOST, require_native_receipts=True, p256_key=p256, require_p256=True)
         policy = encode_canonical(POLICY)
@@ -182,6 +187,7 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
             sign(*common, review, digest(evidence), ed_key, Reader(), signed)
             return {**files(directory), **files(signed)}
         anchor_payload, current_payload = approved(anchor), approved(current)
+        interim_payload=approved(interim) if interim is not None else None
         cert, key = root/"cert.pem", root/"key.pem"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-keyout", str(key),
                         "-out", str(cert), "-days", "1", "-subj", "/CN=synthetic-selected",
@@ -220,9 +226,14 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
                 assert supervisor.tick()[0] == "activated"
                 session(supervisor, "create", 0)
                 session(supervisor, "rotate", step)
+                if interim_payload is not None:
+                    s.source.files=interim_payload
+                    outcome,report=supervisor.tick()
+                    assert outcome=="activated" and report["current"]["sequence"]==3,(outcome,report)
+                    s.assert_original()
                 s.source.files = current_payload
                 outcome, report = supervisor.tick()
-                assert outcome == "activated" and report["current"]["sequence"] == 3, (outcome, report)
+                assert outcome == "activated" and report["current"]["sequence"] == sequence, (outcome, report)
             finally:
                 runtime.stop()
         with watcher_lock(s.host):

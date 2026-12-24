@@ -42,16 +42,31 @@ class SelectedOperatorPlan(TestCase):
         with self.assertRaises(ReleaseError):command(self.profile(None),"session",output=output,selected=True)
 
     def test_exact_private_website_pin(self):
-        from native_bench.selected_browser import eligible,WEBSITE34,WEBSITE35
+        from native_bench.selected_browser import eligible,WEBSITE34,WEBSITE35,WEBSITE36
+        from native_bench.local_staff_pin import STAFF36,STAFF37,REG30,REG31
+        from native_bench.pairing_cohort import FOUNDATION
+        def row(name,version,digest):
+            return {"name":f"lfc-{name}-0.1.0-dev.{version}.pyz",
+                    "version":f"0.1.0-dev.{version}","sha256":digest}
         def reviewed(number,sha):
-            return {"providers":{"website":{"name":f"lfc-website-0.1.0-dev.{number}.pyz",
-                "version":f"0.1.0-dev.{number}","sha256":sha}}}
+            return {"foundation":FOUNDATION,"providers":{"website":row("website",number,sha),
+                "staff":row("staff-system",36,STAFF36),"reg":row("reg-system",30,REG30)}}
         self.assertTrue(eligible(reviewed(34,WEBSITE34)))
         self.assertFalse(eligible(reviewed(34,WEBSITE34),private=True))
         self.assertTrue(eligible(reviewed(35,WEBSITE35),private=True))
         self.assertTrue(eligible(reviewed(35,WEBSITE35)))
         self.assertFalse(eligible(reviewed(35,WEBSITE34),private=True))
         self.assertFalse(eligible(reviewed(36,WEBSITE35),private=True))
+        combined=reviewed(36,WEBSITE36)
+        combined["providers"].update(staff=row("staff-system",37,STAFF37),reg=row("reg-system",31,REG31))
+        self.assertTrue(eligible(combined,private=True))
+        self.assertTrue(eligible(combined))
+        self.assertFalse(eligible({**combined,"providers":{**combined["providers"],
+            "website":row("website",35,WEBSITE35)}},private=True))
+        combined["providers"]["staff"]=row("staff-system",36,STAFF36)
+        self.assertFalse(eligible(combined,private=True))
+        combined["providers"]["reg"]=row("reg-system",30,REG30)
+        self.assertFalse(eligible(combined,private=True))
 
     def test_supervisor_keeps_exact_owner_artifact_not_owner_listener(self):
         fields=SimpleNamespace(bind="192.168.1.143",client=["192.168.1.20"],output=Path("/tmp/out"),

@@ -23,7 +23,8 @@ def page(gateway,output,csrf,browser=None,*,data_status=None,show_stores=False):
     if browser is not None:
         prefix="private-browser" if browser["mode"]=="private" else "onsite-browser"
         scope="This bench only" if browser["network_scope"]=="loopback-only" else "Approved private peers only"
-        website=("<section class='tile'><h2>Attendee Website</h2><p>"+scope+"</p><pre>"+
+        title="Attendee + invited Staff Website" if browser.get("account_realms")==("attendee","staff") else "Attendee Website"
+        website=("<section class='tile'><h2>"+title+"</h2><p>"+scope+"</p><pre>"+
                  _text(browser["origin"])+"\nSHA-256: "+_text(browser["fingerprint"])+"</pre><p>Public browser trust file:</p><pre>"+
                  _text(output/("lfc-"+prefix+"-ca.der"))+"</pre></section>")
     stores=""
