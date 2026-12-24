@@ -144,7 +144,8 @@ def run(args):
     selected_fd=getattr(args,"selected_context_fd",None)
     selected=selected_fd is not None
     prepare_selected=getattr(args,"prepare_selected_training",False)
-    if prepare_selected and not selected:raise ValueError("Selected TEST context required")
+    onsite_browser=getattr(args,"onsite_browser",False)
+    if (prepare_selected or onsite_browser) and not selected:raise ValueError("Selected TEST context required")
     if selected and (reviewed is None or args.self_test or args.tiles or args.owner_service is None or
                      args.owner_bind_ipv6 or args.owner_inventory is not None or
                      getattr(args,"supervisor_status_fd",None) is not None or getattr(args,"supervisor_wake_fd",None) is not None):
@@ -223,14 +224,17 @@ def run(args):
             from native_bench.selected_credentials import open_selected_credentials
             from native_bench.selected_account_providers import build_selected_accounts
             from native_bench.selected_account_terminal import selected_menu
-            with verified_foundation(candidate):
+            if onsite_browser:
+                from native_bench.selected_browser import eligible as browser_eligible
+                if not browser_eligible(reviewed):raise ValueError("Exact reviewed Website34 required for selected onsite browser")
+            with verified_foundation(candidate) as (_,assets):
                 stores=open_selected_credentials(selected_fd,args.foundation,{"staff":args.staff,"reg":args.reg,
                     "website":args.website,"owner-service":args.owner_service})
                 if prepare_selected:
                     print("Prepare or resume a synthetic free training event in the selected TEST databases.",flush=True)
                     if input("Type SELECTED-TEST to continue: ")!="SELECTED-TEST":return
-                with build_selected_accounts(root,stores,binding,prepare=prepare_selected) as state:
-                    selected_menu(state["gateway"],args.output.absolute(),state["staff_training"])
+                with build_selected_accounts(root,stores,binding,prepare=prepare_selected,browser_assets=assets if onsite_browser else None) as state:
+                    selected_menu(state["gateway"],args.output.absolute(),state["staff_training"],browser=state.get("browser"))
             return
         with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=cohort_name in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=cohort_name in ("round2-department","round2-role","round3-pairing"),role_cohort=cohort_name in ("round2-role","round3-pairing"),local_attendee=local_attendee,local_staff=local_staff,staff_self_test=args.self_test) as state:
             state["pairing_cohort"]=cohort_name=="round3-pairing"
@@ -268,6 +272,7 @@ if __name__=="__main__":
     p.add_argument("--owner-candidate-inventory",type=Path)
     p.add_argument("--selected-context-fd",type=int,help="Inherited sealed selected TEST credential context only.")
     p.add_argument("--prepare-selected-training",action="store_true",help="Explicitly prepare selected synthetic free training scope.")
+    p.add_argument("--onsite-browser",action="store_true",help="Separate exact selected Website34 loopback-only attendee browser.")
     p.add_argument("--supervisor-status-fd",type=int,help="Inherited sealed local supervisor context only.")
     p.add_argument("--supervisor-wake-fd",type=int,help="Distinct inherited purpose-sealed wake context only.")
     for option in ("promotion-baseline","promotion-baseline-key","promotion-candidate","promotion-candidate-key"):p.add_argument("--"+option,type=Path)

@@ -30,6 +30,7 @@ class SelectedCredentialStores:
     badge_signing_key: object = field(repr=False)
     _host: Path = field(repr=False)
     _lease_fd: int = field(repr=False)
+    website_artifact_sha256: str
 
     def require_lease(self):
         _lease(self._host, self._lease_fd)
@@ -99,7 +100,8 @@ def _selected(root, cache, key, host, binding, release, evidence, lease, provide
         scope_tag = hmac_digest(prk, b"LFC TEST selected training plan integrity v1\x01", "sha256")
         badge = hmac_digest(prk, b"LFC TEST selected training badge signing v1\x01", "sha256")
         return manifest, SelectedCredentialStores(staff, reg, SecretValue(wrap),
-                                                 SecretValue(scope_tag), SecretValue(badge), root, lease)
+                                                 SecretValue(scope_tag), SecretValue(badge), root, lease,
+                                                 reviewed["providers"]["website"]["sha256"])
 
 
 @contextmanager

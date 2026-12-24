@@ -113,7 +113,8 @@ def session_arguments(release,args,*,public_key=None,host_platform=None):
         raise ReleaseError("Explicit isolated Level0 inputs required")
     selected=getattr(args,"selected_credential_evidence_sha256",None)
     prepare=getattr(args,"prepare_selected_training",False)
-    if prepare and not selected:raise ReleaseError("Selected credential evidence required for preparation")
+    browser=getattr(args,"onsite_browser",False)
+    if (prepare or browser) and not selected:raise ReleaseError("Selected credential evidence required for preparation")
     if selected and (any(master) or any(promotion) or args.tiles):
         raise ReleaseError("Selected account session is separate from paired tiles and Master")
     if not all(master) and not selected:
@@ -245,6 +246,7 @@ def execute(args):
                         args.selected_credential_evidence_sha256,lease_fd) as selected_fd:
                     selected_cmd=[*cmd,"--selected-context-fd",str(selected_fd)]
                     if args.prepare_selected_training:selected_cmd.append("--prepare-selected-training")
+                    if args.onsite_browser:selected_cmd.append("--onsite-browser")
                     return run(selected_cmd,cwd=ROOT,pass_fds=(lease_fd,selected_fd),check=False).returncode
             if supervised_status_enabled(cmd):
                 with sealed_status_context(args.host_root,key,args.host_platform,binding,release,lease_fd) as fd:
@@ -343,6 +345,7 @@ def main():
     session.add_argument("--tiles",action="store_true")
     session.add_argument("--selected-credential-evidence-sha256",help="Open the exact committed TEST credential generation; separate native account mode.")
     session.add_argument("--prepare-selected-training",action="store_true",help="Explicit local synthetic event/catalog preparation; requires selected evidence.")
+    session.add_argument("--onsite-browser",action="store_true",help="Separate selected attendee browser on literal loopback only.")
     session.add_argument("--owner-bind-ipv6");session.add_argument("--owner-inventory",type=Path)
     for name in ("promotion-baseline","promotion-baseline-key","promotion-candidate","promotion-candidate-key","owner-candidate-inventory"):
         session.add_argument("--"+name,type=Path)

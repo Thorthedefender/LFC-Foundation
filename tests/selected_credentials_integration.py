@@ -160,7 +160,7 @@ def denied(operation):
     raise AssertionError("Invalid selected credential context accepted")
 
 
-def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False):
+def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30, operator_probe=False,onsite_browser_probe=False):
     with TemporaryDirectory(prefix="lfc-selected-credential-", dir="/tmp") as td:
         root = Path(td)
         private = root/"keys"
@@ -244,6 +244,7 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
                 "--trusted-key",str(s.public),"--trusted-key-sha256",digest(s.public.read_bytes()),
                 "--host-platform",HOST,"session","--selected-credential-evidence-sha256",s.evidence,
                 "--bind","127.0.0.1","--client","127.0.0.1","--output",str(output),"--lifetime","60"]
+            if onsite_browser_probe:command.append("--onsite-browser")
             master,slave=os.openpty()
             proc=subprocess.Popen(command,stdin=slave,stdout=slave,stderr=slave,close_fds=True)
             os.close(slave)
@@ -261,6 +262,11 @@ def run(old_recipe, anchor_recipe, current_recipe, *, child_script=None, step=30
                 info=json.loads((output/"connection.json").read_text())
                 assert info["origin"].startswith("https://127.0.0.1:")
                 assert sha256((output/"lfc-public-test-ca.der").read_bytes()).hexdigest()==info["certificate_sha256"]
+                if onsite_browser_probe:
+                    browser=json.loads((output/"onsite-browser.json").read_text())
+                    assert browser["origin"].startswith("https://127.0.0.1:") and browser["network_scope"]=="loopback-only"
+                    assert browser["origin"]!=info["origin"]
+                    assert sha256((output/"lfc-onsite-browser-ca.der").read_bytes()).hexdigest()==browser["certificate_sha256"]
             finally:
                 if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
                 os.close(master)

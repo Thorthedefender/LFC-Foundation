@@ -22,9 +22,14 @@ def child(fd,release,phase,epoch,cert,key):
     from native_bench.local_staff_gateway import PREFIXES
     clock=lambda:epoch
     private_witness=cert.parent/"native-only-test-ids.json"
+    assets=None
+    if phase=="reopen":
+        from zipfile import ZipFile
+        with ZipFile(release/"lfc-foundation-0.1.0-dev.65-shared.zip") as archive:
+            assets={name:archive.read(name) for name in ("js/lfc-presentation/navigation.mjs","js/lfc-presentation/render.mjs")}
     with TemporaryDirectory(prefix="lfc-selected-native-session-") as td:
         with build_selected_accounts(Path(td),stores,("127.0.0.1",("127.0.0.1",),180,True),
-                                     prepare=phase=="create",clock=clock) as state:
+                                     prepare=phase=="create",clock=clock,browser_assets=assets) as state:
             gateway=state["gateway"];plan=state["plan"]
             context=TlsClientPolicy(ca_file=gateway.certificate.with_suffix(".pem")).context()
             endpoint=urlsplit(gateway.origin)
@@ -102,6 +107,11 @@ def child(fd,release,phase,epoch,cert,key):
                 receipt=reg("registration/receipt",{"order_id":witness["order"]},at)
                 assert receipt["receipt_available"] is True
                 assert reg("registration/badge-issue",{"order_id":witness["order"],"hold_id":witness["hold"],"slot":1},at)["credential"]
+            if phase=="reopen":
+                from selected_browser_witness import verify_browser
+                replacement=verify_browser(state["browser"],HANDLE,NEW,witness["profile"],witness["order"],at,
+                                             native=lambda cmd,body,token=None,status=200:reg(cmd,body,token,status))
+                at=replacement
             if phase=="rotate":
                 assert reg("change-password",{"current_password":PASSWORD,"new_password":NEW},at)["login_required"]
                 epoch+=30
@@ -118,4 +128,4 @@ if __name__=="__main__":
     if sys.argv[1]=="child":
         child(int(sys.argv[2]),Path(sys.argv[3]),sys.argv[4],int(sys.argv[5]),Path(sys.argv[6]),Path(sys.argv[7]))
     else:
-        run(*(Path(x).resolve() for x in sys.argv[1:]),child_script=Path(__file__).resolve(),step=60,operator_probe=True)
+        run(*(Path(x).resolve() for x in sys.argv[1:]),child_script=Path(__file__).resolve(),step=60,operator_probe=True,onsite_browser_probe=True)
