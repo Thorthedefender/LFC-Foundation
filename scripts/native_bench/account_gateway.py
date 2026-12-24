@@ -19,6 +19,7 @@ class Gateway:
     _server:object=field(repr=False)
     def active(self):return self._server.active()
     def local_attendee_available(self):return getattr(self._server,"local_attendee",None) is not None
+    def local_staff_available(self):return getattr(self._server,"local_staff",None) is not None
     def remaining(self):return max(0,int(self._server.deadline-monotonic()))
     def manual_available(self,client):
         return client in self._pairings and getattr(self._pairings[client],"manual_pairing_supported",False) is True
@@ -40,7 +41,7 @@ class Gateway:
         return self._pairings[client].create_local_code(self._subjects[client]).code
 
 @contextmanager
-def start_account_gateway(root,state,binding,upstream_tls,credentials,fixture_clock,local_attendee_ports=None):
+def start_account_gateway(root,state,binding,upstream_tls,credentials,fixture_clock,local_attendee_ports=None,local_staff=None):
     # Imported only after the independently pinned Website bootstraps Foundation55.
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes,serialization
@@ -93,8 +94,16 @@ def start_account_gateway(root,state,binding,upstream_tls,credentials,fixture_cl
             server.local_attendee=LocalAttendeeGateway(state["org"],state["event"],*local_attendee_ports,upstream_tls,
                 fixture_clock,state["badge_public_key"],lambda:max(0,int(server.deadline-server.timer())))
             server.RequestHandlerClass=LocalAttendeeHandler
+        if local_staff is not None:
+            if local_attendee_ports is None:raise ValueError("Combined account handlers require both reviewed contracts.")
+            from .local_staff_gateway import LocalStaffGateway,LocalStaffHandler
+            port,ports,staff_clock=local_staff
+            server.local_staff=LocalStaffGateway(state["org"],state["event"],port,ports,upstream_tls,staff_clock,
+                lambda:max(0,int(server.deadline-server.timer())))
+            server.RequestHandlerClass=LocalStaffHandler
         thread=Thread(target=server.serve_forever,daemon=True);thread.start()
         try:yield Gateway(server.origin,der,sha256(data).hexdigest(),accounts,subjects,server)
         finally:
             server.shutdown();thread.join(3)
+            if local_staff is not None:server.local_staff.close()
             if local_attendee_ports is not None:server.local_attendee.close()

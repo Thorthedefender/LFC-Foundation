@@ -97,3 +97,20 @@ eligibility, not an actual upgrade of the previously installed app.
 - Final v0.0.1 candidate release review, server staging, separate manual
   product promotion, owner approval, canonical .net/.com redirect and
   real domain TLS/DNS verification. None is authorized by this document.
+
+## 021.22 host-only Staff native account adapter
+
+The exact twelve development artifact pins above remain unchanged. A new
+signed local witness (manifest SHA-256
+`4dcecc133b34ccc9619829bb334314c651dea910aa313c99f2e10740fc878805`)
+passed the existing paired, attendee, Website and Master checks and
+actual separate Staff local-account HTTPS lanes, invitation-only
+synthetic enrollment, fresh MFA, volunteer shifts, scoped access,
+peer/realm/audience denial, reviewed role-change/offboard invalidation,
+password rotation invalidation across both clients and logout. The exact
+Android26 paired probe also passed with the revised coherent UTC fixture clock. See [the contract and training operator workflow](ROUND3_NATIVE_STAFF_ACCOUNTS.md).
+Host adapter source SHA-256
+`3ab01201f45a3a6da94810a738d04c2abf66c050821496636f0dc71ac48c3466`.
+No Staff client build or physical acceptance claimed; no production
+configuration or deployment. Earlier native attendee gateway source
+pin is unchanged.

@@ -46,7 +46,7 @@ def export_trust(gateway,output,website=None):
     if website:metadata["website_origin"]=website
     (output/"connection.json").write_text(json.dumps(metadata,indent=2)+"\n")
 
-def menu(gateway,output,owner=None,website=None):
+def menu(gateway,output,owner=None,website=None,staff_training=None):
     # Public trust bootstrap only. No code or provider secret on disk.
     export_trust(gateway,output,website)
     print("LFC synthetic account test — one HTTPS address:",gateway.origin,flush=True)
@@ -55,6 +55,8 @@ def menu(gateway,output,owner=None,website=None):
     if website:print("Viewable public Website HTTPS:",website,flush=True)
     if gateway.local_attendee_available():
         print("Synthetic attendee account signup/sign-in enabled on this same private address; disposable session data only.",flush=True)
+    if gateway.local_staff_available() and staff_training is not None:
+        print("Invitation-only synthetic Staff password + authenticator accounts enabled; local training enrollment only.",flush=True)
     print("No provider credentials exported. Codes expire in 120 seconds and work once.",flush=True)
     if owner is not None:
         owner.export_public(output/"owner")
@@ -64,6 +66,8 @@ def menu(gateway,output,owner=None,website=None):
         print("Owner proof is local synthetic MFA only, requires approved IPv6 and signed device request.",flush=True)
     while gateway.active():
         print("1 Windows staff | 2 Android attendee | 3 Android staff | 4 status"+(" | 5 current Master Windows proof | 6 current Master Android proof" if owner else "")+(" | 7 export approved device profiles" if owner else "")+" | 0 stop",flush=True)
+        if staff_training is not None and gateway.local_staff_available():
+            print("8 Enroll disposable Staff training account (local terminal only)",flush=True)
         short_clients={"11":"windows-staff","12":"android-attendee","13":"android-staff"}
         available={selection:client for selection,client in short_clients.items() if gateway.manual_available(client)}
         if available:print("Manual short code: "+" | ".join(selection+" "+client for selection,client in available.items()),flush=True)
@@ -74,6 +78,11 @@ def menu(gateway,output,owner=None,website=None):
         if not gateway.active():break
         selection=sys.stdin.readline().strip()
         if selection in ("","0"):break
+        if selection=="8" and staff_training is not None and gateway.local_staff_available():
+            from native_bench.local_staff_terminal import enroll_training
+            try:enroll_training(gateway,staff_training)
+            except (KeyboardInterrupt,EOFError):print("Training enrollment cancelled.",flush=True)
+            continue
         if selection=="4":print("Active:",gateway.origin,flush=True);continue
         if owner is not None and selection in ("5","6"):
             client="windows" if selection=="5" else "android"
@@ -191,13 +200,15 @@ def run(args):
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
         website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
-        local_attendee=False
+        local_attendee=False;local_staff=False
         if reviewed is not None:
             # Enable only the exact separately reviewed Reg30 account contract.
             # Earlier or future unknown artifact versions keep pairing only.
             from native_bench.local_attendee_pin import eligible
             local_attendee=eligible(reviewed)
-        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=cohort_name in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=cohort_name in ("round2-department","round2-role","round3-pairing"),role_cohort=cohort_name in ("round2-role","round3-pairing"),local_attendee=local_attendee) as state:
+            from native_bench.local_staff_pin import eligible as staff_eligible
+            local_staff=staff_eligible(reviewed)
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=cohort_name in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=cohort_name in ("round2-department","round2-role","round3-pairing"),role_cohort=cohort_name in ("round2-role","round3-pairing"),local_attendee=local_attendee,local_staff=local_staff,staff_self_test=args.self_test) as state:
             state["pairing_cohort"]=cohort_name=="round3-pairing"
             if reviewed is not None:state["reviewed_provider_versions"]={name:row["version"] for name,row in reviewed["providers"].items()}
             if args.self_test:
@@ -214,10 +225,13 @@ def run(args):
                 if local_attendee:
                     from native_bench.local_attendee_selftest import verify_local_attendee
                     verify_local_attendee(state,root)
+                if local_staff:
+                    from native_bench.local_staff_selftest import verify_local_staff
+                    verify_local_staff(state,root)
             elif args.tiles:
                 from native_bench.account_tiles import run_tiles
                 export_trust(state["gateway"],args.output.absolute(),state.get("public_website_origin"));run_tiles(state["gateway"],state.get("public_website_origin"))
-            else:menu(state["gateway"],args.output.absolute(),state.get("owner_gateway"),state.get("public_website_origin"))
+            else:menu(state["gateway"],args.output.absolute(),state.get("owner_gateway"),state.get("public_website_origin"),state.get("staff_training"))
 
 if __name__=="__main__":
     p=ArgumentParser(description=__doc__)
