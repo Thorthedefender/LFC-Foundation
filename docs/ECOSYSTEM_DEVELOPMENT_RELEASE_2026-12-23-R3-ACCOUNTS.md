@@ -175,3 +175,15 @@ original frozen data continuity and real selected supervisor loopback
 real desktop/mobile Chromium, legacy browser and public regression.
 Physical private LAN/phone/Pi and product/production acceptance remain
 unverified and separately gated.
+
+## 021.30 selected ordinary Staff role review
+
+Selected local TTY can now prepare and reuse two exact synthetic fixture
+reviewers, choose an invited local Staff handle, preview an ordinary role,
+confirm and execute the existing Staff36 owning dual-reviewed exact grant
+change. Signed Website35 successor witness
+`cc307570aceb63c926b42f3fd6d7b97af549f3a081587df65d2b10ce39d2cb48`
+passed role continuity/reverse review/old-proof invalidation and actual
+terminal option 9 commit, retaining original grants' expiry. Native
+and browser account/receipt continuity and trust export passed again.
+Role renewal and actual product policy/device acceptance remain gates.

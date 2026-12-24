@@ -7,6 +7,7 @@ import json
 def selected_menu(gateway,output,training,*,browser=None):
     from account_bench import export_trust
     from .local_staff_terminal import enroll_training
+    from .selected_role_terminal import manage_roles
     export_trust(gateway,output)
     print("LFC selected persistent TEST accounts — native HTTPS:",gateway.origin,flush=True)
     print("Independent certificate SHA-256:",gateway.fingerprint,flush=True)
@@ -24,7 +25,7 @@ def selected_menu(gateway,output,training,*,browser=None):
     print("Synthetic attendee signup/login and invited Staff login. Accounts and free training data persist across sessions.",flush=True)
     print("Pairing, Master, paid checkout and production are not available here. New connection certificate each session.",flush=True)
     while gateway.active():
-        print("1 Status | 8 Enroll persistent Staff TEST account (local terminal only) | 0 Stop",flush=True)
+        print("1 Status | 8 Enroll persistent Staff TEST account (local terminal only) | 9 Review ordinary Staff role | 0 Stop",flush=True)
         while gateway.active():
             if select.select([sys.stdin],[],[],.5)[0]:break
         if not gateway.active():break
@@ -35,4 +36,7 @@ def selected_menu(gateway,output,training,*,browser=None):
         if choice=="8":
             try:enroll_training(gateway,training)
             except (KeyboardInterrupt,EOFError):print("Training enrollment cancelled.",flush=True)
+        if choice=="9":
+            try:manage_roles(gateway,training)
+            except (KeyboardInterrupt,EOFError):print("Role review cancelled.",flush=True)
     print("Selected TEST session stopping; owning accounts remain in selected databases.",flush=True)
