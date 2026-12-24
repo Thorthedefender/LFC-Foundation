@@ -428,3 +428,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.52 — registered Master on selected recovery TEST host:** [Read-only status relay and exact scoped diagnostics compatibility](docs/transactions/021.52-RECOVERY_REGISTERED_MASTER_STATUS.md). The registered service runs from the independently verified disjoint retained cache release; the host data root guard, profile and current journal remain intact.
 
 **021.53 — redacted TEST outcome snapshot:** [Bounded report projection and explicit GUI status](docs/transactions/021.53-READONLY_TEST_REPORT_PROJECTION.md). Latest twenty verified local outcome rows, attempted sequence and distinct empty/busy/unavailable states; no raw logs, DB contents, live health or management privilege.
+
+**021.54 — independent TEST reports relay:** [Reviewed config, fixed loopback TLS and local evidence](docs/transactions/021.54-INDEPENDENT-REGISTERED-REPORTS-RELAY.md). Separate read proof and exact profile/host binding, bounded redacted outcome snapshot, service and registered capability plan exports; no broader scope or activation.

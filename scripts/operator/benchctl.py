@@ -190,6 +190,27 @@ def main(argv=None):
     wake_plan.add_argument("--output-dir",required=True,type=Path)
     for mode in ("owner-wake-service-status","owner-wake-service-start","owner-wake-service-stop"):
         wake_arguments(modes.add_parser(mode))
+    def report_arguments(relay):
+        relay.add_argument("--expected-profile-sha256",required=True)
+        relay.add_argument("--report-config",type=Path,required=True)
+        relay.add_argument("--expected-report-config-sha256",required=True)
+        relay.add_argument("--report-certificate-sha256",required=True)
+        relay.add_argument("--report-tls-key",type=Path,required=True)
+        relay.add_argument("--status-config",type=Path,required=True)
+        relay.add_argument("--expected-status-config-sha256",required=True)
+        relay.add_argument("--expected-host-binding-sha256",required=True)
+    report_arguments(modes.add_parser("owner-reports-relay",help="Separate private Master TEST redacted reports only"))
+    registered_report_plan=modes.add_parser("owner-registered-reports-plan",help="Export independent reviewed registered TEST reports capability")
+    report_arguments(registered_report_plan)
+    registered_report_plan.add_argument("--registered-profile-root",type=Path,required=True)
+    registered_report_plan.add_argument("--registered-profile-sha256",required=True)
+    registered_report_plan.add_argument("--output-dir",type=Path,required=True)
+    report_plan=modes.add_parser("owner-reports-service-plan",help="Export independent TEST reports unit only")
+    report_arguments(report_plan)
+    report_plan.add_argument("--output-dir",required=True,type=Path)
+    for mode in ("owner-reports-service-status","owner-reports-service-start","owner-reports-service-stop"):
+        report_arguments(modes.add_parser(mode))
+
     boot=modes.add_parser("bootstrap",help="New disposable signed baseline; never overwrite")
     boot.add_argument("--confirm-new-test-host",action="store_true",required=True)
     watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
@@ -248,6 +269,23 @@ def main(argv=None):
             from owner_wake_relay import serve
             return serve(args.profile,args.expected_profile_sha256,args.wake_config,args.expected_wake_config_sha256,
                          args.wake_certificate_sha256,args.wake_tls_key,args.status_config,args.expected_status_config_sha256)
+        if args.mode=="owner-registered-reports-plan":
+            from owner_reports_plan import export
+            print(json.dumps(export(args.profile,args.expected_profile_sha256,args.report_config,args.expected_report_config_sha256,
+                args.report_certificate_sha256,args.report_tls_key,args.status_config,args.expected_status_config_sha256,
+                args.expected_host_binding_sha256,args.registered_profile_root,args.registered_profile_sha256,args.output_dir),sort_keys=True))
+            return 0
+        if args.mode.startswith("owner-reports-service-"):
+            from owner_reports_service import service_command as relay_service
+            print(json.dumps(relay_service(args.mode,args.profile,args.expected_profile_sha256,args.report_config,args.expected_report_config_sha256,
+                args.report_certificate_sha256,args.report_tls_key,args.status_config,args.expected_status_config_sha256,
+                args.expected_host_binding_sha256,getattr(args,"output_dir",None)),sort_keys=True))
+            return 0
+        if args.mode=="owner-reports-relay":
+            from owner_reports_relay import serve
+            return serve(args.profile,args.expected_profile_sha256,args.report_config,args.expected_report_config_sha256,
+                         args.report_certificate_sha256,args.report_tls_key,args.status_config,args.expected_status_config_sha256,
+                         args.expected_host_binding_sha256)
         if args.mode=="rollback-rehearsal-status":
             from bench_update.rollback_rehearsal import status as rehearsal_status
             result=rehearsal_status(profile.bench_root/"host",profile.bench_root/"cache",profile.trusted.read_bytes(),profile.host_platform)

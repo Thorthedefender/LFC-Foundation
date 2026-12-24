@@ -182,3 +182,10 @@ the bounded read-only host report projection and explicit local GUI states
 for future separate registered native Master report delivery. No external
 route or new owner scope is granted. The delivered preparation snapshot
 remains immutable.
+
+[021.54](transactions/021.54-INDEPENDENT-REGISTERED-REPORTS-RELAY.md) adds a
+separately reviewed fixed literal-loopback TLS reports relay and
+exclusive local unit/registered-plan exports. Existing status/wake
+proofs remain separate. The consumer must validate internal exact host
+and profile pins and strip them; no native authorization is granted by
+the host alone. Delivered kit unchanged.
