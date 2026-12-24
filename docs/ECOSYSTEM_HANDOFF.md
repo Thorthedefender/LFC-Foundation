@@ -273,3 +273,9 @@ database metadata view. Actual original/v2 and original/linked recovery
 v3 desktop/mobile proofs passed; no raw data or mutation, no physical
 or signing changes. This later host-only development leaves the already
 delivered exact initial Owner37 companion immutable.
+
+[021.62](transactions/021.62-REDACTED-STORE-INVENTORY-PROJECTION.md)
+verifies the separate minimal local generation/store projection against
+both actual original recovery v3 and linked Owner37. Busy/wrong-evidence
+denial returns no stale rows or private digest/path. A separate read
+relay and native scope are not granted by this projection.
