@@ -85,7 +85,9 @@ def activate_cached(cache,approved_manifest,host_root,runtime,cert,key):
     try:
         with staged_mirror(cache,approved_manifest,cert,key) as (source,manifest):
             attempted=release_details(manifest)
-            updater=ReportingHostUpdater(Config(profile="test"),host_root,source,cache.key,CHANNEL,cache.host,runtime,clock=cache.clock)
+            from .rollback_rehearsal import RehearsalRuntime
+            adapter=RehearsalRuntime(runtime,cache,host_root)
+            updater=ReportingHostUpdater(Config(profile="test"),host_root,source,cache.key,CHANNEL,cache.host,adapter,clock=cache.clock)
             result=updater.poll_once()
             if updater.recovery_seen:attempted=updater.recovered_release
             elif result=="manual-recovery-required":attempted=None

@@ -28,6 +28,7 @@ RESULTS = {
         "account-probe-timeout": ("CONNECTED_ACCOUNT_PROBE_TIMEOUT", "gate-denied"),
         "account-probe-denied": ("CONNECTED_ACCOUNT_PROBE_DENIED", "gate-denied"),
         "diagnostic-activation-denied": ("CONNECTED_DIAGNOSTIC_ACTIVATION_DENIED", "gate-denied"),
+        "test-rehearsal-health-failure": ("TEST_REHEARSAL_HEALTH_FAILURE", "gate-denied"),
         "diagnostic-health-denied": ("CONNECTED_DIAGNOSTIC_HEALTH_DENIED", "gate-denied"),
         "backup-preflight-denied": ("CONNECTED_BACKUP_PREFLIGHT_DENIED", "gate-denied"),
         "continuity-denied": ("CONNECTED_CONTINUITY_DENIED", "gate-denied"),

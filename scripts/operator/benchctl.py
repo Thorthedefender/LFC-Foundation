@@ -84,6 +84,11 @@ def main(argv=None):
     parser.add_argument("--profile",required=True,type=Path,help="Private local TEST operator profile")
     modes=parser.add_subparsers(dest="mode",required=True)
     for name in ("profile-check","status","generation-status","service-status","service-start","service-stop"):modes.add_parser(name)
+    modes.add_parser("rollback-rehearsal-status",help="Read local TEST rollback rehearsal evidence, never activate")
+    rehearsal=modes.add_parser("arm-rollback-rehearsal",help="Arm one exact local TEST rollback fault after real health; never approve or activate")
+    rehearsal.add_argument("--expected-current-manifest-sha256",required=True)
+    rehearsal.add_argument("--expected-candidate-manifest-sha256",required=True)
+    rehearsal.add_argument("--confirm-test-rollback-rehearsal",action="store_true",required=True)
     review=modes.add_parser("reg-migration-preview",help="Copy-only reviewed synthetic Registration12→13 rehearsal")
     review.add_argument("--candidate",required=True,type=Path)
     review.add_argument("--expected-current-manifest-sha256",required=True)
@@ -183,6 +188,20 @@ def main(argv=None):
             from owner_wake_relay import serve
             return serve(args.profile,args.expected_profile_sha256,args.wake_config,args.expected_wake_config_sha256,
                          args.wake_certificate_sha256,args.wake_tls_key,args.status_config,args.expected_status_config_sha256)
+        if args.mode=="rollback-rehearsal-status":
+            from bench_update.rollback_rehearsal import status as rehearsal_status
+            result=rehearsal_status(profile.bench_root/"host",profile.bench_root/"cache",profile.trusted.read_bytes(),profile.host_platform)
+            print(json.dumps(result,sort_keys=True),flush=True)
+            return 0
+        if args.mode=="arm-rollback-rehearsal":
+            if not sys.stdin.isatty() or not sys.stdout.isatty() or profile.ci_policy is None:
+                raise ReleaseError("Local interactive reviewed TEST CI profile required")
+            from bench_update.rollback_rehearsal import arm
+            result=arm(profile.bench_root/"host",profile.bench_root/"cache",profile.trusted.read_bytes(),
+                profile.host_platform,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,
+                confirm_test=args.confirm_test_rollback_rehearsal)
+            print(json.dumps(result,sort_keys=True),flush=True)
+            return 0
         if args.mode=="dashboard":
             if not sys.stdin.isatty() or not sys.stdout.isatty():raise ReleaseError("Interactive local terminal required")
             from profile_dashboard import run_dashboard
