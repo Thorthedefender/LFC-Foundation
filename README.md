@@ -458,3 +458,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.67 — guided onsite independent TEST database lab:** [Actual desktop/mobile lab controls](docs/transactions/021.67-GUIDED-LOCAL-TEST-DATABASE-LAB.md). Explicitly enabled local workspace and exact review, separate create/inspect/backup-restore flows, no browser paths/keys, no stale metadata, no active adoption or production authority.
 
 **021.68 — exact local TEST lab dashboard launch plan:** [Private reviewed launch plan and actual proof](docs/transactions/021.68-EXACT-LOCAL-TEST-LAB-DASHBOARD-PLAN.md). One-time exact profile/host/current/workspace/key review; shorter dashboard launch, revocable exact plan, no stale data or deployment authority.
+
+**021.69 — exact native Owner38 development handoff:** [Native artifacts and evidence](docs/transactions/021.69-NATIVE-OWNER38-ACCEPTANCE-HANDOFF.md) and [Round 3 acceptance readiness matrix](docs/ROUND3_ACCEPTANCE_READINESS_MATRIX.md). Actual reproducible unsigned Master Windows24/Android22, portable registered proof and separate remaining physical/production gates.
