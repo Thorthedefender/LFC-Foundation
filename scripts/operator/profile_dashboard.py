@@ -31,7 +31,7 @@ DENIED="Action unavailable or denied. Refresh verified status."
 
 class ProfileController:
     """Same typed commands and signed profile used by the terminal."""
-    def __init__(self,path,profile,*,recovery_plan_path=None,recovery_plan_sha=None,lab_workspace=None,lab_profile_sha=None,lab_host_sha=None,lab_key_path=None,lab_key_sha=None):
+    def __init__(self,path,profile,*,recovery_plan_path=None,recovery_plan_sha=None,lab_workspace=None,lab_profile_sha=None,lab_host_sha=None,lab_key_path=None,lab_key_sha=None,lab_plan_path=None,lab_plan_sha=None):
         self.path=Path(path).absolute()
         self.profile=profile
         if (recovery_plan_path is None)!=(recovery_plan_sha is None):
@@ -41,6 +41,13 @@ class ProfileController:
         if recovery_plan_path is not None:self._recovery_plan()
         self.lab_panel=None
         supplied=(lab_workspace,lab_profile_sha,lab_host_sha)
+        if (lab_plan_path is None)!=(lab_plan_sha is None):raise ReleaseError("Exact lab dashboard plan and digest required together")
+        if lab_plan_path is not None:
+            if any(x is not None for x in (*supplied,lab_key_path,lab_key_sha)):raise ReleaseError("Choose exact plan or direct review, not both")
+            from profile_database_lab_plan import load_plan as load_lab_plan
+            from profile_database_lab import LabPanel
+            plan=load_lab_plan(lab_plan_path,lab_plan_sha,self.path,profile)
+            self.lab_panel=LabPanel(self.path,profile,plan.workspace,plan.profile_sha,plan.host_sha,key_path=plan.key_path,key_sha=plan.key_sha,review_plan=(lab_plan_path,lab_plan_sha))
         if any(x is not None for x in (*supplied,lab_key_path,lab_key_sha)):
             if not all(x is not None for x in supplied):raise ReleaseError("Exact independent TEST lab launch review required")
             from profile_database_lab import LabPanel
@@ -380,9 +387,9 @@ class DashboardHandler(TileHandler):
         return self._reply(303,redirect="/")
 
 
-def run_dashboard(path,profile,*,recovery_plan_path=None,recovery_plan_sha=None,lab_workspace=None,lab_profile_sha=None,lab_host_sha=None,lab_key_path=None,lab_key_sha=None):
+def run_dashboard(path,profile,*,recovery_plan_path=None,recovery_plan_sha=None,lab_workspace=None,lab_profile_sha=None,lab_host_sha=None,lab_key_path=None,lab_key_sha=None,lab_plan_path=None,lab_plan_sha=None):
     with Dashboard(ProfileController(path,profile,recovery_plan_path=recovery_plan_path,
-                                     recovery_plan_sha=recovery_plan_sha,lab_workspace=lab_workspace,lab_profile_sha=lab_profile_sha,lab_host_sha=lab_host_sha,lab_key_path=lab_key_path,lab_key_sha=lab_key_sha)) as server:
+                                     recovery_plan_sha=recovery_plan_sha,lab_workspace=lab_workspace,lab_profile_sha=lab_profile_sha,lab_host_sha=lab_host_sha,lab_key_path=lab_key_path,lab_key_sha=lab_key_sha,lab_plan_path=lab_plan_path,lab_plan_sha=lab_plan_sha)) as server:
         print("Onsite private TEST profile dashboard:",server.origin,flush=True)
         print("One-use local operator code:",server.access.code,flush=True)
         try:

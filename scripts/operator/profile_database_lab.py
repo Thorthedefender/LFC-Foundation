@@ -10,12 +10,16 @@ from owner_status_relay import _exact
 
 
 class LabPanel:
-    def __init__(self,path,profile,workspace,profile_sha,host_sha,*,key_path=None,key_sha=None):
+    def __init__(self,path,profile,workspace,profile_sha,host_sha,*,key_path=None,key_sha=None,review_plan=None):
         self.path=Path(path).absolute();self.profile=profile
         self.profile_sha,self.host_sha=profile_sha,host_sha
         self.workspace=_root(workspace)
         self.key_path=Path(key_path).absolute() if key_path is not None else None;self.key_sha=key_sha
         need((self.key_path is None)==(key_sha is None))
+        self.review_plan=review_plan;self.plan_binding=None
+        if review_plan is not None:
+            from profile_database_lab_plan import load_plan
+            self.plan_binding=load_plan(*review_plan,self.path,self.profile)
         self.latest=None;self._verify()
 
     def _verify(self):
@@ -25,9 +29,15 @@ class LabPanel:
         need(all(disjoint(self.workspace,p) for p in protected))
         if self.key_path is not None:
             need(all(disjoint(self.key_path,p) for p in (*protected,self.workspace)) and len(_exact(self.key_path,self.key_sha,32,private=True))==32)
+        if self.review_plan is not None:
+            from profile_database_lab_plan import load_plan
+            plan=load_plan(*self.review_plan,self.path,self.profile)
+            need(plan==self.plan_binding and (plan.workspace,plan.profile_sha,plan.host_sha,plan.key_path,plan.key_sha)==
+                 (self.workspace,self.profile_sha,self.host_sha,self.key_path,self.key_sha))
 
     def review_create(self,current):
         self._verify()
+        if self.plan_binding is not None:need(current==self.plan_binding.manifest_sha)
         plan=preview(self.path,self.profile_sha,self.host_sha,current)
         return {"kind":"create","manifest":current,"plan_sha256":plan["plan_sha256"],"sequence":plan["plan"]["current_sequence"],"stores":plan["plan"]["stores"]}
 
