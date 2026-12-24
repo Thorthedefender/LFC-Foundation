@@ -14,7 +14,10 @@ from .local_attendee_gateway import CLIENT,HANDLE,TOKEN,LocalAttendeeGateway,dig
 
 PREFIX="/connection/v1/android-attendee/local-recovery/"
 UPSTREAM="/local-attendee-recovery/v1/"
-REG_SHA="6f451cda7ddc2c3dfdecc7940c1bb9b2b944cf0185ff15d214656fef744c9ab0"
+REG_PINS={
+    "lfc-reg-system-0.1.0-dev.32.pyz":"6f451cda7ddc2c3dfdecc7940c1bb9b2b944cf0185ff15d214656fef744c9ab0",
+    "lfc-reg-system-0.1.0-dev.33.pyz":"6f5046944b8f0b03282319618c74092c641c57fd52c471688fd85f05eb46d862",
+}
 CONTRACT="b0c8e2685ca7263fb6ead6425b63d7decb73bf3c179ea60d0fb9754f1e0d9dbb"
 FIELDS={"issue":{"current_password"},"recover":{"handle","recovery_code","new_password"}}
 
@@ -26,8 +29,8 @@ class NativeAttendeeRecovery:
         require(type(account) is LocalAttendeeGateway and isinstance(reg_artifact,Path))
         # Exact reviewed imported package; no source checkout or alternate
         # registration version may silently gain recovery authority.
-        require(reg_artifact.is_absolute() and reg_artifact.name=="lfc-reg-system-0.1.0-dev.32.pyz"
-                and sha256(read_artifact(reg_artifact.parent,reg_artifact.name,64*1024*1024)).hexdigest()==REG_SHA
+        require(reg_artifact.is_absolute() and reg_artifact.name in REG_PINS
+                and sha256(read_artifact(reg_artifact.parent,reg_artifact.name,64*1024*1024)).hexdigest()==REG_PINS[reg_artifact.name]
                 and reg_system.__file__.startswith(str(reg_artifact)+"/")
                 and sha256(files("reg_system.identity").joinpath("local-recovery-v1.json").read_bytes()).hexdigest()==CONTRACT)
         self.account=account
