@@ -249,3 +249,11 @@ separate original database-generation anchor; actual authenticated
 desktop/mobile Chromium passed against original v3 and exact linked
 Owner37 successor, read-only protected data and profile/journal unchanged.
 No artifact pin or existing physical kit changes.
+
+[021.59](transactions/021.59-SELECTED-ORDINARY-NATIVE-RECOVERY.md)
+verifies actual compiled ordinary Windows Staff, Android Staff and
+Android attendee recovery through the signed selected Owner37 recovered-v3
+account gateway, with final fresh identity/role/profile/receipt/badge
+checks respecting the real 429 attempt budget. Native Windows PR42 and
+Android PR44 are test/docs-only evidence; exact Windows33 and Android29
+artifact source pins remain unchanged. Physical installations are separate.
