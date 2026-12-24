@@ -3,7 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-import json,sqlite3,subprocess,sys
+import json,sqlite3,subprocess,sys,shutil
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"src"),str(ROOT/"scripts"),str(ROOT/"scripts/operator"),str(ROOT/"tests")]
@@ -59,6 +59,31 @@ def create_lab(s,active,eid):
         saved={p:digest(p.read_bytes()) for p in actual.rglob("*") if p.is_file()}
         assert subprocess.run(cmd,capture_output=True,timeout=45).returncode==2
         assert saved=={p:digest(p.read_bytes()) for p in saved}
+        inspect=base.copy();inspect[inspect.index("database-lab-preview")]="database-lab-inspect"
+        inspect += ["--expected-plan-sha256",view["plan_sha256"],"--expected-receipt-sha256",result["receipt_sha256"],"--lab-dir",str(actual)]
+        meta=json.loads(subprocess.run(inspect,capture_output=True,check=True,timeout=45).stdout)
+        assert meta["read_only"] and meta["stores"]==result["stores"] and "snapshot_sha256" not in json.dumps(meta)
+        wrong=inspect.copy();wrong[wrong.index("--expected-receipt-sha256")+1]="0"*64
+        assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2
+        key=parent/"disposable.key";key.write_bytes(bytes(range(32)));key.chmod(0o600)
+        backup=inspect.copy();backup[backup.index("database-lab-inspect")]="database-lab-backup-restore"
+        restored=parent/"recovery"
+        backup += ["--backup-key",str(key),"--expected-backup-key-sha256",digest(key.read_bytes()),"--output-dir",str(restored),"--confirm-isolated-test-restore"]
+        wrong=backup.copy();wrong[wrong.index("--expected-backup-key-sha256")+1]="0"*64
+        assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2 and not restored.exists()
+        wrong=backup.copy();wrong[wrong.index("--output-dir")+1]=str(actual/"never-write")
+        assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2 and not (actual/"never-write").exists()
+        out=json.loads(subprocess.run(backup,capture_output=True,check=True,timeout=90).stdout)
+        assert all(row["isolated_restore_verified"] for row in out["stores"].values()) and not out["active_generation_changes"]
+        assert digest((restored/"recovery-receipt.json").read_bytes())==out["receipt_sha256"]
+        assert all((restored/(name+".lfcb")).read_bytes().startswith(b"LFCB1") for name in ("staff","reg","website"))
+        assert subprocess.run(backup,capture_output=True,timeout=45).returncode==2
+        changed=parent/"changed-lab";shutil.copytree(actual,changed)
+        with sqlite3.connect(changed/"staff"/"staff.sqlite3") as db:db.execute("PRAGMA user_version=12345")
+        wrong=inspect.copy();wrong[wrong.index("--lab-dir")+1]=str(changed)
+        assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2
+        assert saved=={p:digest(p.read_bytes()) for p in saved}
+        print("PASS: receipt-bound read-only exact lab inspection and encrypted isolated restore; tampered source/key, wrong receipt, overlap/existing denied",flush=True)
     assert before=={p:digest(p.read_bytes()) for p in watched}
     print("PASS: exact reviewed fresh independent owning TEST database lab, wrong profile/host/manifest/plan, busy/overlap/existing denied; zero copied credentials, signed migration versions and source/journal bytes unchanged",flush=True)
 

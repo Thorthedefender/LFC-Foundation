@@ -452,3 +452,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.64 — exact selected Owner38 store inventory witness:** [Independent reviewed service and signed local host](docs/transactions/021.64-SELECTED-OWNER38-STORE-INVENTORY-WITNESS.md). Both registered client scopes, exact redacted store view and prior scope/denial/rollback/data continuity pass. Existing native and physical artifacts unchanged.
 
 **021.65 — independently reviewed fresh TEST owning database lab:** [Typed new-store preview and creation](docs/transactions/021.65-INDEPENDENT-TEST-DATABASE-LAB.md). Exact signed selected providers create three independent empty owning databases, migration/integrity checks and private receipt; no copied records, active generation change, arbitrary SQL or physical deployment.
+
+**021.66 — receipt-bound TEST lab inspection and recovery:** [Verified independent lab witness](docs/transactions/021.66-RECEIPT-BOUND-TEST-DATABASE-LAB-RECOVERY.md). Fresh image fingerprints, read-only owning inspection, independent TEST key and encrypted isolated restore proof. No active import/adoption or production authority.

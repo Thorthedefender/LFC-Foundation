@@ -86,6 +86,7 @@ def _create(profile_path,profile_sha,host_sha,expected,plan_sha,output,*,clock=t
         # Exclusive new directory; no reset, reuse, copy, or deletion.
         output.mkdir(mode=0o700,exist_ok=False);sync_dir(parent)
         write_new(output/"creation-plan.json",encode_canonical(review["plan"]));write_new(output/"test-config.json",CONFIG)
+        write_new(output/"lab.lock",b"")
         rows={}
         for lane,(owner,_,store) in SERVICES.items():
             if store is None:continue
@@ -102,11 +103,11 @@ def _create(profile_path,profile_sha,host_sha,expected,plan_sha,output,*,clock=t
                 count,first,latest=conn.execute("SELECT count(*),coalesce(min(number),0),coalesce(max(number),0) FROM lfc_schema_migrations").fetchone()
                 need(type(count) is int and first==(1 if count else 0) and count==latest==entry["expected_migration"] and 0<=count<=1000)
             rows[store]={"owner":owner,"service_version":row["version"],"integrity":"verified","schema_sha256":schema,
-                         "applied_migrations":count,"snapshot_bytes":len(image)}
+                         "applied_migrations":count,"snapshot_bytes":len(image),"snapshot_sha256":sha256(image).hexdigest()}
         need(profile_digest(path)==profile_sha and private_read(host,"state.json",8192)==before and private_read(host,"host-binding.json",4096)==marker
              and journal._existing(state["current"])==(release,manifest))
-        receipt={"schema_version":1,"profile":"test","status":"created-independent-test-ownership-lab","plan_sha256":plan_sha,
+        receipt={"schema_version":2,"profile":"test","status":"created-independent-test-ownership-lab","plan_sha256":plan_sha,
                  "current_sequence":manifest["sequence"],"stores":rows,"existing_data_copied":False,"active_generation_changes":False,
                  "operations_enabled":False,"production_authorized":False}
         write_new(output/"creation-receipt.json",encode_canonical(receipt));sync_dir(output)
-        return {"status":receipt["status"],"receipt_sha256":sha256(encode_canonical(receipt)).hexdigest(),"stores":{n:{k:v for k,v in r.items() if k!="schema_sha256"} for n,r in rows.items()},"created":True,"active_generation_changes":False,"production_authorized":False}
+        return {"status":receipt["status"],"receipt_sha256":sha256(encode_canonical(receipt)).hexdigest(),"stores":{n:{k:v for k,v in r.items() if k not in ("schema_sha256","snapshot_sha256")} for n,r in rows.items()},"created":True,"active_generation_changes":False,"production_authorized":False}
