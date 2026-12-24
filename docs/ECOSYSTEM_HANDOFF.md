@@ -113,3 +113,15 @@ Website31's responsive presentation retains F65/Staff33/Reg28 pins.
 The stable ephemeral TEST normal-watcher changed service bytes under
 one fixed adapter; this is not the next distributable signed native
 cohort or actual Pi/GitHub test.
+
+## Round 3 current native-account checkpoint — Dec 23 Central time
+
+See [exact current native-account development cohort](ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-ACCOUNTS.md).
+F65/Staff36/Reg30/Website34/Owner32, staff Windows31/ordinary
+Android26 and dedicated Master Windows21/Android19 are independently
+reviewed local artifacts. Exact signed local connected witness,
+native attendee and Master earlier-check integration passed.
+Round 2 Pi sequence8 remains unchanged. Persistent owning store/native
+Staff account integration, stable Android signer/no-uninstall physical
+acceptance, actual ULA and separately owner-approved production
+remain gated.
