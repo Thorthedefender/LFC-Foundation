@@ -11,7 +11,8 @@ def enroll_training(gateway,training):
     from lfc_foundation.security import SecretValue
     from staff_system.domain import DomainError
     from .local_staff_gateway import HANDLE,ROLES
-    print("Disposable synthetic accounts only. No real names, passwords, or authenticator entries.",flush=True)
+    persistent=getattr(training,"persistent",False) is True
+    print(("Persistent selected TEST accounts only." if persistent else "Disposable synthetic accounts only.")+" No real names, passwords, or authenticator entries.",flush=True)
     print("This creates a new training invitation with two isolated fixture reviewers. It cannot grant administrative authority.",flush=True)
     if input("Type TRAINING to continue: ")!="TRAINING":return
     handle=input("Training login (test-...): ").strip().lower()
@@ -29,7 +30,7 @@ def enroll_training(gateway,training):
                 print("Password mismatch or too short; no account enrolled.",flush=True);return
             seed=token_bytes(32)
             print("Add a temporary LFC TEST entry to your authenticator (TOTP, SHA1, 6 digits, 30 seconds).",flush=True)
-            print("Do not share or capture the temporary QR or seed. Remove the authenticator entry after testing.",flush=True)
+            print("Do not share or capture the temporary QR or seed. "+("Keep the TEST authenticator entry for later selected sessions." if persistent else "Remove the authenticator entry after testing."),flush=True)
             choice=input("Scan authenticator QR [Enter], or type M for manual seed: ").strip().upper()
             if choice not in ("","M"):
                 print("Training enrollment cancelled.",flush=True);return

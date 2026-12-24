@@ -16,8 +16,9 @@ class FixtureClock:
 
 
 class StaffTraining:
-    def __init__(self,root,scope,key,clock):
+    def __init__(self,root,scope,key,clock,*,persistent=False):
         self.root,self.scope,self.key,self.clock=root,scope,key,clock
+        self.persistent=persistent
 
     def enroll(self,handle,password,seed,code,role):
         from lfc_foundation.config import Config
@@ -34,8 +35,8 @@ class StaffTraining:
             trust=local.trust("windows-staff")
             synthetic=SyntheticAuthority(Config(profile="test"),trust,clock=self.clock)
             authority=StaffAuthority(store,trust,synthetic,clock=self.clock)
-            # These reviewer principals exist only inside this disposable
-            # synthetic store. Their credentials are never on the LAN.
+            # These reviewer principals exist only inside the selected or
+            # disposable synthetic store. Credentials never enter the LAN.
             tokens=[]
             for _ in range(2):
                 subject=new_id()
@@ -49,14 +50,24 @@ class StaffTraining:
 
 
 def start_local_staff(root,scope,tls,serve,*,self_test=False):
-    from lfc_foundation.data import LocalStore,StoreConfig
     from lfc_foundation.security import SecretValue
+    return _start(root,scope,tls,serve,SecretValue(token_bytes(32)),FixtureClock(self_test),persistent=False)
+
+
+def start_selected_staff(stores,scope,tls,serve,*,clock):
+    from .selected_credentials import SelectedCredentialStores
+    if type(stores) is not SelectedCredentialStores:raise ValueError("Selected credential stores required")
+    stores.require_lease()
+    return _start(stores.staff,scope,tls,serve,stores.staff_wrap_key,clock,persistent=True)
+
+
+def _start(root,scope,tls,serve,key,clock,*,persistent):
+    from lfc_foundation.data import LocalStore,StoreConfig
     from staff_system.identity.local_credentials import LocalStaffCredentials
     from staff_system.identity.local_server import LocalCredentialProvider,LocalCredentialServer
     from staff_system.console import ConsoleProvider,ConsoleServer
     from .local_staff_gateway import CLIENTS,check_contracts
     check_contracts()
-    key=SecretValue(token_bytes(32));clock=FixtureClock(self_test)
     credential=serve(LocalCredentialServer(LocalCredentialProvider(root,key,profile="test",clock=clock),tls,profile="test"))
     ports={}
     class OwningStoreIntrospector:
@@ -70,4 +81,4 @@ def start_local_staff(root,scope,tls,serve,*,self_test=False):
         # Owning console only; deliberately no Registration client or proof.
         uri=serve(ConsoleServer(ConsoleProvider(root,trust,OwningStoreIntrospector(client),profile="test",clock=clock),tls,profile="test"))
         ports[client]=int(uri.rsplit(":",1)[1])
-    return (int(credential.rsplit(":",1)[1]),ports,clock),StaffTraining(root,scope,key,clock)
+    return (int(credential.rsplit(":",1)[1]),ports,clock),StaffTraining(root,scope,key,clock,persistent=persistent)

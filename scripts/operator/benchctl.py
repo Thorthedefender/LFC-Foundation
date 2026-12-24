@@ -14,7 +14,7 @@ from bench_preflight import probe
 from bench_profile import load_profile
 
 
-def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None):
+def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False):
     """Construct only fixed typed existing supervisor commands, no shell."""
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
@@ -56,11 +56,15 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         if once:args.append("--once")
         return args
     if mode=="session":
-        if output is None or (tiles and master):
+        if output is None or sum((tiles,master,selected))>1 or (prepare_selected and not selected):
             raise ReleaseError("Separate private account or Master terminal session required")
         args=base+["session","--bind",profile.bind,"--output",str(output),"--lifetime",str(profile.lifetime)]
         for address in profile.clients:args+=["--client",address]
         if tiles:args.append("--tiles")
+        if selected:
+            if profile.migration_sha is None:raise ReleaseError("Reviewed selected TEST credential generation required")
+            args+=["--selected-credential-evidence-sha256",profile.migration_sha]
+            if prepare_selected:args.append("--prepare-selected-training")
         if master:
             if profile.owner_bind is None:raise ReleaseError("Approved local owner inventory and ULA required")
             args+=["--owner-bind-ipv6",profile.owner_bind,"--owner-inventory",str(profile.owner_inventory)]
@@ -130,9 +134,11 @@ def main(argv=None):
     watch=modes.add_parser("watch",help="Signed approved-CI-only test watch; Ctrl-C stops")
     watch.add_argument("--once",action="store_true")
     watch.add_argument("--expected-profile-sha256",help="Exact private profile digest required by persistent TEST user service")
-    session=modes.add_parser("session",help="One bounded disposable connected fixture")
+    session=modes.add_parser("session",help="Bounded disposable, Master or selected persistent TEST session")
     ui=session.add_mutually_exclusive_group()
     ui.add_argument("--tiles",action="store_true");ui.add_argument("--master",action="store_true")
+    ui.add_argument("--selected",action="store_true",help="Persistent selected native TEST accounts, using the profile generation evidence")
+    session.add_argument("--prepare-selected-training",action="store_true",help="With --selected, explicitly prepare free synthetic training data.")
     args=parser.parse_args(argv)
     try:
         profile=load_profile(args.profile,expected_sha=getattr(args,"expected_profile_sha256",None))
@@ -178,6 +184,8 @@ def main(argv=None):
         if args.mode=="session":
             if not sys.stdin.isatty() or not sys.stdout.isatty():
                 raise ReleaseError("Interactive local terminal required")
+            if args.prepare_selected_training and not args.selected:raise ReleaseError("Select persistent TEST mode for preparation")
+            if args.selected and profile.migration_sha is None:raise ReleaseError("Reviewed selected TEST credential generation required")
             if args.master and profile.owner_bind is None:
                 raise ReleaseError("Approved local owner inventory and ULA required")
             # Fresh session trust output path; never replace existing output.
@@ -187,8 +195,9 @@ def main(argv=None):
         cred_stage=(args.candidate,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,args.expected_source_state_sha256) if args.mode=="credential-migration-stage" else None
         cred_verify=(args.candidate,args.expected_generation_evidence_sha256) if args.mode=="credential-generation-verify" else None
         cmd=command(profile,args.mode,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
-                    master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review,credential_stage=cred_stage,credential_verify=cred_verify)
-        if output is not None:print("Disposable session trust output:",output,flush=True)
+                    master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review,credential_stage=cred_stage,credential_verify=cred_verify,
+                    selected=getattr(args,"selected",False),prepare_selected=getattr(args,"prepare_selected_training",False))
+        if output is not None:print(("Selected persistent TEST session trust output:" if args.selected else "Disposable session trust output:"),output,flush=True)
         return run(cmd,cwd=ROOT,check=False).returncode
     except (OSError,ValueError,TypeError,RuntimeError,ReleaseError):
         print("Private TEST operator profile, trust, architecture or requested operation denied.",file=sys.stderr)

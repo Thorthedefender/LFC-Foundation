@@ -141,8 +141,16 @@ def reviewed_pins(args):
 def run(args):
     reviewed=reviewed_pins(args)
     cohort_name="round3-pairing" if reviewed is not None else args.cohort
+    selected_fd=getattr(args,"selected_context_fd",None)
+    selected=selected_fd is not None
+    prepare_selected=getattr(args,"prepare_selected_training",False)
+    if prepare_selected and not selected:raise ValueError("Selected TEST context required")
+    if selected and (reviewed is None or args.self_test or args.tiles or args.owner_service is None or
+                     args.owner_bind_ipv6 or args.owner_inventory is not None or
+                     getattr(args,"supervisor_status_fd",None) is not None or getattr(args,"supervisor_wake_fd",None) is not None):
+        raise ValueError("Separate selected native TEST account session requires complete reviewed cohort and local terminal")
     owner_binding=None
-    if args.owner_service is not None:
+    if args.owner_service is not None and not selected:
         if args.tiles:raise ValueError("Master enrollment/proof display is SSH terminal only, never browser tiles.")
         if args.self_test:
             if args.owner_bind_ipv6 or args.owner_inventory:raise ValueError("Self-test generates disposable owner keys; no real inventory.")
@@ -170,7 +178,8 @@ def run(args):
     else:
         if args.windows_paired_probe or args.android_jar or args.android_paired_probe or not args.bind or not args.client or args.output is None or not sys.stdin.isatty() or not sys.stdout.isatty():
             raise ValueError("Explicit private bind/client allowlist, new output and interactive local terminal required.")
-        binding=(args.bind,tuple(args.client),args.lifetime,False)
+        loopback=selected and args.bind=="127.0.0.1" and tuple(args.client)==("127.0.0.1",)
+        binding=(args.bind,tuple(args.client),args.lifetime,loopback)
     attendance=cohort_name in ("round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
     identity=cohort_name in ("round2-identity","round2-level0","round2-attendance","round2-wake","round2-department","round2-role","round3-pairing")
     current=cohort_name!="legacy"
@@ -194,7 +203,7 @@ def run(args):
         for name,digest in foundation.items():stage(args.foundation/name,digest,candidate/name)
         for name,digest in providers.items():
             path=stage(getattr(args,name),(digest,WEBSITE_ROUND2) if name=="website" and not current else digest,work/(name+".pyz"));sys.path.insert(0,str(path))
-        if args.owner_service is not None:
+        if args.owner_service is not None and not selected:
             path=stage(args.owner_service,owner_digest,work/"owner.pyz");sys.path.insert(0,str(path))
             from importlib.resources import files
             from lfc_owner.consume_pin import parse_pin,verify_pin
@@ -208,6 +217,21 @@ def run(args):
             local_attendee=eligible(reviewed)
             from native_bench.local_staff_pin import eligible as staff_eligible
             local_staff=staff_eligible(reviewed)
+        if selected:
+            if not local_staff or not local_attendee:raise ValueError("Exact selected local account contracts required")
+            from website.bootstrap import verified_foundation
+            from native_bench.selected_credentials import open_selected_credentials
+            from native_bench.selected_account_providers import build_selected_accounts
+            from native_bench.selected_account_terminal import selected_menu
+            with verified_foundation(candidate):
+                stores=open_selected_credentials(selected_fd,args.foundation,{"staff":args.staff,"reg":args.reg,
+                    "website":args.website,"owner-service":args.owner_service})
+                if prepare_selected:
+                    print("Prepare or resume a synthetic free training event in the selected TEST databases.",flush=True)
+                    if input("Type SELECTED-TEST to continue: ")!="SELECTED-TEST":return
+                with build_selected_accounts(root,stores,binding,prepare=prepare_selected) as state:
+                    selected_menu(state["gateway"],args.output.absolute(),state["staff_training"])
+            return
         with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=cohort_name in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=cohort_name in ("round2-department","round2-role","round3-pairing"),role_cohort=cohort_name in ("round2-role","round3-pairing"),local_attendee=local_attendee,local_staff=local_staff,staff_self_test=args.self_test) as state:
             state["pairing_cohort"]=cohort_name=="round3-pairing"
             if reviewed is not None:state["reviewed_provider_versions"]={name:row["version"] for name,row in reviewed["providers"].items()}
@@ -242,8 +266,15 @@ if __name__=="__main__":
     p.add_argument("--reviewed-manifest-sha256");p.add_argument("--reviewed-key-hex");p.add_argument("--reviewed-host-platform")
     p.add_argument("--owner-service",type=Path);p.add_argument("--owner-bind-ipv6");p.add_argument("--owner-inventory",type=Path)
     p.add_argument("--owner-candidate-inventory",type=Path)
+    p.add_argument("--selected-context-fd",type=int,help="Inherited sealed selected TEST credential context only.")
+    p.add_argument("--prepare-selected-training",action="store_true",help="Explicitly prepare selected synthetic free training scope.")
     p.add_argument("--supervisor-status-fd",type=int,help="Inherited sealed local supervisor context only.")
     p.add_argument("--supervisor-wake-fd",type=int,help="Distinct inherited purpose-sealed wake context only.")
     for option in ("promotion-baseline","promotion-baseline-key","promotion-candidate","promotion-candidate-key"):p.add_argument("--"+option,type=Path)
-    try:run(p.parse_args())
+    arguments=p.parse_args()
+    try:run(arguments)
     except KeyboardInterrupt:pass
+    except (ValueError,OSError):
+        if arguments.selected_context_fd is None:raise
+        print("Selected TEST account session unavailable. Check exact generation evidence and local training preparation.",file=sys.stderr,flush=True)
+        raise SystemExit(2) from None

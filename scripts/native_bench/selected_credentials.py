@@ -26,6 +26,13 @@ class SelectedCredentialStores:
     staff: Path
     reg: Path
     staff_wrap_key: object = field(repr=False)
+    fixture_tag_key: object = field(repr=False)
+    badge_signing_key: object = field(repr=False)
+    _host: Path = field(repr=False)
+    _lease_fd: int = field(repr=False)
+
+    def require_lease(self):
+        _lease(self._host, self._lease_fd)
 
 
 def _lease(root, fd):
@@ -89,7 +96,10 @@ def _selected(root, cache, key, host, binding, release, evidence, lease, provide
         # This is TEST-only; generation recovery must retain its existing key.
         prk = hmac_digest(bytes.fromhex(evidence), raw, "sha256")
         wrap = hmac_digest(prk, b"LFC TEST selected staff TOTP wrapping v1\x01", "sha256")
-        return manifest, SelectedCredentialStores(staff, reg, SecretValue(wrap))
+        scope_tag = hmac_digest(prk, b"LFC TEST selected training plan integrity v1\x01", "sha256")
+        badge = hmac_digest(prk, b"LFC TEST selected training badge signing v1\x01", "sha256")
+        return manifest, SelectedCredentialStores(staff, reg, SecretValue(wrap),
+                                                 SecretValue(scope_tag), SecretValue(badge), root, lease)
 
 
 @contextmanager
