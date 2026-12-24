@@ -156,3 +156,9 @@ separately digest-pinned review plan, signed preview and explicit inert
 stage. Exact original anchor and current/target trust are preserved;
 separate independent generation review and ordinary watcher selection
 remain required. This is local development, not actual Pi/CI acceptance.
+
+[021.50](transactions/021.50-RECOVERY_REVIEW_PROFILE_EXPORT.md) adds
+exclusive local plan/profile export after complete signed approved-channel
+inert generation verification. Original anchor/CI/profile remain exact;
+the owner independently reviews the new profile and separately configures
+the ordinary watcher. Local TEST only; no actual Pi/CI or production claim.

@@ -20,7 +20,7 @@ from test_ci_gate import POLICY,Reader
 from lfc_foundation.values import encode_canonical
 import connected_bench_supervisor as cli
 
-def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False,via_dashboard_delivery=None):
+def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False,via_dashboard_delivery=None,before_activate=None):
     parent=s.root.parent;keys=parent/"keys";public=(keys/"release-ed25519.pub").read_bytes();p256=(keys/"native-p256.pub").read_bytes()
     journal=_ExistingJournal(s.host,s.cache.key,HOST,lambda:epoch)
     prior,_=journal._existing(journal.state()["current"]);expected=manifest_at(prior)
@@ -110,6 +110,7 @@ def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False
                     p256=p256,p256_sha=digest(p256),policy=policy,policy_sha=digest(policy),evidence=evidence,
                     evidence_signature=(signed/"ci-evidence.ed25519").read_bytes(),reader=Reader(),confirm_test_generation=True)
     eid=proof["generation_evidence_sha256"]
+    exported=before_activate(s,expected,target_sha,eid) if before_activate is not None else None
     policy_file=s.root/"watcher-v3-policy.json";policy_file.write_bytes(policy);policy_file.chmod(0o600)
     argv=[str(ROOT/"scripts/connected_bench_supervisor.py"),"--cache",str(s.cache.root),"--host-root",str(s.host),
           "--trusted-key",str(s.public),"--trusted-key-sha256",digest(public),"--host-platform",HOST,"watch","--once",
@@ -119,7 +120,21 @@ def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False
     def watch(extra):
         with patch.object(cli,"GitHubReleaseSource",return_value=s.source),patch.object(cli,"ReadOnlyActions",return_value=Reader()),patch.object(sys,"argv",argv+extra):
             return cli.main()
-    assert watch(old+new)==0
+    if exported is None:
+        assert watch(old+new)==0
+    else:
+        # Actual exported profile enters the unchanged typed watcher command.
+        from bench_profile import load_profile,profile_digest
+        import benchctl
+        profile=load_profile(exported)
+        assert profile.migration_sha==s.evidence and profile.recovery_sha==eid
+        def invoke_profile(args,**kw):
+            idx=args.index(str(ROOT/"scripts/connected_bench_supervisor.py"))
+            with patch.object(cli,"GitHubReleaseSource",return_value=s.source),patch.object(cli,"ReadOnlyActions",return_value=Reader()),patch.object(sys,"argv",args[idx:]):
+                rc=cli.main()
+            return CompletedProcess(args,rc)
+        with patch.object(benchctl,"run",side_effect=invoke_profile):
+            assert benchctl.main(["--profile",str(exported),"watch","--once","--expected-profile-sha256",profile_digest(exported)])==0
     selected,_=journal._existing(journal.state()["current"]);assert manifest_at(selected)==target_sha
     result=verify_committed(s.host,s.cache.root,s.cache.key,HOST,selected,s.evidence,eid)
     assert result["committed"] and result["source_generation"]==s.generation

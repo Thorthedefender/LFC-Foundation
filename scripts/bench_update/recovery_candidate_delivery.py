@@ -16,7 +16,7 @@ from .cache import GitHubBenchCache
 from .github_source import Asset
 from .operator_status import _locked
 from .credential_migration_preview import _pins
-from .recovery_generation_stage import V3_TARGET,V3_COMMITS,_candidate,stage
+from .recovery_generation_stage import V3_TARGET,V3_COMMITS,_candidate,stage,verify_staged
 from .recovery_migration_preview import preview
 from .generation_validation import _sha
 
@@ -87,3 +87,11 @@ def stage_cached(root,cache,expected_current,anchor,expected_target,expected_con
         return stage(root,cache.root,cache.key,cache.host,candidate,expected_current,anchor,expected_target,expected_continuity,
                      p256=p256,p256_sha=p256_sha,policy=policy,policy_sha=policy_sha,evidence=evidence,evidence_signature=signature,
                      reader=reader,confirm_test_generation=True,clock=cache.clock)
+
+def verify_cached(root,cache,expected_current,anchor,expected_target,expected_evidence,*,p256,p256_sha,policy,policy_sha,reader):
+    """Reverify an exact inert generation from the complete approved channel."""
+    _require(_sha(expected_evidence))
+    with complete_candidate(cache,expected_target,p256=p256,p256_sha=p256_sha,policy=policy,policy_sha=policy_sha,reader=reader) as (candidate,evidence,signature):
+        return verify_staged(root,cache.root,cache.key,cache.host,candidate,expected_current,anchor,expected_target,expected_evidence,
+                             p256=p256,p256_sha=p256_sha,policy=policy,policy_sha=policy_sha,evidence=evidence,evidence_signature=signature,
+                             reader=reader,clock=cache.clock)
