@@ -169,3 +169,10 @@ original proven ARM313 wheels and current37/v3 recipe inputs. The original
 delivered kits are immutable. Actual combined local TEST validation and
 x64 semantic signed ARM input checks do not confer physical or production
 approval. See the updated physical runbook for the owner acceptance gates.
+
+[021.52](transactions/021.52-RECOVERY_REGISTERED_MASTER_STATUS.md) verifies the
+separate registered Master read-only status and optional diagnostics lane
+against the exact selected recovery profile. The registered owner service
+must run from the independently verified identical retained cache release,
+not from within the host data root; no root guard is relaxed. Physical
+private ULA and device acceptance remain separate.

@@ -424,3 +424,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.50 — separately reviewed recovery profile export:** [Exact approved-channel inert re-verification and exclusive profile export](docs/transactions/021.50-RECOVERY_REVIEW_PROFILE_EXPORT.md). Short typed local operator commands create the pinned review plan and separate strict schema-2 profile; no existing profile edit or service activation.
 
 **021.51 — six-stage TEST preparation:** [Exact reviewed local cohort and combined witness](docs/transactions/021.51-SIX_STAGE_RECOVERY_PREPARATION.md). Separate fresh physical preparation retains the original source/anchor and wheelhouse; current37 same-artifact rollback/recovery, then independent v3 account recovery. No real CI, physical acceptance or production implied.
+
+**021.52 — registered Master on selected recovery TEST host:** [Read-only status relay and exact scoped diagnostics compatibility](docs/transactions/021.52-RECOVERY_REGISTERED_MASTER_STATUS.md). The registered service runs from the independently verified disjoint retained cache release; the host data root guard, profile and current journal remain intact.
