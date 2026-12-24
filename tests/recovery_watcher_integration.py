@@ -20,13 +20,14 @@ from test_ci_gate import POLICY,Reader
 from lfc_foundation.values import encode_canonical
 import connected_bench_supervisor as cli
 
-def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False,via_dashboard_delivery=None,before_activate=None):
+def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False,via_dashboard_delivery=None,before_activate=None,sequence=None):
     parent=s.root.parent;keys=parent/"keys";public=(keys/"release-ed25519.pub").read_bytes();p256=(keys/"native-p256.pub").read_bytes()
     journal=_ExistingJournal(s.host,s.cache.key,HOST,lambda:epoch)
     prior,_=journal._existing(journal.state()["current"]);expected=manifest_at(prior)
     source_files=[s.generation/n/(n+".sqlite3") for n in ("staff","reg","website")]
     before=[sha256(p.read_bytes()).hexdigest() for p in source_files]
-    target=parent/"watcher-v3-candidate";seq=journal.state()["highwater"]+1
+    target=parent/"watcher-v3-candidate";seq=journal.state()["highwater"]+1 if sequence is None else sequence
+    assert type(seq) is int and seq>journal.state()["highwater"]
     assemble(recipe,target,CHANNEL,HOST,seq,test_ed25519_key=keys/"release-ed25519.seed",
              test_ed25519_public_sha256=digest(public),test_p256_key=keys/"native-p256.scalar",test_p256_public_sha256=digest(p256))
     target_sha=manifest_at(target);policy=encode_canonical(POLICY);review=parent/"watcher-v3-review";signed=parent/"watcher-v3-ci"

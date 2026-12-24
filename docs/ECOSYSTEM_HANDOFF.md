@@ -257,3 +257,12 @@ account gateway, with final fresh identity/role/profile/receipt/badge
 checks respecting the real 429 attempt budget. Native Windows PR42 and
 Android PR44 are test/docs-only evidence; exact Windows33 and Android29
 artifact source pins remain unchanged. Physical installations are separate.
+
+[021.60](transactions/021.60-OWNER37-ADDITIVE-PHYSICAL-COMPANION.md)
+records the separate additive Owner37 companion, exact source-only
+checkpoint at prior host tree `bdc439071eb6b3a3fe467cdab0efd32cbd2bd78f` and
+immutable original artifacts. All eight exact ARM313 signed admissions,
+both new-stage x64 semantic simulations, and standard 1–7 / alternate
+1/2/3/6/7/8 local signed sequences passed. The one-shot rehearsal is
+never rearmed on one host. Physical testing needs a separately composed
+fresh directory and owner-approved signing/publication/CI/device setup.
