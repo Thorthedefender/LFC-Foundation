@@ -286,3 +286,12 @@ relay and exclusive independently pinned registered plan export. Three
 distinct status/report/store authorities and exact owning generation
 metadata are required; no native scope, listener installation, database
 operation, physical kit or production change follows from this export.
+
+[021.64](transactions/021.64-SELECTED-OWNER38-STORE-INVENTORY-WITNESS.md)
+records exact Master Owner38 development service `2cb9a5c2b4e7345f3d8e8511d187b686edc7ab9e`,
+package SHA-256 `0e486434afd7ac719ccb95d6b1f5b396e5096caf504896b2a96525f417da9332`.
+Actual selected signed host and independent plan/relay plus both registered
+P-256/MFA inventory client scopes passed; no raw records, operations/live
+health, selected store/journal modification or physical change. Prior
+Owner37, Master Windows23, Android21 and physical companion stay exact;
+new native UI and exact new package review are separate.
