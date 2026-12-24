@@ -416,3 +416,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.46 — complete approved recovery delivery:** [Full signed receipt/CI cache preview and reviewed inert stage](docs/transactions/021.46-APPROVED_RECOVERY_CACHE_DELIVERY.md). Actual signed local approved-channel simulation, exact manifest/evidence/continuity denials, actual CLI stage and automatic watcher activation; no user-device or physical delivery claimed.
 
 **021.47 — reviewed recovery operator profile:** [Strict new profile version and GUI selected-generation verification](docs/transactions/021.47-RECOVERY_OPERATOR_PROFILE.md). Both recovery evidence digests persist through the approved watcher/service plan and selected session commands without rewriting the existing profile or installing a service.
+
+**021.48 — typed reviewed recovery delivery:** [Short profile-driven cache preview and stage](docs/transactions/021.48-PROFILE_RECOVERY_DELIVERY.md). Actual local signed approved-channel rehearsal and ordinary watcher activation passed; dashboard confirmation and real no-SSH/USB Pi acceptance remain separate.
