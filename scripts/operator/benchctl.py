@@ -131,6 +131,13 @@ def main(argv=None):
             lab_command.add_argument("--expected-backup-key-sha256",required=True)
             lab_command.add_argument("--output-dir",type=Path,required=True)
             lab_command.add_argument("--confirm-isolated-test-restore",action="store_true",required=True)
+    lab_export=modes.add_parser("database-lab-dashboard-plan-export",help="Exclusive private exact-current local TEST lab dashboard plan")
+    database_lab_arguments(lab_export)
+    lab_export.add_argument("--workspace",type=Path,required=True)
+    lab_export.add_argument("--output-plan",type=Path,required=True)
+    lab_export.add_argument("--backup-key",type=Path)
+    lab_export.add_argument("--expected-backup-key-sha256")
+    lab_export.add_argument("--confirm-local-test-lab-plan",action="store_true",required=True)
     modes.add_parser("rollback-rehearsal-status",help="Read local TEST rollback rehearsal evidence, never activate")
     rehearsal=modes.add_parser("arm-rollback-rehearsal",help="Arm one exact local TEST rollback fault after real health; never approve or activate")
     rehearsal.add_argument("--expected-current-manifest-sha256",required=True)
@@ -186,6 +193,8 @@ def main(argv=None):
     dashboard.add_argument("--expected-lab-host-binding-sha256")
     dashboard.add_argument("--database-lab-key",type=Path,help="Optional private TEST backup key; never shown in browser")
     dashboard.add_argument("--expected-lab-key-sha256")
+    dashboard.add_argument("--database-lab-review-plan",type=Path)
+    dashboard.add_argument("--expected-lab-review-plan-sha256")
     def relay_arguments(relay):
         relay.add_argument("--expected-profile-sha256",required=True)
         relay.add_argument("--status-config",required=True,type=Path)
@@ -356,6 +365,11 @@ def main(argv=None):
                   args.expected_plan_sha256,args.expected_receipt_sha256,args.lab_dir)
             result=inspect(*base) if args.mode=="database-lab-inspect" else rehearse(*base,key_path=args.backup_key,key_sha=args.expected_backup_key_sha256,output=args.output_dir)
             print(json.dumps(result,sort_keys=True));return 0
+        if args.mode=="database-lab-dashboard-plan-export":
+            from profile_database_lab_plan import export
+            result=export(args.profile,args.expected_profile_sha256,args.expected_host_binding_sha256,args.expected_current_manifest_sha256,
+                          args.workspace,args.output_plan,args.backup_key,args.expected_backup_key_sha256)
+            print(json.dumps(result,sort_keys=True));return 0
         if args.mode=="rollback-rehearsal-status":
             from bench_update.rollback_rehearsal import status as rehearsal_status
             result=rehearsal_status(profile.bench_root/"host",profile.bench_root/"cache",profile.trusted.read_bytes(),profile.host_platform)
@@ -389,7 +403,8 @@ def main(argv=None):
             return run_dashboard(args.profile,profile,recovery_plan_path=args.recovery_review_plan,
                                  recovery_plan_sha=args.expected_recovery_review_plan_sha256,lab_workspace=args.database_lab_workspace,
                                  lab_profile_sha=args.expected_lab_profile_sha256,lab_host_sha=args.expected_lab_host_binding_sha256,
-                                 lab_key_path=args.database_lab_key,lab_key_sha=args.expected_lab_key_sha256)
+                                 lab_key_path=args.database_lab_key,lab_key_sha=args.expected_lab_key_sha256,
+                                 lab_plan_path=args.database_lab_review_plan,lab_plan_sha=args.expected_lab_review_plan_sha256)
         output=None
         if args.mode=="session":
             if not sys.stdin.isatty() or not sys.stdout.isatty():

@@ -243,7 +243,12 @@ class DashboardTests(unittest.TestCase):
         with patch.object(benchctl,"load_profile",return_value=profile),patch.object(benchctl,"probe",return_value={"candidate_host_platform":profile.host_platform}),patch.object(benchctl.sys.stdin,"isatty",return_value=True),patch.object(benchctl.sys.stdout,"isatty",return_value=True),patch.object(profile_dashboard,"run_dashboard",return_value=0) as launch:
             self.assertEqual(benchctl.main(args),0)
             launch.assert_called_once_with(Path("/tmp/private-profile"),profile,recovery_plan_path=None,recovery_plan_sha=None,
-                lab_workspace=Path("/tmp/private-labs"),lab_profile_sha="1"*64,lab_host_sha="2"*64,lab_key_path=Path("/tmp/private-key"),lab_key_sha="3"*64)
+                lab_workspace=Path("/tmp/private-labs"),lab_profile_sha="1"*64,lab_host_sha="2"*64,lab_key_path=Path("/tmp/private-key"),lab_key_sha="3"*64,lab_plan_path=None,lab_plan_sha=None)
+            launch.reset_mock()
+            self.assertEqual(benchctl.main(["--profile","/tmp/private-profile","dashboard","--database-lab-review-plan","/tmp/plan.json","--expected-lab-review-plan-sha256","4"*64]),0)
+            launch.assert_called_once_with(Path("/tmp/private-profile"),profile,recovery_plan_path=None,recovery_plan_sha=None,
+                lab_workspace=None,lab_profile_sha=None,lab_host_sha=None,lab_key_path=None,lab_key_sha=None,lab_plan_path=Path("/tmp/plan.json"),lab_plan_sha="4"*64)
+
 
     def test_lab_feature_explicit_review_and_no_stale_rows(self):
         self.login();self.assertNotIn("Independent TEST database lab",self.call()[1]);self.assertEqual(self.post("lab-review")[0],400)

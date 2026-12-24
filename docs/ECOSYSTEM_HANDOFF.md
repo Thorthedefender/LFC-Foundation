@@ -325,3 +325,11 @@ signed host authenticated desktop/mobile Chromium review/cancel/create/
 inspect/encrypted isolated restore passed with unchanged source and
 journal. Default dashboard unchanged; no active import, production or
 physical acceptance. No browser Master control.
+
+[021.68](transactions/021.68-EXACT-LOCAL-TEST-LAB-DASHBOARD-PLAN.md)
+adds exclusive local exact-current lab dashboard plan export and
+shorter pinned launch. Review binds profile/host/manifest and workspace
+filesystem identity, optional pre-existing TEST key; revalidate on every
+lab action. Actual signed selected desktop/mobile plan revocation and
+create/inspect/restore proof passed with no stale results or source
+changes. No key generation, physical kit alteration or production.

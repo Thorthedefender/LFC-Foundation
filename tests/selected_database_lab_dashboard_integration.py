@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest.mock import patch
-import sys
+import sys,json,subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"src"),str(ROOT/"scripts"),str(ROOT/"scripts/operator"),str(ROOT/"tests")]
@@ -31,7 +31,22 @@ def gui(s,active,eid,chrome):
     with TemporaryDirectory(prefix="lfc-lab-gui-") as td,sync_playwright() as pw:
         parent=Path(td);workspace=parent/"labs";workspace.mkdir(mode=0o700)
         key=parent/"synthetic.key";key.write_bytes(bytes(range(32)));key.chmod(0o600)
-        controller=ProfileController(profile,load_profile(profile),lab_workspace=workspace,lab_profile_sha=digest(profile),lab_host_sha=digest(marker),lab_key_path=key,lab_key_sha=digest(key))
+        from generation_activation_integration import manifest_at
+        plan=parent/"lab-plan.json"
+        args=[sys.executable,"-E",str(ROOT/"scripts/operator/benchctl.py"),"--profile",str(profile),"database-lab-dashboard-plan-export",
+              "--expected-profile-sha256",digest(profile),"--expected-host-binding-sha256",digest(marker),"--expected-current-manifest-sha256",manifest_at(active),
+              "--workspace",str(workspace),"--output-plan",str(plan),"--backup-key",str(key),"--expected-backup-key-sha256",digest(key),"--confirm-local-test-lab-plan"]
+        wrong=args.copy();wrong[wrong.index("--expected-backup-key-sha256")+1]="0"*64
+        assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2 and not plan.exists()
+        wrong=args.copy();wrong[wrong.index("--output-plan")+1]=str(workspace/"never-plan.json")
+        assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2 and not (workspace/"never-plan.json").exists()
+        exported=json.loads(subprocess.run(args,capture_output=True,check=True,timeout=45).stdout)
+        assert exported["plan_sha256"]==digest(plan) and exported["backup_restore_configured"] and not exported["activation_authorized"]
+        assert subprocess.run(args,capture_output=True,timeout=45).returncode==2
+        controller=ProfileController(profile,load_profile(profile),lab_plan_path=plan,lab_plan_sha=exported["plan_sha256"])
+        try:ProfileController(profile,load_profile(profile),lab_plan_path=plan,lab_plan_sha="0"*64);raise AssertionError("wrong plan accepted")
+        except ValueError:pass
+        except RuntimeError:pass
         with Dashboard(controller) as server:
             thread=Thread(target=server.serve_forever,daemon=True);thread.start()
             try:
@@ -56,11 +71,15 @@ def gui(s,active,eid,chrome):
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 for hidden in (str(s.root),str(workspace),str(key),s.evidence,eid):assert hidden not in page.content()
                 assert len(list(workspace.glob("lab-*/creation-receipt.json")))==1 and len(list(workspace.glob("proof-*/recovery-receipt.json")))==1
+                plan_before=plan.read_bytes();plan.write_bytes(plan_before+b" ")
+                page.reload();assert "Latest verified lab:" not in page.content()
+                page.get_by_role("button",name="Review new empty databases").click();assert "Create new empty TEST lab" not in page.content()
+                plan.write_bytes(plan_before)
                 page.get_by_role("button",name="Sign out").click();expect(page.get_by_label("One-time code")).to_be_visible()
                 context.close();browser.close()
             finally:server.shutdown();thread.join(5)
     assert before=={p:digest(p) for p in watched}
-    print("PASS: actual signed selected host authenticated desktop/mobile lab review/create/read-only inspect/encrypted restore GUI, cancel and source bytes unchanged",flush=True)
+    print("PASS: actual exact local lab plan export, plan revocation, authenticated desktop/mobile review/create/inspect/encrypted restore and source bytes unchanged",flush=True)
 
 
 if __name__=="__main__":
