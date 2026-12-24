@@ -358,3 +358,9 @@ continuation, with both links required, explicit pending-journal proof,
 and no generic chain or direct original-v3 skip. Signed local rollback,
 replay, restart and browser/native continuity reuse the existing v3 and
 frozen v2 databases. Earlier delivered preparations remain immutable.
+
+[021.72](transactions/021.72-OWNER38-STANDARD-AND-ARM-ADMISSION.md)
+records exact standard 1/2/3/4/5/6/7/9 local activation/restart and no
+rearm after stage4; independent signed ARM313 stage9/10 admission with
+actual x64 semantics does not imply ARM runtime or physical readiness.
+No changed older preparation or real CI/publication.

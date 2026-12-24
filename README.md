@@ -464,3 +464,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.70 — exact Owner38 successor preview:** [Independent selected TEST proof](docs/transactions/021.70-EXACT-OWNER38-SUCCESSOR-PREVIEW.md). Exact current Owner37 and linked original v3, signed Master38/Windows24/Android22 candidate with independently verified receipts/CI evidence; direct v3 skip denied, read-only review only. No activation or physical kit change.
 
 **021.71 — explicit Owner38 same-generation continuation:** [Exact signed selected TEST proof](docs/transactions/021.71-EXPLICIT-OWNER38-SAME-GENERATION.md). Fixed Owner37 predecessor and immutable original v3 anchor; preserve databases, exact rollback/replay/restart, independently verified registered inventory scopes, no generic chain, direct skip or physical kit change.
+
+**021.72 — standard Owner38 route and ARM313 input gate:** [Exact local evidence](docs/transactions/021.72-OWNER38-STANDARD-AND-ARM-ADMISSION.md). Standard signed 1/2/3/4/5/6/7/9 route preserves consumed rollback marker and owning stores; both stage 9/10 ARM313 admission checks passed independently with x64 semantics only, not physical runtime.
