@@ -31,7 +31,7 @@ DENIED="Action unavailable or denied. Refresh verified status."
 
 class ProfileController:
     """Same typed commands and signed profile used by the terminal."""
-    def __init__(self,path,profile,*,recovery_plan_path=None,recovery_plan_sha=None):
+    def __init__(self,path,profile,*,recovery_plan_path=None,recovery_plan_sha=None,lab_workspace=None,lab_profile_sha=None,lab_host_sha=None,lab_key_path=None,lab_key_sha=None):
         self.path=Path(path).absolute()
         self.profile=profile
         if (recovery_plan_path is None)!=(recovery_plan_sha is None):
@@ -39,6 +39,29 @@ class ProfileController:
         self.recovery_plan_path=recovery_plan_path
         self.recovery_plan_sha=recovery_plan_sha
         if recovery_plan_path is not None:self._recovery_plan()
+        self.lab_panel=None
+        supplied=(lab_workspace,lab_profile_sha,lab_host_sha)
+        if any(x is not None for x in (*supplied,lab_key_path,lab_key_sha)):
+            if not all(x is not None for x in supplied):raise ReleaseError("Exact independent TEST lab launch review required")
+            from profile_database_lab import LabPanel
+            self.lab_panel=LabPanel(self.path,profile,*supplied,key_path=lab_key_path,key_sha=lab_key_sha)
+
+    def lab_preview(self):
+        self._ready()
+        return self.lab_panel.review_create(self.stores()["current_manifest_sha256"])
+
+    def lab_create(self,review):
+        self._ready()
+        return self.lab_panel.confirm_create(review)
+
+    def lab_inspect(self):
+        return self.lab_panel.inspect_latest()
+
+    def lab_recovery_preview(self):
+        return self.lab_panel.review_recovery()
+
+    def lab_recovery(self,review):
+        return self.lab_panel.confirm_recovery(review)
 
     def _profile(self):
         current=load_profile(self.path)
@@ -149,7 +172,7 @@ def _stamp(value):
     except (TypeError,ValueError,OverflowError,OSError):return "Unavailable"
 
 
-def render(controller,csrf,*,message="",section="status",review=None,recovery_review=None):
+def render(controller,csrf,*,message="",section="status",review=None,recovery_review=None,lab_review=None,lab_result=None):
     token=f"<input type='hidden' name='csrf' value='{_text(csrf)}'>"
     def button(action,label):return f"<form method='post' action='/action'>{token}<input type='hidden' name='action' value='{action}'><button>{label}</button></form>"
     result=_show(controller,"status")
@@ -197,6 +220,18 @@ def render(controller,csrf,*,message="",section="status",review=None,recovery_re
             service+=button("stop-watcher","Stop watcher")
     else:
         service+="<p>Exact reviewed user service unavailable. One-time local setup remains separate.</p>"
+    lab_html=""
+    if getattr(controller,"lab_panel",None) is not None:
+        lab_html="<section class='tile'><h2>Independent TEST database lab</h2><p>Create only new empty owning stores in an independently reviewed private lab. No current records copied or activated.</p>"+button("lab-review","Review new empty databases")
+        if lab_result:
+            lab_html+="<p>Latest verified lab: "+_text(lab_result["lab"])+"</p><dl>"+''.join("<dt>"+_text(k)+"</dt><dd>"+_text(v["owner"])+" · Migration "+_text(v["applied_migrations"])+" · "+_text(v["snapshot_bytes"])+" bytes</dd>" for k,v in sorted(lab_result["stores"].items()))+"</dl>"+button("lab-inspect","Recheck read-only lab")
+            if getattr(controller.lab_panel,"key_path",None) is not None:lab_html+=button("lab-recovery-review","Review encrypted backup and isolated restore")
+        if lab_review:
+            if lab_review["kind"]=="create":
+                lab_html+="<p>Review current sequence "+_text(lab_review["sequence"])+" and three new empty stores. No overwrite or activation.</p><dl>"+''.join("<dt>"+_text(k)+"</dt><dd>"+_text(v["service_version"])+" · migration "+_text(v["expected_migration"])+"</dd>" for k,v in sorted(lab_review["stores"].items()))+"</dl><p>Plan SHA-256: <code>"+_text(lab_review["plan_sha256"])+"</code></p>"+button("lab-confirm","Create new empty TEST lab")
+            else:lab_html+="<p>Review backup and isolated restore of "+_text(lab_review["lab"])+". No active data import.</p><p>Source receipt SHA-256: <code>"+_text(lab_review["receipt_sha256"])+"</code></p>"+button("lab-recovery-confirm","Verify encrypted backup and isolated restore")
+            lab_html+=button("cancel","Cancel review")
+        lab_html+="</section>"
     details=""
     if section=="stores":
         details=store_status_panel(_show(controller,"stores"))
@@ -217,7 +252,7 @@ def render(controller,csrf,*,message="",section="status",review=None,recovery_re
         "<section class='tile'><h2>Persistent watcher</h2>"+service+"</section>"+
         "<section class='tile'><h2>Database stores</h2><p>Inspect owning synthetic store continuity.</p><a class='button' href='/stores'>Verify store status</a></section>"+
         "<section class='tile'><h2>Update logs</h2><p>Bounded, redacted UTC outcome reports.</p><a class='button' href='/reports'>View reports</a></section>"+
-        "<section class='tile'><h2>Local operator</h2><p>Separate account pairing and Master terminal sessions use the reviewed profile. No browser owner control. Closing this dashboard never stops the watcher.</p>"+button("signout","Sign out")+"</section></div>"+details)
+        "<section class='tile'><h2>Local operator</h2><p>Separate account pairing and Master terminal sessions use the reviewed profile. No browser owner control. Closing this dashboard never stops the watcher.</p>"+button("signout","Sign out")+"</section>"+lab_html+"</div>"+details)
 
 
 class Dashboard(HTTPServer):
@@ -226,6 +261,7 @@ class Dashboard(HTTPServer):
         self.access=LocalAccess(clock=clock)
         self.review=None
         self.recovery_review=None
+        self.lab_review=None;self.lab_result=None
         self.message=""
         super().__init__(("127.0.0.1",0),DashboardHandler)
         self.authority=f"127.0.0.1:{self.server_port}";self.origin="http://"+self.authority
@@ -244,8 +280,12 @@ class Dashboard(HTTPServer):
         self.recovery_review=None
         return None
 
+    def active_lab_review(self):
+        if self.lab_review and self.clock()<self.lab_review[1]:return self.lab_review[0]
+        self.lab_review=None;return None
+
     def clear_reviews(self):
-        self.review=self.recovery_review=None
+        self.review=self.recovery_review=self.lab_review=None
 
 
 class DashboardHandler(TileHandler):
@@ -255,8 +295,11 @@ class DashboardHandler(TileHandler):
         s=self.server
         if not s.access.active(self._cookie()):
             return self._reply(200,login_page()) if self.path=="/" else self._reply(403)
+        if s.lab_result is not None:
+            s.lab_result=_show(s.controller,"lab_inspect")
+            if s.lab_result is None:s.message=DENIED
         return self._reply(200,render(s.controller,s.access.csrf,message=s.message,section=self.path[1:],
-                                      review=s.active_review(),recovery_review=s.active_recovery_review()))
+                                      review=s.active_review(),recovery_review=s.active_recovery_review(),lab_review=s.active_lab_review(),lab_result=s.lab_result))
 
     def do_POST(self):
         if not self._local(post=True):return self._reply(403)
@@ -270,7 +313,7 @@ class DashboardHandler(TileHandler):
         if set(form)!={"action","csrf"} or not a.consume(self._cookie(),form["csrf"]):return self._reply(403)
         action=form["action"]
         if action=="signout":
-            s.clear_reviews();s.message="";a.sign_out()
+            s.clear_reviews();s.lab_result=None;s.message="";a.sign_out()
             return self._reply(303,cookie="lfc_local=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",redirect="/")
         if action=="refresh":s.clear_reviews();s.message=""
         elif action=="cancel":s.clear_reviews();s.message="Review canceled."
@@ -303,6 +346,29 @@ class DashboardHandler(TileHandler):
                     s.message="Inert TEST recovery staged. Independent generation evidence SHA-256: "+evidence+". No activation. Review a separate operator profile before selection."
                 except (OSError,ValueError,TypeError,KeyError,RuntimeError,TimeoutExpired):
                     s.message="Recovery stage not confirmed. Refresh verified status before retrying."
+        elif action in ("lab-review","lab-recovery-review"):
+            s.clear_reviews()
+            if getattr(s.controller,"lab_panel",None) is None:return self._reply(400)
+            plan=_show(s.controller,"lab_preview" if action=="lab-review" else "lab_recovery_preview")
+            if plan and a.active(self._cookie()):s.lab_review=(plan,s.clock()+RECOVERY_REVIEW_SECONDS);s.message="Review the exact independent TEST lab operation."
+            else:s.message=DENIED
+        elif action in ("lab-confirm","lab-recovery-confirm"):
+            plan=s.active_lab_review();s.clear_reviews()
+            expected="create" if action=="lab-confirm" else "backup-restore"
+            if getattr(s.controller,"lab_panel",None) is None:return self._reply(400)
+            if plan is None or plan.get("kind")!=expected:s.message="Lab review expired or unavailable. Request a fresh review."
+            elif a.deadline-s.clock()<RECOVERY_OPERATION_SECONDS+20:s.message="Too little local session time remains. Open a fresh console."
+            else:
+                try:
+                    if expected=="create":
+                        s.lab_result=s.controller.lab_create(plan);s.message="New independent empty TEST lab verified. Current generation unchanged."
+                    else:
+                        s.controller.lab_recovery(plan);s.message="Encrypted backup and isolated restore verified. No active data import."
+                except (OSError,ValueError,TypeError,KeyError,RuntimeError,TimeoutExpired):s.lab_result=None;s.message="Lab operation not confirmed. Recheck verified status."
+        elif action=="lab-inspect":
+            s.clear_reviews()
+            if getattr(s.controller,"lab_panel",None) is None:return self._reply(400)
+            s.lab_result=_show(s.controller,"lab_inspect");s.message="Read-only independent TEST lab verified." if s.lab_result else DENIED
         elif action in ("start-watcher","stop-watcher"):
             s.clear_reviews()
             try:
@@ -314,9 +380,9 @@ class DashboardHandler(TileHandler):
         return self._reply(303,redirect="/")
 
 
-def run_dashboard(path,profile,*,recovery_plan_path=None,recovery_plan_sha=None):
+def run_dashboard(path,profile,*,recovery_plan_path=None,recovery_plan_sha=None,lab_workspace=None,lab_profile_sha=None,lab_host_sha=None,lab_key_path=None,lab_key_sha=None):
     with Dashboard(ProfileController(path,profile,recovery_plan_path=recovery_plan_path,
-                                     recovery_plan_sha=recovery_plan_sha)) as server:
+                                     recovery_plan_sha=recovery_plan_sha,lab_workspace=lab_workspace,lab_profile_sha=lab_profile_sha,lab_host_sha=lab_host_sha,lab_key_path=lab_key_path,lab_key_sha=lab_key_sha)) as server:
         print("Onsite private TEST profile dashboard:",server.origin,flush=True)
         print("One-use local operator code:",server.access.code,flush=True)
         try:
