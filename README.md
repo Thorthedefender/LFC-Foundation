@@ -366,3 +366,5 @@ For the SSH-friendly synthetic Pi operator dashboard, copy [`scripts/operator/pi
 **021.23 — Android27 current reviewed local cohort:** [Exact updated artifact handoff](docs/ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-ACCOUNTS.md). Signed local Android27 paired and owning account gateway regressions; native Staff account/shift workspace and attendee strict badge-clock correction built and verified locally. Physical installation and actual durable bench account acceptance pending.
 
 **021.24 — scan-to-enroll Staff authenticator:** local disposable training menu defaults to a locally generated authenticator QR with manual seed fallback. Three independent exact QR decodes and invalid input checks passed; no remote enrollment or actual phone setup.
+
+**021.25 — Windows32/Android27 current reviewed local cohort:** [Exact artifact handoff](docs/ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-23-R3-ACCOUNTS.md). Signed full local paired and owning-account regression, invited Staff workspaces and local authenticator QR. Physical and persistent account acceptance remain pending.
