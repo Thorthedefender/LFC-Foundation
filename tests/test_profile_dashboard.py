@@ -21,6 +21,10 @@ class Controller:
         self.recovery_plan_path=None
         self.continuity="3"*64
         self.report_state="available"
+        self.store_generation="1"*64
+        self.store_migrated=False
+        self.store_recovery=False
+        self.store_pending=False
     def status(self):
         return {"observed_at":1760000000,"journal":{"current":{"sequence":9,"components":{"staff-service":"0.1.0-dev.33"}},"blocked":self.blocked,"pending":None,"journal_result":"manual-recovery-required" if self.blocked else "activated","highwater":9},"wake_history":[]}
     def plan(self):
@@ -50,7 +54,10 @@ class Controller:
         self.watcher="active" if operation=="start" else "inactive"
         return {"process_state":self.watcher}
     def stores(self):
-        return {"status":"verified-committed-generation","current_sequence":9,"selected_migrated_generation":False}
+        return {"schema_version":1,"profile":"test","status":"verified-committed-generation","current_sequence":9,
+                "selected_migrated_generation":self.store_migrated,"selected_recovery_generation":self.store_recovery,
+                "current_manifest_sha256":self.current,"generation_anchor_manifest_sha256":self.store_generation,
+                "pending_recovery":self.store_pending,"read_only":True,"live_health_checked":False,"activation_authorized":False}
     def reports(self):
         return {"status":self.report_state,"observed_at":1760000000,"rows":[
             {"occurred_at_utc":"2026-12-23T18:00:00Z","code":"UPDATE_ROLLBACK_VERIFIED",
@@ -174,6 +181,31 @@ class DashboardTests(unittest.TestCase):
         self.post("recovery-review");self.post("recovery-confirm")
         self.assertEqual(self.controller.calls,["recovery-preview"])
         self.assertIn("Too little local session time",self.call()[1])
+
+    def test_store_generation_identity_is_distinct_readonly_and_denies_invalid(self):
+        self.login()
+        page=self.call("/stores")[1]
+        self.assertIn("Current release is the database generation anchor",page)
+        self.controller.store_generation="2"*64
+        self.controller.store_migrated=True
+        self.controller.store_recovery=True
+        page=self.call("/stores")[1]
+        self.assertIn("Existing verified database generation retained",page)
+        self.assertIn("Reviewed recovery generation",page)
+        self.assertIn("Current release sequence 9",page)
+        self.assertIn("Current software release SHA-256",page)
+        self.assertIn("Database generation anchor SHA-256",page)
+        self.assertIn(self.controller.current,page)
+        self.assertIn(self.controller.store_generation,page)
+        self.assertIn("no live health, database change, or migration",page)
+        self.controller.store_pending=True
+        self.assertIn("An update is pending",self.call("/stores")[1])
+        self.controller.store_generation="<script>bad-path</script>"
+        page=self.call("/stores")[1]
+        self.assertIn("Store evidence unavailable",page)
+        self.assertNotIn("bad-path",page)
+        self.assertNotIn("Existing verified database generation retained",page)
+        self.assertEqual(self.controller.calls,[])
 
     def test_report_state_and_sequence_are_explicit(self):
         self.login()
