@@ -398,3 +398,13 @@ rows and schema, bounded backup age and no writes. Actual selected-v3
 recovery lab passed valid, tamper, busy/overlap and repeat checks.
 This is not active-store backup or native registered maintenance
 authority; no earlier physical kit change.
+
+[021.77](transactions/021.77-HISTORICAL-TEST-MAINTENANCE-REPORT.md)
+adds independently pinned local historical maintenance status after
+full exact existing independent lab recovery proof verification.
+A separate read requires only the private report, reviewed digest
+and current signed host/profile, not the key/DB or proof. Explicit
+historical age, no live-proof recheck or active data claim.
+Actual selected-v3 terminal report witness passed. A future native
+registered view requires separate capability and real device review;
+the earlier physical kit remains immutable.

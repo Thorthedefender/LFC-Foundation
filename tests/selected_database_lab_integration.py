@@ -110,6 +110,33 @@ def create_lab(s,active,eid):
         assert proof_before=={p:digest(p.read_bytes()) for p in restored.rglob("*") if p.is_file()}
         assert json.loads(subprocess.run(verify,capture_output=True,check=True,timeout=90).stdout)["read_only"]
         print("PASS: read-only existing recovery re-verification; exact receipt/key, tampered ciphertext/context/restore/sidecar, busy and overlap denied; no new snapshot or restore",flush=True)
+        historical=parent/"reviewed-recovery-report.json"
+        report_export=verify.copy();report_export[report_export.index("database-lab-recovery-verify")]="database-lab-recovery-report-export"
+        report_export += ["--output-report",str(historical),"--confirm-reviewed-test-recovery-report"]
+        result_report=json.loads(subprocess.run(report_export,capture_output=True,check=True,timeout=90).stdout)
+        report_raw=historical.read_bytes();report_pin=digest(report_raw)
+        assert result_report["report_sha256"]==report_pin and result_report["report"]["historical_only"]
+        assert not result_report["report"]["live_proof_rechecked"] and not result_report["report"]["active_store_backup_verified"]
+        assert historical.stat().st_mode&0o777==0o600
+        assert all(v not in report_raw.decode() for v in (str(key),str(actual),str(restored),out["receipt_sha256"]))
+        assert subprocess.run(report_export,capture_output=True,timeout=45).returncode==2 and historical.read_bytes()==report_raw
+        report_read=base.copy();report_read[report_read.index("database-lab-preview")]="database-lab-recovery-report-read"
+        report_read += ["--report",str(historical),"--expected-report-sha256",report_pin]
+        # Historical read must not require actual lab, recovery proof or private backup key.
+        moved=[(item,item.with_suffix(".saved")) for item in (key,actual,restored)]
+        for item,away in moved:item.rename(away)
+        try:
+            observed=json.loads(subprocess.run(report_read,capture_output=True,check=True,timeout=45).stdout)
+            assert observed["historical_only"] and observed["read_only"] and not observed["live_proof_rechecked"]
+            assert all(row["backup_age_seconds"]>=row["backup_age_at_verification_seconds"] for row in observed["stores"].values())
+        finally:
+            for item,away in moved:away.rename(item)
+        wrong=report_read.copy();wrong[wrong.index("--expected-report-sha256")+1]="0"*64
+        assert subprocess.run(wrong,capture_output=True,timeout=45).returncode==2
+        with _locked(s.host/"connected-session.lock"):
+            assert subprocess.run(report_read,capture_output=True,timeout=45).returncode==2
+        assert historical.read_bytes()==report_raw and proof_before=={p:digest(p.read_bytes()) for p in restored.rglob("*") if p.is_file()}
+        print("PASS: independently reviewed historical maintenance report; no key, lab or proof access on read, stale/current and busy controls, immutable evidence",flush=True)
         changed=parent/"changed-lab";shutil.copytree(actual,changed)
         with sqlite3.connect(changed/"staff"/"staff.sqlite3") as db:db.execute("PRAGMA user_version=12345")
         wrong=inspect.copy();wrong[wrong.index("--lab-dir")+1]=str(changed)

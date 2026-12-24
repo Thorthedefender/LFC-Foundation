@@ -474,3 +474,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.75 — initial public transfer preflight:** [Read-only exact pin and permission diagnostics](docs/transactions/021.75-PUBLIC-TRANSFER-PREFLIGHT.md). A grouped check identifies path/hash transcription and USB permission problems before full signed verification; it cannot change file mode, create state or grant approval.
 
 **021.76 — reverify existing independent TEST recovery evidence:** [Exact local maintenance proof](docs/transactions/021.76-EXISTING-TEST-RECOVERY-PROOF.md). Authenticate stored encrypted snapshots against the reviewed lab, check existing isolated restored logical contents and report backup age without restoring, creating or writing anything. Registered native access would need a separately reviewed scope.
+
+**021.77 — historical TEST maintenance status:** [Independently reviewed backup/restore report](docs/transactions/021.77-HISTORICAL-TEST-MAINTENANCE-REPORT.md). Locally verify and save an exclusive pinned report; later read explicit historical age/status without the private backup key, lab or proof. No live active-store or remote control claim.
