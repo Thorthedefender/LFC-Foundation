@@ -1,0 +1,105 @@
+"""TEST-only exact staged v3 selection using the existing durable journal."""
+from pathlib import Path
+from time import time
+from lfc_foundation.ecosystem.engine import TestHostRuntime
+from lfc_foundation.ecosystem.manifest import ReleaseError
+from .credential_generation_runtime import CredentialGenerationRuntime
+from .credential_migration_preview import _pins
+from .generation_validation import _sha
+from .recovery_generation_stage import V3_TARGET,V3_COMMITS
+from .recovery_migration_preview import SOURCE
+from .recovery_generation_validation import verify_pending,verify_committed
+from .persistent_runtime import PersistentDiagnosticRuntime
+
+
+def _exact(manifest,pins,commits=None):
+    try:
+        _pins(manifest,pins)
+        rows={r["id"]:r["source_commit"] for r in manifest["artifacts"]}
+        return set(rows)==set(pins) and (commits is None or rows==commits)
+    except (KeyError,TypeError,ValueError,ReleaseError):return False
+
+
+class RecoveryGenerationRuntime(TestHostRuntime):
+    """Only exact current37 -> reviewed recovery v3, with original v2 rollback.
+
+    No private browser/native recovery relay is mounted here. Health checks
+    use owning provider diagnostics, same connected readiness gate and journal.
+    Later updates are not admitted without a separately reviewed successor.
+    """
+    def __init__(self,previous,evidence_sha256,*,clock=time):
+        if not isinstance(previous,CredentialGenerationRuntime) or not _sha(evidence_sha256):
+            raise ReleaseError("Exact v2 runtime and reviewed v3 evidence required")
+        self.previous=previous
+        self.root,self.cache,self.key,self.host=previous.root,previous.cache,previous.key,previous.host
+        self.anchor,self.evidence,self.clock=previous.evidence_sha256,evidence_sha256,clock
+        self.active=None;self.active_release=None
+
+    @property
+    def last_readiness_failure(self):return getattr(self.active,"last_readiness_failure",None)
+
+    def setup_fresh(self,release):
+        raise ReleaseError("Recovery generation requires the existing committed v2 source")
+
+    def _proof(self,release):
+        journal=self.previous._journal();state=journal.state()
+        if state["blocked"] or state["current"] is None:raise ReleaseError("Existing TEST journal required")
+        current,manifest=journal._existing(state["current"]);release=Path(release).absolute()
+        args=(self.root,self.cache,self.key,self.host,release,self.anchor,self.evidence)
+        if current==release:
+            if _exact(manifest,SOURCE):return None
+            if _exact(manifest,V3_TARGET,V3_COMMITS):return verify_committed(*args,clock=self.clock)
+            raise ReleaseError("Unreviewed current recovery cohort")
+        pending=state["pending"]
+        if pending is None or pending["previous"]!=state["current"] or not _exact(manifest,SOURCE):
+            raise ReleaseError("Exact current37 and pending recovery target required")
+        target,data=journal._existing(pending["candidate"])
+        if target!=release or not _exact(data,V3_TARGET,V3_COMMITS):
+            raise ReleaseError("Exact signed recovery candidate required")
+        return verify_pending(*args,clock=self.clock)
+
+    def activate(self,release):
+        self.stop()
+        proof=self._proof(release)
+        if proof is None:self.active=self.previous
+        else:
+            original=self.previous.original
+            self.active=PersistentDiagnosticRuntime(proof["generation"],original.cert,original.key,
+                                                    proof["anchor_release"],original.host_binding,allow_fresh=False)
+            if self.active.fresh:raise ReleaseError("Never initialize missing staged recovery generation")
+        self.active_release=Path(release).absolute()
+        try:self.active.activate(release)
+        except BaseException:
+            self.stop();raise
+
+    def health(self,release):
+        if release is None:return self.active is None and self.previous.health(None)
+        if self.active is None or Path(release).absolute()!=self.active_release:return False
+        try:
+            proof=self._proof(release)
+            if proof is None:
+                return self.active is self.previous and self.previous.health(release)
+            return self.active is not self.previous and self.active.root==proof["generation"] and self.active.health(release)
+        except (OSError,ValueError,RuntimeError,ReleaseError):return False
+
+    def prepare(self,current):
+        if not self.health(current):raise ReleaseError("Committed recovery diagnostic required")
+        proof=self._proof(current)
+        if proof is not None and (not proof["committed"] or proof["pending"]):
+            raise ReleaseError("Cannot back up uncommitted recovery generation")
+        # Persistent preparation creates a fresh authenticated snapshot under
+        # the selected generation's own backup key, not the retained v2 key.
+        return self.active.prepare(current)
+
+    def continuity(self,expected):
+        if self.active is None:return False
+        proof=self._proof(self.active_release)
+        if proof is None:return self.previous.continuity(expected)
+        if self.active is self.previous or self.active.root!=proof["generation"]:return False
+        if proof["committed"]:return self.active.continuity(expected)
+        return proof["pending"] and proof["source_continuity"]==expected
+
+    def stop(self):
+        active=self.active;self.active=None;self.active_release=None
+        if active is not None:active.stop()
+        if active is not self.previous:self.previous.stop()

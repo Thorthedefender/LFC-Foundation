@@ -86,8 +86,16 @@ def _name(manifest):return f"g-{manifest['sequence']:010d}-{manifest['release_id
 
 
 def _bound(checked,manifest,target,anchor,proof,gen,backup,root,policy_sha,evidence,p256_sha):
-    state=checked
-    _check(manifest["sequence"]>state["highwater"])
+    return _bound_values(checked,manifest,target,anchor,proof,gen,backup,root,policy_sha,_digest(evidence),p256_sha,"inert")
+
+
+def _bound_values(state,manifest,target,anchor,proof,gen,backup,root,policy_sha,evidence_sha,p256_sha,phase):
+    from .generation_validation import _sha
+    _check(all(_sha(d) for d in (policy_sha,evidence_sha,p256_sha)))
+    if phase=="inert":_check(manifest["sequence"]>state["highwater"])
+    elif phase=="pending":_check(manifest["sequence"]==state["highwater"])
+    elif phase=="committed":_check(manifest["sequence"]<=state["highwater"])
+    else:_check(False)
     schemas={n:r["schema_sha256"] for n,r in proof["target_stores"].items()}
     source={n:_snapshot(gen,n,owner,schemas[n]) for n,owner in STORES.items()}
     projection=store_state(source,schemas)
@@ -99,7 +107,7 @@ def _bound(checked,manifest,target,anchor,proof,gen,backup,root,policy_sha,evide
             "credential_anchor_manifest_sha256":proof["target_manifest_sha256"],"credential_anchor_evidence_sha256":anchor,
             "source_backup_key_sha256":_digest(backup),"source_stores":projection,
             "target_manifest_sha256":target,"host_binding_sha256":_digest(private_read(root,"host-binding.json",4096)),
-            "training_plan_sha256":_digest(plan),"ci_policy_sha256":policy_sha,"ci_evidence_sha256":_digest(evidence),
+            "training_plan_sha256":_digest(plan),"ci_policy_sha256":policy_sha,"ci_evidence_sha256":evidence_sha,
             "native_p256_key_sha256":p256_sha,"activation_authorized":False}
 
 

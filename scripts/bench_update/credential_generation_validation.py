@@ -35,7 +35,42 @@ def verify_committed(root,cache,key,host,target,expected_evidence,*,clock=time):
     return _verify(root,cache,key,host,target,expected_evidence,clock=clock,committed=True)
 
 
-def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
+def verify_retained_for_recovery(root,cache,key,host,source,anchor_evidence,recovery_release,recovery_evidence,*,clock=time):
+    """Read the frozen v2 lineage only behind an exact independently reviewed v3 journal current."""
+    return _verify(root,cache,key,host,source,anchor_evidence,clock=clock,committed=True,
+                   retained=(recovery_release,recovery_evidence))
+
+
+def _retained_recovery(root,journal,state,current,current_manifest,selected,selected_digest,anchor,retained,binding_raw):
+    # This path cannot make an old provider current, and is not exposed by
+    # verify_committed. Only the exact v3 journal-current can admit its frozen
+    # predecessor lineage, with independent v3 evidence and all source pins.
+    from .recovery_generation_stage import V3_TARGET,V3_COMMITS,TRANSITION,SOURCE,_name
+    target,evidence_sha=retained
+    pending=state["pending"]
+    _require(_root(target)==current and _sha(evidence_sha)
+             and (pending is None or pending["previous"]==state["current"]
+                  and pending["candidate"]!=state["current"]))
+    _pins(current_manifest,V3_TARGET)
+    _require({r["id"]:r["source_commit"] for r in current_manifest["artifacts"]}==V3_COMMITS)
+    target_digest,_=connected_arguments(current)
+    generation=_root(_root(root/"generations")/_name(current_manifest))
+    raw=private_read(generation,"generation-evidence.json",8192)
+    _require(_hash(raw)==evidence_sha)
+    row=decode_canonical(raw)
+    _require(type(row) is dict and row.get("schema_version")==3 and row.get("profile")=="test"
+             and row.get("transition")==TRANSITION and row.get("activation_authorized") is False
+             and row.get("generation_id")==generation.name and row.get("target_manifest_sha256")==target_digest
+             and row.get("source_manifest_sha256")==selected_digest and row.get("credential_anchor_evidence_sha256")==anchor
+             and row.get("host_binding_sha256")==_hash(binding_raw))
+    source,manifest=_retained_source(journal,selected_digest)
+    _require(source==selected and manifest["sequence"]<current_manifest["sequence"])
+    _pins(manifest,SOURCE)
+    _require(set(r["id"] for r in manifest["artifacts"])==set(SOURCE))
+    return manifest,row
+
+
+def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed,retained=None):
     _require(type(key) is bytes and len(key)==32 and _sha(expected_evidence))
     root,cache,target=_root(root),_root(cache),_root(target)
     require_no_local_bootstrap(root)
@@ -50,13 +85,19 @@ def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
     selected=target;selected_digest,_=connected_arguments(selected)
     pending=state["pending"];lineage=None
     if committed:
-        _require(current==selected and state["highwater"]>=current_manifest["sequence"])
+        _require(state["highwater"]>=current_manifest["sequence"])
+        if retained is None:
+            _require(current==selected)
+            selected_manifest=current_manifest
+        else:
+            selected_manifest,recovery_row=_retained_recovery(root,journal,state,current,current_manifest,selected,
+                                                               selected_digest,expected_evidence,retained,binding_raw)
         from .credential_generation_links import resolve_anchor
         lineage=resolve_anchor(root,journal,selected,expected_evidence,_hash(binding_raw))
         target=lineage["anchor"]
         target_digest,_=connected_arguments(target)
         candidate=_candidate(target,key,host,target_digest,known_good=True)
-        _require(candidate==lineage["anchor_manifest"] and lineage["selected_manifest"]==current_manifest)
+        _require(candidate==lineage["anchor_manifest"] and lineage["selected_manifest"]==selected_manifest)
     else:
         target_digest=selected_digest
         candidate=_candidate(target,key,host,target_digest)
@@ -120,6 +161,15 @@ def _verify(root,cache,key,host,target,expected_evidence,*,clock,committed):
              and _candidate(target,key,host,target_digest,known_good=committed)==candidate)
     if committed:
         _require(resolve_anchor(root,journal,selected,expected_evidence,_hash(binding_raw))==lineage)
+        if retained is not None:
+            # Frozen v2 data, key custody and exact anchor match the v3
+            # independently reviewed evidence. Recheck the live current too.
+            _require(recovery_row.get("source_generation_id")==generation.name
+                     and recovery_row.get("source_continuity_sha256")==selected_continuity
+                     and recovery_row.get("source_backup_key_sha256")==_hash(new_key)
+                     and recovery_row.get("credential_anchor_manifest_sha256")==target_digest)
+            _require(_retained_recovery(root,journal,state,current,current_manifest,selected,selected_digest,
+                                         expected_evidence,retained,binding_raw)==(selected_manifest,recovery_row))
     require_no_local_bootstrap(root)
     return {"generation":generation,"source_runtime":source_root,"source_continuity":continuity,
             "source_manifest_sha256":source_digest,"target_manifest_sha256":target_digest,

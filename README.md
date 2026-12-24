@@ -402,3 +402,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.39 — optional native Staff recovery relay:** [Evidence and exact Reg33 compatibility](docs/transactions/021.39-NATIVE_STAFF_RECOVERY_RELAY.md). Windows/Android separate client-bound fresh-MFA recovery and exact Reg32/33 attendee relay verified on local TLS; no existing host mounts it.
 
 **021.40 — reviewed inert recovery stage:** [Exact signed v3 TEST evidence and copy continuity](docs/transactions/021.40-RECOVERY_GENERATION_INERT_STAGE.md). Full recovery candidate including ordinary Windows33/Android29; v2 source and journal unchanged. No activation or provider mounting.
+
+**021.41 — journal-selected recovery runtime:** [Exact v3 diagnostic selection, frozen v2 lineage and rollback](docs/transactions/021.41-RECOVERY_GENERATION_JOURNAL_RUNTIME.md). Local signed TEST health failure, interruption, commit, durable write/backup and watcher restart passed; recovery listeners and persistent watcher configuration remain separate.
