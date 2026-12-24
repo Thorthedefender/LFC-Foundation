@@ -196,4 +196,4 @@ if __name__=="__main__":
     else:
         from native_bench.selected_browser import WEBSITE35
         private=json.loads(Path(sys.argv[3]).read_text())["components"]["website-service"]["sha256"]==WEBSITE35
-        run(*(Path(x).resolve() for x in sys.argv[1:]),child_script=Path(__file__).resolve(),step=90,operator_probe=True,onsite_browser_probe=not private,private_browser_probe=private,role_probe=True)
+        run(*(Path(x).resolve() for x in sys.argv[1:]),child_script=Path(__file__).resolve(),step=90,operator_probe=True,onsite_browser_probe=not private,private_browser_probe=private,role_probe=True,tiles_probe=True)

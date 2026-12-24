@@ -4,10 +4,8 @@ import sys
 import json
 
 
-def selected_menu(gateway,output,training,*,browser=None):
+def export_selected_trust(gateway,output,browser=None):
     from account_bench import export_trust
-    from .local_staff_terminal import enroll_training
-    from .selected_role_terminal import manage_roles
     export_trust(gateway,output)
     print("LFC selected persistent TEST accounts — native HTTPS:",gateway.origin,flush=True)
     print("Independent certificate SHA-256:",gateway.fingerprint,flush=True)
@@ -22,6 +20,12 @@ def selected_menu(gateway,output,training,*,browser=None):
         print(title+":",browser["origin"],flush=True)
         print("Independent browser certificate SHA-256:",browser["fingerprint"],flush=True)
         print("Public browser certificate:",cert,flush=True)
+
+
+def selected_menu(gateway,output,training,*,browser=None):
+    from .local_staff_terminal import enroll_training
+    from .selected_role_terminal import manage_roles
+    export_selected_trust(gateway,output,browser)
     print("Synthetic attendee signup/login and invited Staff login. Accounts and free training data persist across sessions.",flush=True)
     print("Pairing, Master, paid checkout and production are not available here. New connection certificate each session.",flush=True)
     while gateway.active():
