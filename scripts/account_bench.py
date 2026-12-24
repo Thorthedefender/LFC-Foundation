@@ -53,6 +53,8 @@ def menu(gateway,output,owner=None,website=None):
     print("Independent certificate SHA-256:",gateway.fingerprint,flush=True)
     print("Public Windows certificate:",output/"lfc-public-test-ca.der",flush=True)
     if website:print("Viewable public Website HTTPS:",website,flush=True)
+    if gateway.local_attendee_available():
+        print("Synthetic attendee account signup/sign-in enabled on this same private address; disposable session data only.",flush=True)
     print("No provider credentials exported. Codes expire in 120 seconds and work once.",flush=True)
     if owner is not None:
         owner.export_public(output/"owner")
@@ -189,7 +191,13 @@ def run(args):
             from lfc_owner.consume_pin import parse_pin,verify_pin
             verify_pin(candidate,parse_pin(files("lfc_owner").joinpath("foundation-pin.json").read_bytes(),"LFC-Thor-Master-Control-Panel"))
         website_enabled=current or sha256((work/"website.pyz").read_bytes()).hexdigest()==WEBSITE_ROUND2
-        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=cohort_name in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=cohort_name in ("round2-department","round2-role","round3-pairing"),role_cohort=cohort_name in ("round2-role","round3-pairing")) as state:
+        local_attendee=False
+        if reviewed is not None:
+            # Enable only the exact separately reviewed Reg30 account contract.
+            # Earlier or future unknown artifact versions keep pairing only.
+            from native_bench.local_attendee_pin import eligible
+            local_attendee=eligible(reviewed)
+        with build_providers(root,candidate,args.lifetime,account_binding=binding,owner_binding=owner_binding,public_website=website_enabled,round2_hr=current,hr_identity=identity,level0_config=level0,status_context=status_context,attendance=attendance,wake_context=wake_context,wake_cohort=cohort_name in ("round2-wake","round2-department","round2-role","round3-pairing"),department_cohort=cohort_name in ("round2-department","round2-role","round3-pairing"),role_cohort=cohort_name in ("round2-role","round3-pairing"),local_attendee=local_attendee) as state:
             state["pairing_cohort"]=cohort_name=="round3-pairing"
             if reviewed is not None:state["reviewed_provider_versions"]={name:row["version"] for name,row in reviewed["providers"].items()}
             if args.self_test:
@@ -203,6 +211,9 @@ def run(args):
                 if "owner_gateway" in state:
                     from native_bench.owner_account_selftest import verify_owner
                     verify_owner(state)
+                if local_attendee:
+                    from native_bench.local_attendee_selftest import verify_local_attendee
+                    verify_local_attendee(state,root)
             elif args.tiles:
                 from native_bench.account_tiles import run_tiles
                 export_trust(state["gateway"],args.output.absolute(),state.get("public_website_origin"));run_tiles(state["gateway"],state.get("public_website_origin"))

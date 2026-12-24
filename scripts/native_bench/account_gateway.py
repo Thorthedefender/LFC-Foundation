@@ -18,6 +18,7 @@ class Gateway:
     _subjects:dict=field(repr=False)
     _server:object=field(repr=False)
     def active(self):return self._server.active()
+    def local_attendee_available(self):return getattr(self._server,"local_attendee",None) is not None
     def remaining(self):return max(0,int(self._server.deadline-monotonic()))
     def manual_available(self,client):
         return client in self._pairings and getattr(self._pairings[client],"manual_pairing_supported",False) is True
@@ -39,7 +40,7 @@ class Gateway:
         return self._pairings[client].create_local_code(self._subjects[client]).code
 
 @contextmanager
-def start_account_gateway(root,state,binding,upstream_tls,credentials,fixture_clock):
+def start_account_gateway(root,state,binding,upstream_tls,credentials,fixture_clock,local_attendee_ports=None):
     # Imported only after the independently pinned Website bootstraps Foundation55.
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes,serialization
@@ -87,6 +88,13 @@ def start_account_gateway(root,state,binding,upstream_tls,credentials,fixture_cl
     dispatch=AccountProviderDispatch(config,tuple(accounts.values()),tuple(targets),tuple(links),
         badge_public_key=bytes.fromhex(state["badge_public_key"]),fixture_clock=fixture_clock)
     with LocalConnector(config,TlsServerPolicy(pem,secret),tuple(accounts.values()),dispatch=dispatch,binding=verified_binding) as server:
+        if local_attendee_ports is not None:
+            from .local_attendee_gateway import LocalAttendeeGateway,LocalAttendeeHandler
+            server.local_attendee=LocalAttendeeGateway(state["org"],state["event"],*local_attendee_ports,upstream_tls,
+                fixture_clock,state["badge_public_key"],lambda:max(0,int(server.deadline-server.timer())))
+            server.RequestHandlerClass=LocalAttendeeHandler
         thread=Thread(target=server.serve_forever,daemon=True);thread.start()
         try:yield Gateway(server.origin,der,sha256(data).hexdigest(),accounts,subjects,server)
-        finally:server.shutdown();thread.join(3)
+        finally:
+            server.shutdown();thread.join(3)
+            if local_attendee_ports is not None:server.local_attendee.close()
