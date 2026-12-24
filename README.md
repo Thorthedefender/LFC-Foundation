@@ -460,3 +460,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.68 — exact local TEST lab dashboard launch plan:** [Private reviewed launch plan and actual proof](docs/transactions/021.68-EXACT-LOCAL-TEST-LAB-DASHBOARD-PLAN.md). One-time exact profile/host/current/workspace/key review; shorter dashboard launch, revocable exact plan, no stale data or deployment authority.
 
 **021.69 — exact native Owner38 development handoff:** [Native artifacts and evidence](docs/transactions/021.69-NATIVE-OWNER38-ACCEPTANCE-HANDOFF.md) and [Round 3 acceptance readiness matrix](docs/ROUND3_ACCEPTANCE_READINESS_MATRIX.md). Actual reproducible unsigned Master Windows24/Android22, portable registered proof and separate remaining physical/production gates.
+
+**021.70 — exact Owner38 successor preview:** [Independent selected TEST proof](docs/transactions/021.70-EXACT-OWNER38-SUCCESSOR-PREVIEW.md). Exact current Owner37 and linked original v3, signed Master38/Windows24/Android22 candidate with independently verified receipts/CI evidence; direct v3 skip denied, read-only review only. No activation or physical kit change.
