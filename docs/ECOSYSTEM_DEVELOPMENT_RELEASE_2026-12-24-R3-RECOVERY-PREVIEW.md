@@ -70,3 +70,29 @@ new owning database write and authenticated backup after restart.
 No physical kit or persistent user watcher replaced; no private
 recovery listener mounting, public deployment, official signing,
 real CI approval or actual device acceptance.
+
+## Exact local recovery selection and operator delivery (021.42–021.50)
+
+The earlier preview limitations above have been superseded **in local
+disposable engineering only**. [021.43](transactions/021.43-SELECTED_RECOVERY_CREDENTIAL_CONTEXT.md)
+preserves original v2 key derivation in the sealed v3 process, and
+[021.44](transactions/021.44-SELECTED_NATIVE_RECOVERY_MOUNT.md) and
+[021.45](transactions/021.45-SELECTED_PRIVATE_BROWSER_RECOVERY.md) verify the
+exact selected native and browser recovery flows, distinct realms, existing
+MFA, roles, order/receipt and identical badge continuity, replay/old proof
+revocation, and terminal session cleanup. The twelve artifact pins have
+not changed; no original user database is written.
+
+[021.46](transactions/021.46-APPROVED_RECOVERY_CACHE_DELIVERY.md) through
+[021.50](transactions/021.50-RECOVERY_REVIEW_PROFILE_EXPORT.md) verify the
+complete approved-channel disposable candidate, all signed receipt lanes,
+independently pinned CI evidence, source continuity, literal-loopback
+dashboard confirmation and exclusive separate profile export. The ordinary
+watcher actually selected the reviewed v3 generation and reopened the
+same data; wrong or absent independent evidence was denied without
+journal or frozen source changes. Local TEST fixture signatures and CI
+metadata are not portable approval, not actual GitHub Actions, and not
+a physical acceptance result. Previous delivered preparation remains
+immutable. Real owner-held TEST signing, actual approved CI, device
+installation, ULA, physical no-SSH/USB update, and production remain
+separate.

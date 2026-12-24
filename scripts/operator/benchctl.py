@@ -14,7 +14,7 @@ from bench_preflight import probe
 from bench_profile import load_profile
 
 
-def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False,selected_tiles=False,recovery_delivery=None):
+def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False,selected_tiles=False,recovery_delivery=None,recovery_evidence=None):
     """Construct only fixed typed existing supervisor commands, no shell."""
     recovery_sha=getattr(profile,"recovery_sha",None)
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
@@ -27,7 +27,7 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
             args+=["--migration-evidence-sha256",profile.migration_sha]
             if recovery_sha:args+=["--recovery-generation-evidence-sha256",recovery_sha]
         return args
-    if mode in ("recovery-cache-preview","recovery-cache-stage"):
+    if mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify"):
         if recovery_delivery is None or profile.migration_sha is None or profile.ci_policy is None or recovery_sha is not None:
             raise ReleaseError("Reviewed original credential profile and independent recovery target required")
         from bench_profile import _path,_sha,_pinned
@@ -41,7 +41,9 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         if mode=="recovery-cache-stage":
             if confirmed is not True:raise ReleaseError("Explicit reviewed TEST generation confirmation required")
             args+=["--expected-source-continuity-sha256",_sha(continuity),"--confirm-test-generation"]
-        elif continuity is not None or confirmed:raise ReleaseError("Preview cannot authorize a stage")
+        elif continuity is not None or confirmed:raise ReleaseError("Read-only recovery review cannot authorize a stage")
+        if mode=="recovery-cache-verify":args+=["--expected-generation-evidence-sha256",_sha(recovery_evidence)]
+        elif recovery_evidence is not None:raise ReleaseError("Unexpected generation review evidence")
         return args
     if mode in ("reg-migration-preview","credential-migration-preview"):
         if reg_review is None or profile.migration_sha is not None:
@@ -127,7 +129,7 @@ def main(argv=None):
     cred_verify=modes.add_parser("credential-generation-verify",help="Verify inert credential generation; no selection")
     cred_verify.add_argument("--candidate",required=True,type=Path)
     cred_verify.add_argument("--expected-generation-evidence-sha256",required=True)
-    for mode in ("recovery-cache-preview","recovery-cache-stage"):
+    for mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify"):
         recovery=modes.add_parser(mode,help="Fetch approved signed TEST recovery candidate, preview or stage only")
         recovery.add_argument("--trusted-native-p256-key",required=True,type=Path)
         recovery.add_argument("--trusted-native-p256-key-sha256",required=True)
@@ -136,6 +138,20 @@ def main(argv=None):
         if mode=="recovery-cache-stage":
             recovery.add_argument("--expected-source-continuity-sha256",required=True)
             recovery.add_argument("--confirm-test-generation",action="store_true",required=True)
+        if mode=="recovery-cache-verify":
+            recovery.add_argument("--expected-generation-evidence-sha256",required=True)
+    review_plan=modes.add_parser("recovery-review-plan-export",help="Export separate independently pinned private TEST plan; no activation")
+    review_plan.add_argument("--expected-profile-sha256",required=True)
+    review_plan.add_argument("--trusted-native-p256-key",type=Path,required=True)
+    review_plan.add_argument("--trusted-native-p256-key-sha256",required=True)
+    review_plan.add_argument("--expected-current-manifest-sha256",required=True)
+    review_plan.add_argument("--expected-candidate-manifest-sha256",required=True)
+    review_plan.add_argument("--confirm-reviewed-test-plan",action="store_true",required=True)
+    profile_export=modes.add_parser("recovery-profile-export",help="Reverify independent inert evidence and export separate v2 TEST profile only")
+    profile_export.add_argument("--recovery-review-plan",type=Path,required=True)
+    profile_export.add_argument("--expected-recovery-review-plan-sha256",required=True)
+    profile_export.add_argument("--expected-generation-evidence-sha256",required=True)
+    profile_export.add_argument("--confirm-reviewed-test-profile",action="store_true",required=True)
     service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
     service_plan.add_argument("--output-dir",type=Path,required=True)
     dashboard=modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
@@ -246,6 +262,19 @@ def main(argv=None):
                 confirm_test=args.confirm_test_rollback_rehearsal)
             print(json.dumps(result,sort_keys=True),flush=True)
             return 0
+        if args.mode=="recovery-review-plan-export":
+            from recovery_profile_export import export_plan
+            result=export_plan(args.profile,profile,args.expected_profile_sha256,args.trusted_native_p256_key,
+                args.trusted_native_p256_key_sha256,args.expected_current_manifest_sha256,
+                args.expected_candidate_manifest_sha256,confirm=args.confirm_reviewed_test_plan)
+            print(json.dumps(result,sort_keys=True),flush=True)
+            return 0
+        if args.mode=="recovery-profile-export":
+            from recovery_profile_export import export_profile
+            result=export_profile(args.profile,profile,args.recovery_review_plan,args.expected_recovery_review_plan_sha256,
+                args.expected_generation_evidence_sha256,confirm=args.confirm_reviewed_test_profile)
+            print(json.dumps(result,sort_keys=True),flush=True)
+            return 0
         if args.mode=="dashboard":
             if not sys.stdin.isatty() or not sys.stdout.isatty():raise ReleaseError("Interactive local terminal required")
             from profile_dashboard import run_dashboard
@@ -268,8 +297,8 @@ def main(argv=None):
         cred_verify=(args.candidate,args.expected_generation_evidence_sha256) if args.mode=="credential-generation-verify" else None
         recovery_delivery=(args.trusted_native_p256_key,args.trusted_native_p256_key_sha256,
             args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,
-            getattr(args,"expected_source_continuity_sha256",None),getattr(args,"confirm_test_generation",False)) if args.mode in ("recovery-cache-preview","recovery-cache-stage") else None
-        cmd=command(profile,args.mode,recovery_delivery=recovery_delivery,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
+            getattr(args,"expected_source_continuity_sha256",None),getattr(args,"confirm_test_generation",False)) if args.mode in ("recovery-cache-preview","recovery-cache-stage","recovery-cache-verify") else None
+        cmd=command(profile,args.mode,recovery_delivery=recovery_delivery,recovery_evidence=getattr(args,"expected_generation_evidence_sha256",None) if args.mode=="recovery-cache-verify" else None,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
                     master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review,credential_stage=cred_stage,credential_verify=cred_verify,
                     selected=getattr(args,"selected",False),prepare_selected=getattr(args,"prepare_selected_training",False),onsite_browser=getattr(args,"onsite_browser",False),private_browser=getattr(args,"private_browser",False),selected_tiles=getattr(args,"selected_tiles",False))
         if output is not None:print(("Selected persistent TEST session trust output:" if args.selected else "Disposable session trust output:"),output,flush=True)
