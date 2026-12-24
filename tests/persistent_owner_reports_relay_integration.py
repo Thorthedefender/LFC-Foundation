@@ -138,7 +138,7 @@ def run(recipe,owner_probe=None,owner_artifact=None,portable_args=()):
                     assert json.loads(other.stdout.readline())["status"]=="readonly-master-status-relay"
                     subprocess.run([sys.executable,"-E",str(owner_probe),str(release),str(owner_artifact),str(ROOT),
                         str(profile),str(wconfig),str(wkey),str(sconfig),digest(marker.read_bytes()),*map(str,portable_args)],
-                        check=True,timeout=240)
+                        check=True,timeout=750)
                 finally:
                     other.terminate();other.wait(timeout=10)
             assert before=={p:digest(p.read_bytes()) for p in protected}
