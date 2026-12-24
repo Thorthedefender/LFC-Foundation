@@ -213,3 +213,39 @@ and activation outcomes from the selected host, with default-denied scope
 and unchanged journal, owning stores and report bytes. Test-only Master
 PR82 changes no native/runtime artifacts; physical no-SSH/USB/ULA
 acceptance remains separate.
+
+### Selected recovery consumer evidence reconciliation
+
+The five consumer repositories' READMEs now explicitly link the
+completed local selected-recovery and continuation evidence. These are
+documentation-only heads; the independently verified twelve artifact
+source pins and SHA-256 values in 021.55 remain unchanged. In particular,
+the new README heads do not relabel or rebuild any signed artifact.
+
+| Consumer evidence-only merge | Original pinned artifact source | New README head |
+| --- | --- | --- |
+| Staff38 PR42 / 014.16 | `5b6a30d5662fcb7780d3bc99b01dc9a5f6e81ed5` | `8e3c03b809d911c008aff56f842b1c6d21076528` |
+| Reg33 PR37 / 013.06 | `9faeff7fd8e13e17b60ad57b1bbc36d3635d2f5e` | `90334b0fabe6f90e59490a0b4a92629ae5a8d72c` |
+| Website38 PR45 / 011.31 | `9924de30595cb254a8def74e44d948ad858ec100` | `6b17e8295df929a560401343022360113a3ebf66` |
+| Staff Windows33 PR41 / 036 | `ac4d74912201eb1c83331f5bd2c2e6047d6cabb2` | `1c0f5569f5b6dbe5ba573a9adcd7a76e1a148c29` |
+| Ordinary Android29 PR43 / 009.23 | `c71734a7d35a34700d1076fc85d1827704ea9353` | `6488f086348e98f19412805ff94b1be232b66820` |
+
+No CI workflow ran, no release publication, hardware installation or
+production change was made. The owner-held actual physical acceptance
+and approved release process remain separate.
+
+As a separate local readback after the README-only heads, rebuilding
+ordinary Windows33 and Android29 portable clients from exact pinned
+Foundation18 artifacts reproduced their previous bytes:
+`6a3197ab5d267844f6b665456b35aba79ade7537a3fe1b1b9822d9018dd52adb`
+(portable Windows diagnostic) and
+`4224c7fc8679c0eeac1812235609f976a9dfd7dd4b30ca87819cd09e51647668`
+(portable Android JAR). This does not rebuild or install the native
+EXE/APK; earlier exact published development pins remain unchanged.
+
+[021.58](transactions/021.58-STORE-IDENTITY-DASHBOARD.md) adds a strictly
+validated local operator store status panel with current sequence and
+separate original database-generation anchor; actual authenticated
+desktop/mobile Chromium passed against original v3 and exact linked
+Owner37 successor, read-only protected data and profile/journal unchanged.
+No artifact pin or existing physical kit changes.

@@ -16,6 +16,7 @@ from bench_profile import load_profile
 from recovery_dashboard_plan import load_plan
 from benchctl import command,ROOT
 from profile_service import service_command
+from profile_store_display import store_status_panel
 from bench_update.report_projection import read_report_snapshot
 from lfc_foundation.ecosystem.manifest import ReleaseError
 from lfc_foundation.values import decode_canonical
@@ -198,8 +199,7 @@ def render(controller,csrf,*,message="",section="status",review=None,recovery_re
         service+="<p>Exact reviewed user service unavailable. One-time local setup remains separate.</p>"
     details=""
     if section=="stores":
-        info=_show(controller,"stores")
-        details="<section class='tile'><h2>Database store verification</h2>"+("<p>"+_text(info["status"])+" · sequence "+_text(info["current_sequence"])+"</p><p>Selected migrated generation: "+("Yes" if info["selected_migrated_generation"] else "No")+"</p>"+("<p>Exact recovery generation selected.</p>" if info.get("selected_recovery_generation") else "")+"<p>Read-only verified store identity; no live query, change or migration.</p>" if info else "<p>Store evidence unavailable or test session busy.</p>")+"</section>"
+        details=store_status_panel(_show(controller,"stores"))
     elif section=="reports":
         snapshot=_show(controller,"reports")
         if not snapshot or snapshot["status"]=="unavailable":body="<p>Verified report snapshot unavailable.</p>"
