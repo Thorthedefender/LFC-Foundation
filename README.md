@@ -454,3 +454,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.65 — independently reviewed fresh TEST owning database lab:** [Typed new-store preview and creation](docs/transactions/021.65-INDEPENDENT-TEST-DATABASE-LAB.md). Exact signed selected providers create three independent empty owning databases, migration/integrity checks and private receipt; no copied records, active generation change, arbitrary SQL or physical deployment.
 
 **021.66 — receipt-bound TEST lab inspection and recovery:** [Verified independent lab witness](docs/transactions/021.66-RECEIPT-BOUND-TEST-DATABASE-LAB-RECOVERY.md). Fresh image fingerprints, read-only owning inspection, independent TEST key and encrypted isolated restore proof. No active import/adoption or production authority.
+
+**021.67 — guided onsite independent TEST database lab:** [Actual desktop/mobile lab controls](docs/transactions/021.67-GUIDED-LOCAL-TEST-DATABASE-LAB.md). Explicitly enabled local workspace and exact review, separate create/inspect/backup-restore flows, no browser paths/keys, no stale metadata, no active adoption or production authority.

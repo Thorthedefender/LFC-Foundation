@@ -181,6 +181,11 @@ def main(argv=None):
     dashboard=modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
     dashboard.add_argument("--recovery-review-plan",type=Path,help="Optional independently reviewed private TEST plan")
     dashboard.add_argument("--expected-recovery-review-plan-sha256",help="Exact independently reviewed plan digest")
+    dashboard.add_argument("--database-lab-workspace",type=Path,help="Optional existing private isolated TEST lab parent")
+    dashboard.add_argument("--expected-lab-profile-sha256")
+    dashboard.add_argument("--expected-lab-host-binding-sha256")
+    dashboard.add_argument("--database-lab-key",type=Path,help="Optional private TEST backup key; never shown in browser")
+    dashboard.add_argument("--expected-lab-key-sha256")
     def relay_arguments(relay):
         relay.add_argument("--expected-profile-sha256",required=True)
         relay.add_argument("--status-config",required=True,type=Path)
@@ -382,7 +387,9 @@ def main(argv=None):
             if not sys.stdin.isatty() or not sys.stdout.isatty():raise ReleaseError("Interactive local terminal required")
             from profile_dashboard import run_dashboard
             return run_dashboard(args.profile,profile,recovery_plan_path=args.recovery_review_plan,
-                                 recovery_plan_sha=args.expected_recovery_review_plan_sha256)
+                                 recovery_plan_sha=args.expected_recovery_review_plan_sha256,lab_workspace=args.database_lab_workspace,
+                                 lab_profile_sha=args.expected_lab_profile_sha256,lab_host_sha=args.expected_lab_host_binding_sha256,
+                                 lab_key_path=args.database_lab_key,lab_key_sha=args.expected_lab_key_sha256)
         output=None
         if args.mode=="session":
             if not sys.stdin.isatty() or not sys.stdout.isatty():

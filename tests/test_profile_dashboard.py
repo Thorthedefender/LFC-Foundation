@@ -3,6 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from threading import Thread
 from urllib.parse import urlencode
+from unittest.mock import patch
 import http.client,re,sys,unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"scripts"),str(ROOT/"scripts/operator"),str(ROOT/"src")]
@@ -232,6 +233,40 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Report writer is busy",self.call("/reports")[1])
         self.controller.report_state="unavailable"
         self.assertIn("snapshot unavailable",self.call("/reports")[1])
+
+    def test_lab_dashboard_launch_parameters(self):
+        import benchctl,profile_dashboard
+        profile=SimpleNamespace(host_platform="linux-x86_64-cpython312")
+        args=["--profile","/tmp/private-profile","dashboard","--database-lab-workspace","/tmp/private-labs",
+              "--expected-lab-profile-sha256","1"*64,"--expected-lab-host-binding-sha256","2"*64,
+              "--database-lab-key","/tmp/private-key","--expected-lab-key-sha256","3"*64]
+        with patch.object(benchctl,"load_profile",return_value=profile),patch.object(benchctl,"probe",return_value={"candidate_host_platform":profile.host_platform}),patch.object(benchctl.sys.stdin,"isatty",return_value=True),patch.object(benchctl.sys.stdout,"isatty",return_value=True),patch.object(profile_dashboard,"run_dashboard",return_value=0) as launch:
+            self.assertEqual(benchctl.main(args),0)
+            launch.assert_called_once_with(Path("/tmp/private-profile"),profile,recovery_plan_path=None,recovery_plan_sha=None,
+                lab_workspace=Path("/tmp/private-labs"),lab_profile_sha="1"*64,lab_host_sha="2"*64,lab_key_path=Path("/tmp/private-key"),lab_key_sha="3"*64)
+
+    def test_lab_feature_explicit_review_and_no_stale_rows(self):
+        self.login();self.assertNotIn("Independent TEST database lab",self.call()[1]);self.assertEqual(self.post("lab-review")[0],400)
+        c=self.controller;c.lab_panel=SimpleNamespace(key_path=Path("/private/test.key"));c.lab_meta={"lab":"lab-test-only","receipt_sha256":"8"*64,"stores":{"staff":{"owner":"LFC-Staff-System","applied_migrations":19,"snapshot_bytes":4096}}}
+        create={"kind":"create","manifest":c.current,"plan_sha256":"9"*64,"sequence":9,"stores":{"staff":{"service_version":"0.1.0-dev.38","expected_migration":19}}}
+        c.lab_preview=lambda:create
+        def create_lab(review):
+            self.assertEqual(review,create);c.calls.append("lab-create");return c.lab_meta
+        c.lab_create=create_lab;c.lab_inspect=lambda:c.lab_meta
+        recovery={"kind":"backup-restore","lab":c.lab_meta["lab"],"receipt_sha256":c.lab_meta["receipt_sha256"],"stores":c.lab_meta["stores"]}
+        c.lab_recovery_preview=lambda:recovery
+        def recover(review):
+            self.assertEqual(review,recovery);c.calls.append("lab-recovery");return {"proof":"proof-test"}
+        c.lab_recovery=recover
+        self.assertIn("Review new empty databases",self.call()[1]);self.assertNotIn("/private/test.key",self.call()[1])
+        self.post("lab-confirm");self.assertNotIn("lab-create",c.calls)
+        self.post("lab-review");self.assertIn("Create new empty TEST lab",self.call()[1]);self.assertIn("9"*64,self.call()[1])
+        self.post("lab-recovery-confirm");self.assertNotIn("lab-create",c.calls)
+        self.post("lab-review");self.post("lab-confirm");self.assertEqual(c.calls.count("lab-create"),1);self.assertIn("lab-test-only",self.call()[1])
+        self.post("lab-confirm");self.assertEqual(c.calls.count("lab-create"),1)
+        self.post("lab-recovery-review");self.assertIn("Verify encrypted backup",self.call()[1]);self.post("lab-recovery-confirm");self.assertEqual(c.calls.count("lab-recovery"),1)
+        self.post("lab-recovery-confirm");self.assertEqual(c.calls.count("lab-recovery"),1)
+        c.lab_meta=None;self.assertNotIn("lab-test-only",self.call()[1]);self.assertIn("Action unavailable or denied",self.call()[1])
 
     def test_failed_review_has_no_submit(self):
         self.login();self.controller.denied=True;self.post("review")

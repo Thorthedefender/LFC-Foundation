@@ -315,3 +315,13 @@ TEST key, and verified isolated restore content/schema/migrations. Wrong
 receipt/key, source tampering, overlapping/existing destinations denied;
 source and selected host data/journal unchanged. No current-generation
 adoption, physical installation, native operation authority or production.
+
+[021.67](transactions/021.67-GUIDED-LOCAL-TEST-DATABASE-LAB.md)
+adds optional onsite loopback GUI for the independently reviewed empty
+TEST database lab. Exact local workspace/profile/host pins and optional
+independent TEST backup key pin, one-shot create/backup reviews, no
+browser-supplied paths/key, fresh read-only metadata. Actual selected
+signed host authenticated desktop/mobile Chromium review/cancel/create/
+inspect/encrypted isolated restore passed with unchanged source and
+journal. Default dashboard unchanged; no active import, production or
+physical acceptance. No browser Master control.
