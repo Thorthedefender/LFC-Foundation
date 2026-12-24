@@ -14,7 +14,7 @@ from bench_preflight import probe
 from bench_profile import load_profile
 
 
-def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False,selected_tiles=False):
+def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False,selected_tiles=False,recovery_delivery=None):
     """Construct only fixed typed existing supervisor commands, no shell."""
     recovery_sha=getattr(profile,"recovery_sha",None)
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
@@ -26,6 +26,22 @@ def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,out
         if mode=="generation-status" and profile.migration_sha:
             args+=["--migration-evidence-sha256",profile.migration_sha]
             if recovery_sha:args+=["--recovery-generation-evidence-sha256",recovery_sha]
+        return args
+    if mode in ("recovery-cache-preview","recovery-cache-stage"):
+        if recovery_delivery is None or profile.migration_sha is None or profile.ci_policy is None or recovery_sha is not None:
+            raise ReleaseError("Reviewed original credential profile and independent recovery target required")
+        from bench_profile import _path,_sha,_pinned
+        p256,p256_sha,current_sha,target_sha,continuity,confirmed=recovery_delivery
+        p256=_path(str(Path(p256).absolute()));_sha(p256_sha);_sha(current_sha);_sha(target_sha)
+        if len(_pinned(p256,p256_sha,65))!=65:raise ReleaseError("Exact independent companion public key required")
+        args=base+[mode,"--trusted-native-p256-key",str(p256),"--trusted-native-p256-key-sha256",p256_sha,
+                   "--ci-policy",str(profile.ci_policy),"--ci-policy-sha256",profile.ci_sha,
+                   "--expected-current-manifest-sha256",current_sha,"--credential-anchor-evidence-sha256",profile.migration_sha,
+                   "--expected-candidate-manifest-sha256",target_sha]
+        if mode=="recovery-cache-stage":
+            if confirmed is not True:raise ReleaseError("Explicit reviewed TEST generation confirmation required")
+            args+=["--expected-source-continuity-sha256",_sha(continuity),"--confirm-test-generation"]
+        elif continuity is not None or confirmed:raise ReleaseError("Preview cannot authorize a stage")
         return args
     if mode in ("reg-migration-preview","credential-migration-preview"):
         if reg_review is None or profile.migration_sha is not None:
@@ -111,6 +127,15 @@ def main(argv=None):
     cred_verify=modes.add_parser("credential-generation-verify",help="Verify inert credential generation; no selection")
     cred_verify.add_argument("--candidate",required=True,type=Path)
     cred_verify.add_argument("--expected-generation-evidence-sha256",required=True)
+    for mode in ("recovery-cache-preview","recovery-cache-stage"):
+        recovery=modes.add_parser(mode,help="Fetch approved signed TEST recovery candidate, preview or stage only")
+        recovery.add_argument("--trusted-native-p256-key",required=True,type=Path)
+        recovery.add_argument("--trusted-native-p256-key-sha256",required=True)
+        recovery.add_argument("--expected-current-manifest-sha256",required=True)
+        recovery.add_argument("--expected-candidate-manifest-sha256",required=True)
+        if mode=="recovery-cache-stage":
+            recovery.add_argument("--expected-source-continuity-sha256",required=True)
+            recovery.add_argument("--confirm-test-generation",action="store_true",required=True)
     service_plan=modes.add_parser("service-plan",help="Export a reviewed TEST user unit, no installation")
     service_plan.add_argument("--output-dir",type=Path,required=True)
     modes.add_parser("dashboard",help="Onsite private TEST dashboard; no browser Master API")
@@ -238,7 +263,10 @@ def main(argv=None):
         reg_review=(args.candidate,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256) if args.mode in ("reg-migration-preview","credential-migration-preview") else None
         cred_stage=(args.candidate,args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,args.expected_source_state_sha256) if args.mode=="credential-migration-stage" else None
         cred_verify=(args.candidate,args.expected_generation_evidence_sha256) if args.mode=="credential-generation-verify" else None
-        cmd=command(profile,args.mode,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
+        recovery_delivery=(args.trusted_native_p256_key,args.trusted_native_p256_key_sha256,
+            args.expected_current_manifest_sha256,args.expected_candidate_manifest_sha256,
+            getattr(args,"expected_source_continuity_sha256",None),getattr(args,"confirm_test_generation",False)) if args.mode in ("recovery-cache-preview","recovery-cache-stage") else None
+        cmd=command(profile,args.mode,recovery_delivery=recovery_delivery,once=getattr(args,"once",False),tiles=getattr(args,"tiles",False),
                     master=getattr(args,"master",False),confirm=getattr(args,"confirm_new_test_host",False),output=output,reg_review=reg_review,credential_stage=cred_stage,credential_verify=cred_verify,
                     selected=getattr(args,"selected",False),prepare_selected=getattr(args,"prepare_selected_training",False),onsite_browser=getattr(args,"onsite_browser",False),private_browser=getattr(args,"private_browser",False),selected_tiles=getattr(args,"selected_tiles",False))
         if output is not None:print(("Selected persistent TEST session trust output:" if args.selected else "Disposable session trust output:"),output,flush=True)

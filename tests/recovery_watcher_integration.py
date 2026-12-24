@@ -20,7 +20,7 @@ from test_ci_gate import POLICY,Reader
 from lfc_foundation.values import encode_canonical
 import connected_bench_supervisor as cli
 
-def witness(s,epoch,recipe,after=None,via_cache=False):
+def witness(s,epoch,recipe,after=None,via_cache=False,via_profile_delivery=False):
     parent=s.root.parent;keys=parent/"keys";public=(keys/"release-ed25519.pub").read_bytes();p256=(keys/"native-p256.pub").read_bytes()
     journal=_ExistingJournal(s.host,s.cache.key,HOST,lambda:epoch)
     prior,_=journal._existing(journal.state()["current"]);expected=manifest_at(prior)
@@ -64,6 +64,33 @@ def witness(s,epoch,recipe,after=None,via_cache=False):
             with patch.object(cli,"GitHubReleaseSource",return_value=s.source),patch.object(cli,"ReadOnlyActions",return_value=Reader()),patch.object(sys,"argv",base+[command]+flags+list(extra)),redirect_stdout(buf):
                 assert cli.main()==0
             return json.loads(buf.getvalue())
+        if via_profile_delivery:
+            from subprocess import CompletedProcess
+            sys.path.insert(0,str(ROOT/"scripts/operator"))
+            import benchctl
+            from bench_profile import load_profile
+            profile_path=s.root/"pre-recovery-profile.json"
+            profile_data={"schema_version":1,"profile":"test","host_platform":HOST,"bench_root":str(s.root),
+                "baseline":str(s.first),"baseline_manifest_sha256":s.first_sha,"trusted_key":str(s.public),
+                "trusted_key_sha256":digest(public),"tls_cert":str(s.cert),"tls_key":str(s.key),
+                "ci_policy":str(policy_path),"ci_policy_sha256":digest(policy),"migration_evidence_sha256":s.evidence,
+                "session":{"bind":"192.168.250.1","clients":["192.168.250.2"],"lifetime":900,
+                           "owner_bind_ipv6":None,"owner_inventory":None,"promotion":None}}
+            profile_path.write_text(json.dumps(profile_data));profile_path.chmod(0o600)
+            p=load_profile(profile_path)
+            denied(lambda:benchctl.command(p,"recovery-cache-stage",recovery_delivery=(keys/"native-p256.pub",digest(p256),expected,target_sha,"0"*64,False)))
+            def delivery(command,extra=()):
+                buf=StringIO()
+                def invoke(argv,**kw):
+                    script=argv.index(str(ROOT/"scripts/connected_bench_supervisor.py"))
+                    with patch.object(sys,"argv",argv[script:]):
+                        rc=cli.main()
+                    return CompletedProcess(argv,rc)
+                mode_flags=flags[:4]+flags[8:10]+flags[12:14]
+                # The profile supplies the CI policy and original v2 anchor.
+                with patch.object(cli,"GitHubReleaseSource",return_value=s.source),patch.object(cli,"ReadOnlyActions",return_value=Reader()),patch.object(benchctl,"run",side_effect=invoke),redirect_stdout(buf):
+                    assert benchctl.main(["--profile",str(profile_path),command,*mode_flags,*extra])==0
+                return json.loads(buf.getvalue())
         copied=delivery("recovery-cache-preview")
         assert copied["delivery_verified"] and copied["delivery_manifest_sha256"]==target_sha
         assert private_read(s.host,"state.json",8192)==host_before and set((s.host/"generations").iterdir())==generations_before
