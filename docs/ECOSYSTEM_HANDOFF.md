@@ -364,3 +364,10 @@ records exact standard 1/2/3/4/5/6/7/9 local activation/restart and no
 rearm after stage4; independent signed ARM313 stage9/10 admission with
 actual x64 semantics does not imply ARM runtime or physical readiness.
 No changed older preparation or real CI/publication.
+
+[021.73](transactions/021.73-OWNER38-FOCUS-ROUTE.md) records a fresh
+exact signed local 1/2/3/6/7/9/10 route, no stages 4/5/8, normal 7
+without a consumed plan, denied CI before health, one-shot rollback 9,
+replay/rearm denial and higher known-good 10 restart. Same original v3,
+frozen v2 and previous link. This does not replace the earlier physical
+kit or authorize real signing, publication or CI.
