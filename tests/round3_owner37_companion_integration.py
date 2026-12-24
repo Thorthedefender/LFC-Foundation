@@ -29,11 +29,13 @@ from bench_profile import profile_digest
 import benchctl,connected_bench_supervisor as cli
 
 
-def standard(s,epoch,selected,eid,recipe):
-    """Existing once-only stage4 rollback already consumed; seq7 activates normally."""
+def standard(s,epoch,selected,eid,recipe,*,require_consumed=True):
+    """Normal seq7 activation, preserving the prior one-shot state."""
     initial=state_at(s.host)
-    assert initial["highwater"]==6 and (s.host/CONSUMED).is_file()
-    consumed=(s.host/CONSUMED).read_bytes()
+    assert initial["highwater"]==6 and (s.host/CONSUMED).is_file()==require_consumed
+    assert (s.host/PLAN).is_file()==require_consumed
+    plan=(s.host/PLAN).read_bytes() if require_consumed else None
+    consumed=(s.host/CONSUMED).read_bytes() if require_consumed else None
     parent=s.root.parent;keys=parent/"keys";ed=keys/"release-ed25519.pub";pc=keys/"native-p256.pub"
     candidate=parent/"standard-owner37-seq7"
     assemble(recipe,candidate,CHANNEL,HOST,7,test_ed25519_key=keys/"release-ed25519.seed",
@@ -69,9 +71,10 @@ def standard(s,epoch,selected,eid,recipe):
     status=generation_status(*options,s.evidence,recovery_evidence_sha256=eid)
     assert status["current_manifest_sha256"]==expected and status["generation_anchor_manifest_sha256"]==manifest_at(selected)
     assert watch()==0 and state_at(s.host)==state
-    assert (s.host/CONSUMED).read_bytes()==consumed
+    assert ((s.host/PLAN).read_bytes() if (s.host/PLAN).exists() else None)==plan
+    assert ((s.host/CONSUMED).read_bytes() if (s.host/CONSUMED).exists() else None)==consumed
     assert before=={p:sha256(p.read_bytes()).hexdigest() for p in watched}
-    print("PASS: exact standard seven-stage local sequence, prior one-shot stage4 consumption retained, seq7 same-generation Owner37 activation and restart",flush=True)
+    print("PASS: normal seq7 same-generation Owner37 activation and restart, prior one-shot state retained",flush=True)
 
 
 def alternate(s,epoch,target,successor):

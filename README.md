@@ -466,3 +466,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.71 — explicit Owner38 same-generation continuation:** [Exact signed selected TEST proof](docs/transactions/021.71-EXPLICIT-OWNER38-SAME-GENERATION.md). Fixed Owner37 predecessor and immutable original v3 anchor; preserve databases, exact rollback/replay/restart, independently verified registered inventory scopes, no generic chain, direct skip or physical kit change.
 
 **021.72 — standard Owner38 route and ARM313 input gate:** [Exact local evidence](docs/transactions/021.72-OWNER38-STANDARD-AND-ARM-ADMISSION.md). Standard signed 1/2/3/4/5/6/7/9 route preserves consumed rollback marker and owning stores; both stage 9/10 ARM313 admission checks passed independently with x64 semantics only, not physical runtime.
+
+**021.73 — exact fresh Owner38 focus route:** [Independent signed TEST proof](docs/transactions/021.73-OWNER38-FOCUS-ROUTE.md). Normal Owner37 stage 7 leaves the one-shot unused; stage 9 CI denial, verified rollback, replay/rearm denial and higher stage 10 restart preserve the original generation, predecessor and databases. No physical or publication claim.
