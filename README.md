@@ -400,3 +400,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.38 — selected recovery generation copy rehearsal:** [Evidence and separate v3 transition plan](docs/transactions/021.38-RECOVERY_GENERATION_COPY_PREVIEW.md). Actual signed selected Staff18/Reg13 copied to reviewed Staff19/Reg14, original authenticator, role, receipt and badge intact; original journal and data untouched. [Exact separate development checkpoint](docs/ECOSYSTEM_DEVELOPMENT_RELEASE_2026-12-24-R3-RECOVERY-PREVIEW.md). No staging/activation or physical change.
 
 **021.39 — optional native Staff recovery relay:** [Evidence and exact Reg33 compatibility](docs/transactions/021.39-NATIVE_STAFF_RECOVERY_RELAY.md). Windows/Android separate client-bound fresh-MFA recovery and exact Reg32/33 attendee relay verified on local TLS; no existing host mounts it.
+
+**021.40 — reviewed inert recovery stage:** [Exact signed v3 TEST evidence and copy continuity](docs/transactions/021.40-RECOVERY_GENERATION_INERT_STAGE.md). Full recovery candidate including ordinary Windows33/Android29; v2 source and journal unchanged. No activation or provider mounting.
