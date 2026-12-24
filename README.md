@@ -448,3 +448,5 @@ Round 3 physical test preparation: [Pi2 operator runbook and acceptance boundari
 **021.62 — bounded redacted owning store inventory projection:** [Selected generation evidence](docs/transactions/021.62-REDACTED-STORE-INVENTORY-PROJECTION.md). Fixed local minimized metadata, busy/unavailable without stale rows, no digest/path leak or operation authority. A separately reviewed read relay/consumer is required; physical prep unchanged.
 
 **021.63 — independent TEST owning-store inventory relay:** [Pinned local TLS relay and inert registered plan](docs/transactions/021.63-INDEPENDENT-STORE-INVENTORY-RELAY.md). Dedicated loopback-only read proof and certificate, separate exact registered plan export, no raw data, mutation, native scope or physical deployment.
+
+**021.64 — exact selected Owner38 store inventory witness:** [Independent reviewed service and signed local host](docs/transactions/021.64-SELECTED-OWNER38-STORE-INVENTORY-WITNESS.md). Both registered client scopes, exact redacted store view and prior scope/denial/rollback/data continuity pass. Existing native and physical artifacts unchanged.

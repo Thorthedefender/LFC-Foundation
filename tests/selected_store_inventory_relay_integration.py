@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from hashlib import sha256
-import http.client,json,select,ssl,subprocess,sys
+import argparse,http.client,json,select,ssl,subprocess,sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/"src"),str(ROOT/"scripts"),str(ROOT/"scripts/operator"),str(ROOT/"tests")]
@@ -25,7 +25,7 @@ def digest(raw):return sha256(raw).hexdigest()
 def private(path,raw):path.write_bytes(raw);path.chmod(0o600);return path
 
 
-def relay(s,active,eid,*,plan=False):
+def relay(s,active,eid,*,plan=False,owner_consumer=None):
     options=(s.host,s.cache.root,s.cache.key,HOST)
     proof=verify_committed(*options,active,s.evidence,eid)
     profile=s.root/"profile-recovery.json";marker=s.host/"host-binding.json";state=s.host/"state.json"
@@ -111,6 +111,11 @@ def relay(s,active,eid,*,plan=False):
             with _locked(s.host/"connected-session.lock"):
                 code,body=request();assert code==200 and body["inventory"]["status"]=="busy" and not body["inventory"]["stores"]
             assert request()[1]["inventory"]["status"]=="available"
+            if owner_consumer is not None:
+                owner_source,candidate,artifact=owner_consumer
+                subprocess.run([sys.executable,str(owner_source/"tests/registered_store_inventory_integration.py"),
+                    str(candidate),str(ROOT),str(profile),str(sc),str(rc),str(ic),str(key),digest(marker.read_bytes()),str(artifact)],
+                    check=True,timeout=240)
             for changes in (dict(proof=st.read_text()),dict(proof=rt.read_text()),dict(path=route+"?raw=true"),
                             dict(path=route.replace(event,new_id())),dict(headers={"Origin":"https://outside.invalid"}),
                             dict(headers={"Host":"localhost"}),dict(headers={"X-Forwarded-For":"127.0.0.1"}),dict(headers={"Content-Length":"0"})):
@@ -130,13 +135,29 @@ def relay(s,active,eid,*,plan=False):
 
 
 if __name__=="__main__":
-    old,anchor,current,target,successor=map(lambda p:Path(p).resolve(),sys.argv[1:6])
-    plan="--plan" in sys.argv[6:]
+    parser=argparse.ArgumentParser(description=__doc__)
+    for name in ("old","anchor","current","target","successor"):parser.add_argument(name,type=Path)
+    parser.add_argument("--plan",action="store_true")
+    parser.add_argument("--owner-source",type=Path)
+    parser.add_argument("--owner-foundation-candidate",type=Path)
+    parser.add_argument("--owner-artifact",type=Path)
+    args=parser.parse_args()
+    old,anchor,current,target,successor=(getattr(args,n).resolve() for n in ("old","anchor","current","target","successor"))
+    owner_inputs=(args.owner_source,args.owner_foundation_candidate,args.owner_artifact)
+    if any(owner_inputs) and (not all(owner_inputs) or not args.plan):parser.error("Exact reviewed Owner38 witness needs all three options and --plan")
+    consumer=None
+    if all(owner_inputs):
+        consumer=tuple(p.resolve() for p in owner_inputs)
+        owner_source,candidate,artifact=consumer
+        assert artifact.is_file() and digest(artifact.read_bytes())=="0e486434afd7ac719ccb95d6b1f5b396e5096caf504896b2a96525f417da9332"
+        assert subprocess.check_output(["git","-C",str(owner_source),"rev-parse","HEAD"],text=True).strip()=="2cb9a5c2b4e7345f3d8e8511d187b686edc7ab9e"
+        assert not subprocess.check_output(["git","-C",str(owner_source),"status","--porcelain"],text=True).strip()
+    plan=args.plan
     def selected(s,epoch,active,eid):
         def final(s,epoch,active,eid):
             browser_recovery(s,epoch,active,eid)
             inspect(s,active,eid,True)
-            relay(s,active,eid,plan=plan)
+            relay(s,active,eid,plan=plan,owner_consumer=consumer)
         import selected_browser_recovery_integration as browser
         with patch.object(browser,"after",side_effect=final):
             after(s,epoch,active,eid,successor)
