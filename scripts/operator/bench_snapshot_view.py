@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Persistent, offline TEST bench viewer for operator-exported status snapshots.
+
+This program reads only an explicitly selected local JSON bundle. It has no
+watcher lifecycle, network, trust or account operations. Displaying an imported
+observation does not reverify it or establish current host health.
+"""
+from argparse import ArgumentParser
+from pathlib import Path
+from time import time
+import json
+import re
+
+MAX_BYTES = 65536
+DISPLAY_FRESHNESS_SECONDS = 120
+PAGES = ("Overview", "Updater", "Services", "Database", "Devices", "Logs", "Recovery")
+HASH = re.compile(r"[0-9a-f]{64}")
+RESULTS = {"activated", "rollback-verified", "available", "current", "busy", "unavailable"}
+SERVICE_STATES = {"active", "inactive", "activating", "deactivating", "failed", "unknown"}
+UNKNOWN = "Unavailable in imported sample"
+
+
+def as_map(value):
+    return value if type(value) is dict else {}
+
+
+def uint(value):
+    return value if type(value) is int and 0 <= value <= 2**63-1 else None
+
+
+def label(value):
+    return str(value) if value is not None else UNKNOWN
+
+
+def yesno(value):
+    return "yes" if value is True else "no" if value is False else UNKNOWN
+
+
+def digest(value):
+    return value if type(value) is str and HASH.fullmatch(value) else UNKNOWN
+
+
+def age(sample, now):
+    when = uint(sample.get("observed_at"))
+    if when is None:
+        return "Observation time not provided"
+    difference = int(now) - when
+    if difference < 0:
+        return "Observation timestamp is ahead of this viewer clock"
+    prefix = "Older imported observation" if difference > DISPLAY_FRESHNESS_SECONDS else "Imported observation"
+    return f"{prefix}: {difference}s old"
+
+
+def lane(bundle, key, profile="test"):
+    sample = as_map(bundle.get(key))
+    return sample if sample.get("profile") == profile and type(sample.get("schema_version")) is int and sample["schema_version"] == 1 else {}
+
+
+def presentation(bundle, now):
+    """Project only known report fields; never display free-form report contents."""
+    update = lane(bundle, "update")
+    generation = lane(bundle, "generation")
+    # Service receipts have no profile or observation timestamp in their v1 shape.
+    service = as_map(bundle.get("service")) if bundle.get("profile") == "test" else {}
+    if service.get("status") != "reviewed-user-service":
+        service = {}
+    journal = as_map(update.get("journal"))
+    current = as_map(journal.get("current"))
+    seq = uint(current.get("sequence"))
+    high = uint(journal.get("highwater"))
+    selected = uint(generation.get("current_sequence"))
+    result = journal.get("journal_result")
+    result = result if isinstance(result, str) and result in RESULTS else UNKNOWN
+    process = service.get("process_state")
+    process = process if isinstance(process, str) and process in SERVICE_STATES else UNKNOWN
+    evidence = (generation.get("status") == "verified-committed-generation"
+                and generation.get("read_only") is True
+                and generation.get("activation_authorized") is False)
+    if not evidence:
+        generation = {}
+        selected = None
+    agreement = ("Imported sequence observations agree" if seq == selected else
+                 "Imported sequence observations differ; review fresh samples") if seq is not None and selected is not None else "Sequence comparison unavailable"
+    header = ["LFC TEST BENCH | OFFLINE SNAPSHOT VIEWER", "Imported reports only; no live verification or control."]
+    views = {
+        "Overview": [f"Software sequence: {label(seq)}", f"Highwater: {label(high)}",
+                     f"Selected generation software sequence: {label(selected)}", agreement,
+                     f"Watcher process (reported): {process}",
+                     age(update, now), age(generation, now),
+                     "Live health: not independently checked by this viewer."],
+        "Updater": [age(update, now), f"Current sequence: {label(seq)}", f"Highwater: {label(high)}",
+                    f"Last reported result: {result}", f"Blocked (reported): {yesno(journal.get('blocked'))}",
+                    "Pending operation: " + ("none reported" if journal and "pending" in journal and journal["pending"] is None else "not shown in this viewer"),
+                    "Highwater is not a claim that a release committed."],
+        "Services": [f"Watcher process (reported): {process}", f"Enabled: {yesno(service.get('enabled'))}",
+                     f"Boot enabled: {yesno(service.get('boot_enabled'))}", age(service, now),
+                     "Process state is not live service health."],
+        "Database": [age(generation, now), f"Generation evidence: {'reported committed' if evidence else UNKNOWN}",
+                     f"Software sequence: {label(selected)}",
+                     f"Current manifest: {digest(generation.get('current_manifest_sha256'))}",
+                     f"Generation anchor: {digest(generation.get('generation_anchor_manifest_sha256'))}",
+                     f"Continuity digest: {digest(generation.get('selected_store_continuity_sha256'))}",
+                     "No store reopened or inspected by this viewer."],
+        "Devices": ["No device observations in this snapshot format. Device enrollment is not available here."],
+        "Logs": ["Only bounded result labels are shown; open the Updater page.",
+                 "No raw logs, paths, account data or secrets are imported into the display."],
+        "Recovery": [age(generation, now), f"Migrated generation (reported): {yesno(generation.get('selected_migrated_generation'))}",
+                     f"Recovery generation (reported): {yesno(generation.get('selected_recovery_generation'))}",
+                     f"Pending recovery (reported): {yesno(generation.get('pending_recovery'))}",
+                     f"Original credential anchor: {digest(generation.get('credential_anchor_manifest_sha256'))}",
+                     "Recovery and activation cannot be requested from this viewer."],
+    }
+    return {page: "\n".join(header + ["", page.upper(), *lines]) for page, lines in views.items()}
+
+
+def load_bundle(path):
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("Snapshot too large")
+    value = json.loads(raw)
+    if type(value) is not dict or set(value) != {"profile", "update", "generation", "service"} or value["profile"] != "test":
+        raise ValueError("Select a TEST snapshot bundle")
+    return value
+
+
+def display(path, page, *, clock=time, output=print):
+    try:
+        output(presentation(load_bundle(path), clock())[page])
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        output("LFC TEST BENCH | Snapshot unavailable. No live status inferred. Refresh after selecting a valid export.")
+
+
+def run(path, *, reader=input, output=print, clock=time):
+    page = "Overview"
+    while True:
+        display(path, page, clock=clock, output=output)
+        output("\n" + " | ".join(f"{i+1} {name}" for i,name in enumerate(PAGES)) + " | R Refresh | Q Quit")
+        try:
+            choice = reader("View: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return
+        if choice == "q":
+            return
+        if choice == "r":
+            continue
+        if choice in tuple(str(i+1) for i in range(len(PAGES))):
+            page = PAGES[int(choice)-1]
+        else:
+            output("Choose a numbered read-only page, R or Q.")
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("snapshot", type=Path, help="Explicitly chosen local TEST JSON bundle")
+    parser.add_argument("--once", choices=PAGES, help="Print one page without the persistent menu")
+    args = parser.parse_args()
+    if args.once:
+        display(args.snapshot, args.once)
+    else:
+        run(args.snapshot)
+
+
+if __name__ == "__main__":
+    main()

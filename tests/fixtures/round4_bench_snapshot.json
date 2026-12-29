@@ -1,0 +1,39 @@
+{
+  "generation": {
+    "activation_authorized": false,
+    "credential_anchor_manifest_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "current_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "current_sequence": 8,
+    "generation_anchor_manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "observed_at": 1798507975,
+    "pending_recovery": false,
+    "profile": "test",
+    "read_only": true,
+    "schema_version": 1,
+    "selected_migrated_generation": true,
+    "selected_recovery_generation": true,
+    "selected_store_continuity_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "status": "verified-committed-generation"
+  },
+  "profile": "test",
+  "service": {
+    "boot_enabled": true,
+    "enabled": true,
+    "process_state": "active",
+    "status": "reviewed-user-service"
+  },
+  "update": {
+    "journal": {
+      "blocked": false,
+      "current": {
+        "sequence": 8
+      },
+      "highwater": 9,
+      "journal_result": "rollback-verified",
+      "pending": null
+    },
+    "observed_at": 1798507980,
+    "profile": "test",
+    "schema_version": 1
+  }
+}

@@ -1,0 +1,117 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "operator"))
+from bench_snapshot_view import PAGES, presentation, run
+
+NOW = 1798508000
+
+
+def fixture():
+    return json.loads((ROOT/"tests/fixtures/round4_bench_snapshot.json").read_text())
+
+
+class ViewerTests(unittest.TestCase):
+    def test_overview_rollback_does_not_infer_commit(self):
+        pages = presentation(fixture(),NOW)
+        self.assertEqual(tuple(pages),PAGES)
+        self.assertIn("Software sequence: 8",pages["Overview"])
+        self.assertIn("Highwater: 9",pages["Overview"])
+        self.assertIn("Imported sequence observations agree",pages["Overview"])
+        self.assertIn("rollback-verified",pages["Updater"])
+        self.assertIn("Live health: not independently checked",pages["Overview"])
+
+    def test_service_not_health(self):
+        result = presentation(fixture(),NOW)["Services"]
+        self.assertIn("Watcher process (reported): active",result)
+        self.assertIn("Boot enabled: yes",result)
+        self.assertIn("Observation time not provided",result)
+        self.assertIn("Process state is not live service health",result)
+
+    def test_old_and_future_observations(self):
+        data = fixture()
+        data["update"]["observed_at"] = NOW-300
+        data["generation"]["observed_at"] = NOW+10
+        result = presentation(data,NOW)["Overview"]
+        self.assertIn("Older imported observation: 300s old",result)
+        self.assertIn("ahead of this viewer clock",result)
+
+    def test_software_generation_difference(self):
+        data = fixture()
+        data["generation"]["current_sequence"] = 7
+        self.assertIn("observations differ",presentation(data,NOW)["Overview"])
+        self.assertIn("Current manifest: "+"a"*64,presentation(data,NOW)["Database"])
+        self.assertIn("Generation anchor: "+"b"*64,presentation(data,NOW)["Database"])
+
+    def test_recovery_not_operation(self):
+        result = presentation(fixture(),NOW)["Recovery"]
+        self.assertIn("Recovery generation (reported): yes",result)
+        self.assertIn("Pending recovery (reported): no",result)
+        self.assertIn("Recovery and activation cannot be requested",result)
+
+    def test_unavailable_and_no_previous_figures(self):
+        result = presentation({"profile":"test","update":{},"generation":{},"service":{}},NOW)
+        self.assertIn("Software sequence: Unavailable",result["Overview"])
+        self.assertNotIn("Software sequence: 0",result["Overview"])
+        self.assertIn("Sequence comparison unavailable",result["Overview"])
+
+    def test_only_whitelisted_data_displayed(self):
+        data = fixture()
+        data["update"]["note"] = "PRIVATE TEXT"
+        data["generation"]["note"] = "PRIVATE TEXT"
+        data["service"]["note"] = "PRIVATE TEXT"
+        for result in presentation(data,NOW).values():
+            self.assertNotIn("PRIVATE TEXT",result)
+
+    def test_persistent_session_reloads_and_quits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"snapshots.json"
+            data = fixture()
+            path.write_text(json.dumps(data))
+            seen = []
+            choices = iter(("2","3","r","4","7","q"))
+            def read(_prompt):
+                choice = next(choices)
+                if choice == "r":
+                    data["service"]["process_state"] = "inactive"
+                    path.write_text(json.dumps(data))
+                return choice
+            run(path,reader=read,output=seen.append,clock=lambda:NOW)
+            output = "\n".join(seen)
+            self.assertIn("UPDATER",output)
+            self.assertIn("DATABASE",output)
+            self.assertIn("RECOVERY",output)
+            self.assertIn("Watcher process (reported): active",output)
+            self.assertIn("Watcher process (reported): inactive",output)
+
+    def test_actual_cli_and_missing_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"snapshots.json"
+            script = ROOT/"scripts/operator/bench_snapshot_view.py"
+            out = subprocess.check_output([sys.executable,str(script),str(path),"--once","Overview"],text=True)
+            self.assertIn("Snapshot unavailable",out)
+            raw = json.dumps(fixture())
+            path.write_text(raw)
+            result = subprocess.run([sys.executable,str(script),str(path)],input="2\n4\nq\n",text=True,capture_output=True,check=True,timeout=4)
+            self.assertIn("UPDATER",result.stdout)
+            self.assertIn("DATABASE",result.stdout)
+            self.assertEqual(path.read_text(),raw)
+
+    def test_explicit_non_test_bundle_not_displayed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"snapshots.json"
+            data = fixture()
+            data["profile"] = "production"
+            path.write_text(json.dumps(data))
+            seen=[]
+            run(path,reader=lambda _:"q",output=seen.append,clock=lambda:NOW)
+            self.assertIn("Snapshot unavailable",seen[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
