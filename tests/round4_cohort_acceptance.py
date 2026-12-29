@@ -14,7 +14,8 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-COHORTS = {"original": "round4-cohort", "2026-12-29": "round4-cohort-20261229"}
+COHORTS = {"original": "round4-cohort", "2026-12-29": "round4-cohort-20261229",
+           "2026-12-29-pm": "round4-cohort-20261229-pm"}
 REPOS = {"foundation": "LFC-Foundation", "master": "LFC-Thor-Master-Control-Panel",
          "staff": "LFC-Staff-System", "reg": "LFC-Reg-System",
          "website": "LFC-Website", "windows": "LFC-Windows", "android": "LFC-Android"}
@@ -70,7 +71,7 @@ def check(roots, build, cohort="original"):
     run(w,"node","--experimental-vm-modules","--test","tests/round4_vendor_filter.test.mjs",
         extra_env={"LFC_FOUNDATION_SOURCE":str(f)})
     run(f,py,"-m","unittest","discover","-s","tests","-p","test_bench_snapshot*.py")
-    if cohort == "2026-12-29":
+    if cohort in ("2026-12-29","2026-12-29-pm"):
         run(f,py,"tests/round4_dashboard_view_time.py")
     for name, args in (("schedule",(f,s,w,a)),("receipt",(f,r,w,a)),
                        ("workboard",(f,s,w,d,a)),("catalog",(f,r,w,a))):
@@ -86,10 +87,15 @@ def check(roots, build, cohort="original"):
     mobile = build / "android"
     mobile.mkdir()
     names = ["Round4ShiftDirectoryTest","Round4TicketCatalogTest","Round4ScheduleContentTest","Round4WorkboardContentTest"]
+    if cohort == "2026-12-29-pm":
+        names += ["Round4LaunchUpdateNoticeTest","Round4WalletHistoryTest"]
+        run(a,py,"tests/round4_candidate_identity.py")
+        run(m,py,"tests/round4_windows_candidate_identity.py")
+        run(m,py,"tests/round4_android_candidate_identity.py")
     run(a,*java,"-source","8","-target","8","-sourcepath","src/main/java","-d",mobile,
         *["tests/"+n+".java" for n in names])
     for i,name in enumerate(names):
-        prefix = "lfc.android.api." if i < 2 else "lfc.android."
+        prefix = "lfc.android.api." if i < 2 or name in ("Round4LaunchUpdateNoticeTest","Round4WalletHistoryTest") else "lfc.android."
         run(a,"java","-cp",mobile,prefix+name)
 
     # Master portable read-only renderer calls, never a host or transport probe.
