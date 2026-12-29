@@ -56,6 +56,80 @@ def lane(bundle, key, profile="test"):
     return sample if sample.get("profile") == profile and type(sample.get("schema_version")) is int and sample["schema_version"] == 1 else {}
 
 
+# Fixed observation vocabulary from the selected synthetic TEST session's
+# database report. Unknown values, paths, identifiers and row contents are
+# not carried forward by the importer or displayed.
+STORE_FIELDS = {
+    "staff": ("LFC-Staff-System", ("active_invited_local_staff", "volunteer_requests", "committed_role_changes")),
+    "reg": ("LFC-Reg-System", ("generation_local_attendee_accounts", "event_profiles", "confirmed_free_orders", "event_badges", "event_pending_orders")),
+    "website": ("LFC-Website", ("event_editorial_pages", "event_published_pages")),
+}
+ROLE_FIELDS = ("volunteer", "registration-desk", "badge-operator")
+
+
+def store_sample(report):
+    """Minimize an explicitly selected, read-only synthetic store report."""
+    if type(report) is not dict or report.get("profile") != "synthetic-test" or report.get("read_only") is not True:
+        raise ValueError("Expected read-only synthetic TEST store observation")
+    rows=report.get("stores")
+    if type(rows) is not dict:
+        raise ValueError("Expected store observations")
+    out={"profile":"synthetic-test","read_only":True,"stores":{}}
+    if "observed_at" in report:
+        when=uint(report["observed_at"])
+        if when is None:raise ValueError("Invalid store observation time")
+        out["observed_at"]=when
+    def counts(source, names):
+        if type(source) is not dict:raise ValueError("Invalid store counts")
+        selected={}
+        for name in names:
+            if name in source:
+                n=uint(source[name])
+                if n is None:raise ValueError("Invalid store count")
+                selected[name]=n
+        return selected
+    for key,(owner,names) in STORE_FIELDS.items():
+        if key not in rows:continue
+        row=rows[key]
+        if type(row) is not dict or row.get("owner")!=owner:
+            raise ValueError("Unexpected store observation")
+        selected={"owner":owner,**counts(row,("applied_migrations","database_bytes"))}
+        if "schema_sha256" in row:
+            value=digest(row["schema_sha256"])
+            if value==UNKNOWN:raise ValueError("Invalid store schema observation")
+            selected["schema_sha256"]=value
+        figures=row.get("counts",{})
+        selected["counts"]=counts(figures,names)
+        if key=="staff" and "ordinary_role_counts" in figures:
+            selected["counts"]["ordinary_role_counts"]=counts(figures["ordinary_role_counts"],ROLE_FIELDS)
+        out["stores"][key]=selected
+    return out
+
+
+def stores_view(report, now):
+    try:sample=store_sample(report)
+    except ValueError:return ["Store count observation unavailable."]
+    rows=sample["stores"]
+    lines=["Separate imported synthetic store observation; not bound to the generation report.", age(sample,now)]
+    for key,(owner,names) in STORE_FIELDS.items():
+        lines.append(owner+":")
+        if key not in rows:
+            lines.append("  "+UNKNOWN)
+            continue
+        row=rows[key];figures=row["counts"]
+        lines.extend([f"  Applied migrations (reported): {label(row.get('applied_migrations'))}",
+                      f"  Database bytes (reported): {label(row.get('database_bytes'))}",
+                      f"  Schema digest (reported): {digest(row.get('schema_sha256'))}"])
+        for name in names:
+            lines.append(f"  {name.replace('_',' ')}: {label(figures.get(name))}")
+        if key=="staff":
+            roles=figures.get("ordinary_role_counts",{})
+            for role in ROLE_FIELDS:
+                lines.append(f"  Role {role}: {label(roles.get(role))}")
+    lines.append("Counts are observed only; no data continuity or live health verified.")
+    return lines
+
+
 def presentation(bundle, now):
     """Project only known report fields; never display free-form report contents."""
     update = lane(bundle, "update")
@@ -100,7 +174,7 @@ def presentation(bundle, now):
                      f"Current manifest: {digest(generation.get('current_manifest_sha256'))}",
                      f"Generation anchor: {digest(generation.get('generation_anchor_manifest_sha256'))}",
                      f"Continuity digest: {digest(generation.get('selected_store_continuity_sha256'))}",
-                     "No store reopened or inspected by this viewer."],
+                     "No store reopened or inspected by this viewer.", *stores_view(bundle.get("stores"),now)],
         "Devices": ["No device observations in this snapshot format. Device enrollment is not available here."],
         "Logs": ["Only bounded result labels are shown; open the Updater page.",
                  "No raw logs, paths, account data or secrets are imported into the display."],
@@ -119,7 +193,7 @@ def load_bundle(path):
     if len(raw) > MAX_BYTES:
         raise ValueError("Snapshot too large")
     value = json.loads(raw)
-    if type(value) is not dict or set(value) != {"profile", "update", "generation", "service"} or value["profile"] != "test":
+    if type(value) is not dict or set(value) not in ({"profile", "update", "generation", "service"}, {"profile", "update", "generation", "service", "stores"}) or value["profile"] != "test":
         raise ValueError("Select a TEST snapshot bundle")
     return value
 
