@@ -10,7 +10,7 @@ from pathlib import Path
 import json
 import sys
 
-from bench_snapshot_view import MAX_BYTES, HASH, RESULTS, SERVICE_STATES, uint, store_sample, component_versions
+from bench_snapshot_view import MAX_BYTES, HASH, RESULTS, SERVICE_STATES, uint, store_sample, component_versions, resource_sample
 
 
 def mapping(value):
@@ -94,14 +94,15 @@ def service(report):
         "boot_enabled":boolean,"observed_at":number})}
 
 
-def import_bundle(update=None, generation_report=None, service_report=None, store_report=None):
-    if all(report is None for report in (update,generation_report,service_report,store_report)):
+def import_bundle(update=None, generation_report=None, service_report=None, store_report=None, resource_report=None):
+    if all(report is None for report in (update,generation_report,service_report,store_report,resource_report)):
         raise ValueError("Select at least one report")
     out={"profile":"test",
             "update":updater(update) if update is not None else {},
             "generation":generation(generation_report) if generation_report is not None else {},
             "service":service(service_report) if service_report is not None else {}}
     if store_report is not None:out["stores"]=store_sample(store_report)
+    if resource_report is not None:out["resources"]=resource_sample(resource_report)
     return out
 
 
@@ -132,9 +133,10 @@ def main():
     parser.add_argument("--generation",type=Path,help="Selected local generation report")
     parser.add_argument("--service",type=Path,help="Selected local service report")
     parser.add_argument("--stores",type=Path,help="Selected local synthetic TEST store count report")
+    parser.add_argument("--resources",type=Path,help="Selected local TEST host resource observation")
     args=parser.parse_args()
     try:
-        result=import_bundle(read_report(args.update),read_report(args.generation),read_report(args.service),read_report(args.stores))
+        result=import_bundle(read_report(args.update),read_report(args.generation),read_report(args.service),read_report(args.stores),read_report(args.resources))
         print(json.dumps(result,indent=2,sort_keys=True))
     except (OSError,ValueError,UnicodeError,RecursionError):
         print("Snapshot import unavailable. Select valid local TEST report JSON.",file=sys.stderr)

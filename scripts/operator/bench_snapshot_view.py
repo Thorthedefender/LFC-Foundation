@@ -164,6 +164,72 @@ def component_view(current):
             "Reported versions only; installation and live health are not verified."]
 
 
+# Explicitly selected resource sample from the existing TEST host observation
+# contract. This viewer does not query the host or authenticate its scope.
+RESOURCE_MAX = 9007199254740991
+RESOURCE_LIMITS = {
+    "logical_cpus": (1,4096), "memory_total_kib": (1,RESOURCE_MAX),
+    "memory_available_kib": (0,RESOURCE_MAX), "fixture_disk_total_bytes": (1,RESOURCE_MAX),
+    "fixture_disk_free_bytes": (0,RESOURCE_MAX), "os_uptime_seconds": (0,RESOURCE_MAX),
+    "load_1_milli": (0,1000000000), "load_5_milli": (0,1000000000),
+    "load_15_milli": (0,1000000000),
+}
+
+
+def resource_sample(report):
+    """Retain bounded resource figures and original sample time, never host IDs."""
+    if type(report) is not dict or report.get("contract_version")!="1.0.0" or report.get("profile")!="test":
+        raise ValueError("Expected TEST resource observation")
+    when=report.get("sampled_at_epoch")
+    if type(when) is not int or not 1<=when<=RESOURCE_MAX:
+        raise ValueError("Invalid resource observation time")
+    state=report.get("status")
+    metrics=report.get("metrics")
+    out={"contract_version":"1.0.0","profile":"test","sampled_at_epoch":when,"status":state,"metrics":None}
+    if state=="unavailable" and "metrics" in report and metrics is None:
+        return out
+    if state!="ready" or type(metrics) is not dict or metrics.get("architecture") not in ("armv7l","aarch64","x86_64"):
+        raise ValueError("Invalid resource observation")
+    figures={"architecture":metrics["architecture"]}
+    for key,(lower,upper) in RESOURCE_LIMITS.items():
+        n=metrics.get(key)
+        if type(n) is not int or not lower<=n<=upper:
+            raise ValueError("Invalid resource figure")
+        figures[key]=n
+    if (figures["memory_available_kib"]>figures["memory_total_kib"] or
+        figures["fixture_disk_free_bytes"]>figures["fixture_disk_total_bytes"]):
+        raise ValueError("Inconsistent resource figures")
+    out["metrics"]=figures
+    return out
+
+
+def resource_view(report, now):
+    try:sample=resource_sample(report)
+    except ValueError:return ["Resource observation unavailable."]
+    lines=["Separate imported TEST resource sample; not bound to other reports.",
+           age({"observed_at":sample["sampled_at_epoch"]},now)]
+    if sample["status"]=="unavailable":
+        return lines+["Resource observation unavailable; no cached measurement."]
+    m=sample["metrics"]
+    def percent(part,total):
+        tenths=part*1000//total
+        return f"{tenths//10}.{tenths%10}%"
+    def load(key):
+        value=m[key]
+        return f"{value//1000}.{value%1000:03d}"
+    mem,total=m["memory_available_kib"],m["memory_total_kib"]
+    free,capacity=m["fixture_disk_free_bytes"],m["fixture_disk_total_bytes"]
+    lines.extend([
+        f"Architecture (reported): {m['architecture']}; logical CPUs: {m['logical_cpus']}",
+        f"OS-visible memory available / total: {mem:,} / {total:,} KiB ({percent(mem,total)} available)",
+        f"Fixture filesystem free / total: {free:,} / {capacity:,} bytes ({percent(free,capacity)} free)",
+        f"OS uptime (reported): {m['os_uptime_seconds']:,} seconds",
+        "Load averages (1/5/15 min, not CPU usage percent): "+" / ".join(load(k) for k in ("load_1_milli","load_5_milli","load_15_milli")),
+        "Percentages rounded down to 0.1%; these are reported figures, not live health or dedicated allocation.",
+    ])
+    return lines
+
+
 def presentation(bundle, now):
     """Project only known report fields; never display free-form report contents."""
     update = lane(bundle, "update")
@@ -195,7 +261,7 @@ def presentation(bundle, now):
                      f"Selected generation software sequence: {label(selected)}", agreement,
                      f"Watcher process (reported): {process}",
                      age(update, now), age(generation, now),
-                     "Live health: not independently checked by this viewer."],
+                      "Live health: not independently checked by this viewer.", *resource_view(bundle.get("resources"),now)],
         "Updater": [age(update, now), f"Current sequence: {label(seq)}", f"Highwater: {label(high)}",
                     f"Last reported result: {result}", f"Blocked (reported): {yesno(journal.get('blocked'))}",
                     "Pending operation: " + ("none reported" if journal and "pending" in journal and journal["pending"] is None else "not shown in this viewer"),
@@ -227,7 +293,8 @@ def load_bundle(path):
     if len(raw) > MAX_BYTES:
         raise ValueError("Snapshot too large")
     value = json.loads(raw)
-    if type(value) is not dict or set(value) not in ({"profile", "update", "generation", "service"}, {"profile", "update", "generation", "service", "stores"}) or value["profile"] != "test":
+    required={"profile","update","generation","service"}
+    if type(value) is not dict or not required<=set(value)<=required|{"stores","resources"} or value["profile"]!="test":
         raise ValueError("Select a TEST snapshot bundle")
     return value
 
