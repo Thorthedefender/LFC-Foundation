@@ -9,6 +9,7 @@ from http.server import HTTPServer
 from pathlib import Path
 from subprocess import run,TimeoutExpired
 from time import monotonic
+from math import isfinite
 from uuid import uuid4
 import re
 
@@ -179,7 +180,29 @@ def _stamp(value):
     except (TypeError,ValueError,OverflowError,OSError):return "Unavailable"
 
 
-def render(controller,csrf,*,message="",section="status",review=None,recovery_review=None,lab_review=None,lab_result=None):
+def _view_time(deadline,clock):
+    """Advisory duration of the existing browser view; no renewal or admission."""
+    now=clock()
+    remaining=None
+    if type(deadline) in (int,float) and type(now) in (int,float):
+        if isfinite(deadline) and isfinite(now):
+            remaining=deadline-now
+    if remaining is None or remaining>ACCESS_SECONDS:
+        label="Browser view time unavailable"
+    elif remaining<=0:
+        label="Browser view expired"
+    elif remaining<1:
+        label="Browser view: less than 1s remaining at render time"
+    else:
+        minutes,seconds=divmod(int(remaining),60)
+        label=f"Browser view: {minutes}m {seconds:02d}s remaining at render time"
+    return ("<p role='status' class='muted'>"+label+". Refresh the page for a new observation. "
+            "Viewing does not renew local access or review authorization. After expiry, open a fresh local console "
+            "from the onsite terminal; do not restart the watcher to reconnect.</p>")
+
+
+def render(controller,csrf,*,message="",section="status",review=None,recovery_review=None,lab_review=None,lab_result=None,
+           view_deadline=None,view_clock=monotonic):
     token=f"<input type='hidden' name='csrf' value='{_text(csrf)}'>"
     def button(action,label):return f"<form method='post' action='/action'>{token}<input type='hidden' name='action' value='{action}'><button>{label}</button></form>"
     result=_show(controller,"status")
@@ -259,7 +282,7 @@ def render(controller,csrf,*,message="",section="status",review=None,recovery_re
         "<section class='tile'><h2>Persistent watcher</h2>"+service+"</section>"+
         "<section class='tile'><h2>Database stores</h2><p>Inspect owning synthetic store continuity.</p><a class='button' href='/stores'>Verify store status</a></section>"+
         "<section class='tile'><h2>Update logs</h2><p>Bounded, redacted UTC outcome reports.</p><a class='button' href='/reports'>View reports</a></section>"+
-        "<section class='tile'><h2>Local operator</h2><p>Separate account pairing and Master terminal sessions use the reviewed profile. No browser owner control. Closing this dashboard never stops the watcher.</p>"+button("signout","Sign out")+"</section>"+lab_html+"</div>"+details)
+        "<section class='tile'><h2>Local operator</h2><p>Separate account pairing and Master terminal sessions use the reviewed profile. No browser owner control. Closing this dashboard never stops the watcher.</p>"+_view_time(view_deadline,view_clock)+button("signout","Sign out")+"</section>"+lab_html+"</div>"+details)
 
 
 class Dashboard(HTTPServer):
@@ -306,7 +329,8 @@ class DashboardHandler(TileHandler):
             s.lab_result=_show(s.controller,"lab_inspect")
             if s.lab_result is None:s.message=DENIED
         return self._reply(200,render(s.controller,s.access.csrf,message=s.message,section=self.path[1:],
-                                      review=s.active_review(),recovery_review=s.active_recovery_review(),lab_review=s.active_lab_review(),lab_result=s.lab_result))
+                                      review=s.active_review(),recovery_review=s.active_recovery_review(),lab_review=s.active_lab_review(),lab_result=s.lab_result,
+                                      view_deadline=s.access.deadline,view_clock=s.clock))
 
     def do_POST(self):
         if not self._local(post=True):return self._reply(403)
