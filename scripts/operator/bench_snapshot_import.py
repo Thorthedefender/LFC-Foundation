@@ -10,7 +10,7 @@ from pathlib import Path
 import json
 import sys
 
-from bench_snapshot_view import MAX_BYTES, HASH, RESULTS, SERVICE_STATES, uint, store_sample
+from bench_snapshot_view import MAX_BYTES, HASH, RESULTS, SERVICE_STATES, uint, store_sample, component_versions
 
 
 def mapping(value):
@@ -62,7 +62,10 @@ def updater(report):
     safe=fields(journal,{"highwater":number,"blocked":boolean,
                          "journal_result":choice(*RESULTS)})
     if "current" in journal and journal["current"] is not None:
-        safe["current"]=fields(mapping(journal["current"]),{"sequence":number})
+        current=mapping(journal["current"])
+        safe["current"]=fields(current,{"sequence":number})
+        if "components" in current:
+            safe["current"]["component_versions"]=component_versions(current["components"])
     if "pending" in journal:
         safe["pending"]=None if journal["pending"] is None else {"reported":True}
     out["journal"]=safe

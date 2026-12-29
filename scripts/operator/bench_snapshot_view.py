@@ -130,6 +130,40 @@ def stores_view(report, now):
     return lines
 
 
+# Current release component labels are observations, not an installation plan.
+# The known set is the Round 3/4 twelve-component TEST release cohort.
+COMPONENT_IDS = (
+    "foundation-core", "foundation-shared", "foundation-legacy-core", "foundation-legacy-shared",
+    "registration-service", "staff-service", "website-service", "owner-service",
+    "attendee-staff-android", "staff-windows", "owner-windows", "owner-android",
+)
+VERSION_LABEL = re.compile(r"(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?")
+
+
+def component_versions(value):
+    """Return only well-formed labels for the fixed cohort."""
+    if type(value) is not dict:
+        raise ValueError("Invalid component observation")
+    out={}
+    for key in COMPONENT_IDS:
+        if key not in value:continue
+        version=value[key]
+        if type(version) is not str or len(version)>64 or not VERSION_LABEL.fullmatch(version):
+            raise ValueError("Invalid component version observation")
+        out[key]=version
+    return out
+
+
+def component_view(current):
+    if "component_versions" not in current:
+        return ["Component version observation unavailable."]
+    try:rows=component_versions(current["component_versions"])
+    except ValueError:return ["Component version observation unavailable."]
+    return [f"Reported component versions: {len(rows)} of {len(COMPONENT_IDS)} known labels",
+            *[f"  {key}: {label(rows.get(key))}" for key in COMPONENT_IDS],
+            "Reported versions only; installation and live health are not verified."]
+
+
 def presentation(bundle, now):
     """Project only known report fields; never display free-form report contents."""
     update = lane(bundle, "update")
@@ -165,7 +199,7 @@ def presentation(bundle, now):
         "Updater": [age(update, now), f"Current sequence: {label(seq)}", f"Highwater: {label(high)}",
                     f"Last reported result: {result}", f"Blocked (reported): {yesno(journal.get('blocked'))}",
                     "Pending operation: " + ("none reported" if journal and "pending" in journal and journal["pending"] is None else "not shown in this viewer"),
-                    "Highwater is not a claim that a release committed."],
+                    "Highwater is not a claim that a release committed.", *component_view(current)],
         "Services": [f"Watcher process (reported): {process}", f"Enabled: {yesno(service.get('enabled'))}",
                      f"Boot enabled: {yesno(service.get('boot_enabled'))}", age(service, now),
                      "Process state is not live service health."],
