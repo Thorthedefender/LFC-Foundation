@@ -2,6 +2,8 @@
 
 **Status: DRAFT, not an approved implementation plan.** This checkpoint records proposed scope and acceptance targets only. It does not alter the approved Round 3 plan, artifact pins, release channel, code, CI policy, deployment authorization, or production. The owner retains scope and release acceptance. No new Actions may be dispatched or knowingly triggered without separate explicit approval.
 
+**Historical checkpoint:** Round 4 scope was approved by Thor on December 28, 2026. See the [approved Round 4 scope, milestones and carryovers](DEVELOPMENT_ROUND_4_OBJECTIVES_2026-12-28.md). This earlier draft remains archival; the Round 5 proposals below remain unchanged and unapproved.
+
 ## Round 3 physical checkpoint
 
 The isolated TEST Pi 2 signed bootstrap (sequence 1), copy-only migration and activation (sequence 2), automatic update without SSH/USB/manual copying (sequence 3), and deliberate failure/verified rollback/replay denial (sequence 4) passed. Sequence 4 was consumed while the committed release remained sequence 3, with unchanged selected generation continuity. These are test journal observations; they do not independently establish live health. Sequence 5 recovery was signed, published and independently approved CI evidence provided; physical recovery observation remained pending at the time of this planning checkpoint. Sequences 6–7 and remaining physical client/account/device acceptance are open. No production approval.
