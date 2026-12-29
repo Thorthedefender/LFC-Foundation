@@ -14,6 +14,7 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
+COHORTS = {"original": "round4-cohort", "2026-12-29": "round4-cohort-20261229"}
 REPOS = {"foundation": "LFC-Foundation", "master": "LFC-Thor-Master-Control-Panel",
          "staff": "LFC-Staff-System", "reg": "LFC-Reg-System",
          "website": "LFC-Website", "windows": "LFC-Windows", "android": "LFC-Android"}
@@ -24,7 +25,7 @@ def stage_inputs(args, destination):
     for key, repo in REPOS.items():
         source = getattr(args, key).resolve(strict=True)
         target = destination / key
-        pin = json.loads((HERE / "fixtures" / "round4-cohort" / (repo + ".json")).read_text())
+        pin = json.loads((HERE / "fixtures" / COHORTS[args.cohort] / (repo + ".json")).read_text())
         if pin["repository"] != repo:
             raise ValueError("Unexpected repository inventory")
         for name, expected in pin["files"].items():
@@ -56,7 +57,7 @@ def run(cwd, *cmd, extra_env=None):
     env.update(extra_env or {})
     subprocess.run([str(x) for x in cmd], cwd=cwd, env=env, timeout=300, check=True)
 
-def check(roots, build):
+def check(roots, build, cohort="original"):
     f,m,s,r,w,d,a = [roots[k] for k in REPOS]
     py = sys.executable
     java = ["java","-m","jdk.compiler/com.sun.tools.javac.Main"]
@@ -69,6 +70,8 @@ def check(roots, build):
     run(w,"node","--experimental-vm-modules","--test","tests/round4_vendor_filter.test.mjs",
         extra_env={"LFC_FOUNDATION_SOURCE":str(f)})
     run(f,py,"-m","unittest","discover","-s","tests","-p","test_bench_snapshot*.py")
+    if cohort == "2026-12-29":
+        run(f,py,"tests/round4_dashboard_view_time.py")
     for name, args in (("schedule",(f,s,w,a)),("receipt",(f,r,w,a)),
                        ("workboard",(f,s,w,d,a)),("catalog",(f,r,w,a))):
         run(f,py,"tests/round4_"+name+"_projection_integration.py",*args)
@@ -124,13 +127,14 @@ def main():
     for key in REPOS:
         parser.add_argument("--"+key,required=True,type=Path)
     parser.add_argument("--foundation-tests",type=Path)
+    parser.add_argument("--cohort",choices=COHORTS,default="original",help="Select an exact historical or current fixture inventory")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="lfc-round4-fixtures-") as tmp:
         base=Path(tmp)
         roots=stage_inputs(args,base/"source")
         build=base/"build"
         build.mkdir()
-        check(roots,build)
+        check(roots,build,args.cohort)
 
 if __name__ == "__main__":
     main()
