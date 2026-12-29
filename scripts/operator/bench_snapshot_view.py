@@ -6,6 +6,9 @@ watcher lifecycle, network, trust or account operations. Displaying an imported
 observation does not reverify it or establish current host health.
 """
 from argparse import ArgumentParser
+from datetime import datetime, timezone
+from html import escape
+import sys
 from pathlib import Path
 from time import time
 import json
@@ -325,16 +328,51 @@ def run(path, *, reader=input, output=print, clock=time):
             output("Choose a numbered read-only page, R or Q.")
 
 
+def html_report(bundle, now):
+    """Render one frozen, printable observation; no browser service or scripts."""
+    rendered = datetime.fromtimestamp(int(now), timezone.utc).isoformat()
+    views = presentation(bundle, now)
+    links = "".join(f'<li><a href="#{page.lower()}">{page}</a></li>' for page in PAGES)
+    sections = []
+    for page in PAGES:
+        # Omit the repeated terminal header; retain every projected observation.
+        lines = views[page].splitlines()[4:]
+        details = "".join(f"<li>{escape(line)}</li>" for line in lines)
+        sections.append(f'<section id="{page.lower()}"><h2>{page}</h2><ul>{details}</ul></section>')
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            "<title>LFC TEST bench offline report</title>"
+            "<style>body{font:16px/1.5 system-ui,sans-serif;max-width:80ch;margin:2rem auto;padding:0 1rem}"
+            "nav ul{display:flex;gap:1rem;flex-wrap:wrap;list-style:none;padding:0}"
+            "section{border-top:1px solid #bbb;margin-top:1.5rem;overflow-wrap:anywhere}"
+            "li{margin:.25rem 0} @media print{nav{display:none}h2{break-after:avoid}li{break-inside:avoid}}</style>"
+            "</head><body><header><h1>Static offline TEST report</h1>"
+            f"<p>Rendered at {escape(rendered)}</p>"
+            "<p>Observation ages are frozen at render time. Imported reports only; no live verification or control."
+            " This is not a signed release, generation approval or current host health report.</p></header>"
+            f'<nav aria-label="Report sections"><ul>{links}</ul></nav><main>'
+            + "".join(sections) + "</main></body></html>")
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path, help="Explicitly chosen local TEST JSON bundle")
-    parser.add_argument("--once", choices=PAGES, help="Print one page without the persistent menu")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--once", choices=PAGES, help="Print one page without the persistent menu")
+    mode.add_argument("--report-html", action="store_true", help="Write one static printable report to stdout")
     args = parser.parse_args()
-    if args.once:
+    if args.report_html:
+        try:
+            report = html_report(load_bundle(args.snapshot), time())
+        except (OSError, ValueError, UnicodeError, RecursionError):
+            print("Snapshot unavailable; no offline report produced.", file=sys.stderr)
+            return 2
+        print(report)
+    elif args.once:
         display(args.snapshot, args.once)
     else:
         run(args.snapshot)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
