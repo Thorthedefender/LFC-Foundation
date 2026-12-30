@@ -34,6 +34,30 @@ NATIVE = (
      "source_state":"historical-provider", "next_step":"separate native candidate review for current service"},
 )
 
+
+# Dated distinct successor identities, not a signed manifest or acceptance.
+NATIVE_SUCCESSORS = (
+    {"lane":"staff-windows", "version":"0.1.0-dev.34", "name":"lfc-windows-0.1.0-dev.34.exe",
+     "size":3937280,"sha256":"5717901c55de1b8bdcbedac89ce509bfaafe04852c349c4acb8d163959ade44d",
+     "source_state":"reviewed-unsigned-compile","source_commit":"2b1aa009581ec7f259d6899d9e31c9cc1fd87b78",
+     "next_step":"independent delivery and device review"},
+    {"lane":"ordinary-android", "version":"0.1.0-dev.32", "name":"lfc-android-0.1.0-dev.32-unsigned.apk",
+     "size":965629,"sha256":"d0dc855e28c8d040300099aa572ed4c5829cf4bcb8817e469742028e6087274d",
+     "source_state":"reviewed-unsigned-compile","source_commit":"27dac87f14b26716193016d41cc8d8e6a58bf3c7",
+     "next_step":"independent delivery and device review"},
+    {"lane":"master-windows", "version":"0.1.0-dev.26", "name":"lfc-owner-windows-0.1.0-dev.26.exe",
+     "size":3268608,"sha256":"5316fb82e9d5501a9443f0fe33012a93d7673beefa8ee1e46137602e8c049618",
+     "source_state":"reviewed-unsigned-compile","source_commit":"8966b651e525133bd8d707321d2f470dbbce592a",
+     "historical_byte_identity":"0.1.0-dev.25",
+     "next_step":"independent metadata, delivery and device review"},
+    {"lane":"master-android", "version":"0.1.0-dev.24", "name":"lfc-owner-android-0.1.0-dev.24-unsigned.apk",
+     "size":199796,"sha256":"23bac7c97c79e2c4393c15771c5027cb4dccbeaf81b19795ee6b61ca1eb79378",
+     "source_state":"reviewed-unsigned-compile","source_commit":"857c85b5b6eb172631fe37a74204ee4e584d0d77",
+     "next_step":"independent delivery and device review"},
+)
+NATIVE_COHORTS = {"historical": NATIVE, "20261230-native": NATIVE_SUCCESSORS}
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -45,7 +69,9 @@ def exact_file(path, size, pin):
     data = path.read_bytes()
     return data if len(data) == size and digest(data) == pin else None
 
-def inventory(checkpoint, native_dir=None):
+def inventory(checkpoint, native_dir=None, native_cohort="historical"):
+    if native_cohort not in NATIVE_COHORTS:
+        raise ValueError("Unknown native cohort")
     raw = exact_file(checkpoint, *CHECKPOINT)
     if raw is None:
         raise ValueError("Exact unsigned checkpoint not verified")
@@ -64,7 +90,7 @@ def inventory(checkpoint, native_dir=None):
                                    or native_dir.resolve() != native_dir.absolute()):
         raise ValueError("Native directory unavailable")
     native_rows = []
-    for record in NATIVE:
+    for record in NATIVE_COHORTS[native_cohort]:
         row = dict(record)
         name = row.get("name")
         if native_dir is None:
@@ -79,7 +105,8 @@ def inventory(checkpoint, native_dir=None):
                 row["file_observation"] = "exact-unsigned-bytes"
         row["current_cohort_accepted"] = False
         native_rows.append(row)
-    return {"status":"inventory-only","source_review_snapshot":"2026-12-30T06:45:00Z",
+    return {"status":"inventory-only","source_review_snapshot": ("2026-12-30T06:45:00Z" if native_cohort == "historical" else "2026-12-30T16:50:00Z"),
+            "native_cohort": native_cohort,
             "source_heads_checked_live":False,"service_archives_verified":len(service_rows),
             "services":service_rows,"native_lanes":native_rows,
             "native_lanes_accepted":0,"signed_release_verified":False,
@@ -90,9 +117,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("--native-directory", type=Path)
+    parser.add_argument("--native-cohort", choices=tuple(NATIVE_COHORTS), default="historical")
     args = parser.parse_args(argv)
     try:
-        report = inventory(args.checkpoint, args.native_directory)
+        report = inventory(args.checkpoint, args.native_directory, args.native_cohort)
     except (OSError, ValueError):
         parser.exit(2, "Exact development inventory unavailable. No readiness claimed.\n")
     print(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True))
