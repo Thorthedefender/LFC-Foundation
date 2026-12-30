@@ -36,11 +36,15 @@ def unique(pairs):
         result[key]=value
     return result
 
-def release_index(raw):
+def _release_index(raw, expected_tag):
+    # Only the two compiled, fixed TEST sources are available. No URL or
+    # caller-provided arbitrary tag is accepted by the transport.
+    if expected_tag not in (TAG, "lfc-tower-test-approved"):
+        raise SourceError("Unknown fixed TEST release source.")
     if type(raw) is not bytes or not 0<len(raw)<=MAX_INDEX:raise SourceError("Invalid GitHub release metadata bound.")
     try:data=json.loads(raw,object_pairs_hook=unique)
     except (TypeError,ValueError,UnicodeError) as exc:raise SourceError("Invalid GitHub release metadata.") from exc
-    if (type(data) is not dict or data.get("tag_name")!=TAG or data.get("draft") is not False
+    if (type(data) is not dict or data.get("tag_name")!=expected_tag or data.get("draft") is not False
         or type(data.get("id")) is not int or data["id"]<=0 or data.get("url")!=BASE+"/"+str(data["id"])
         or type(data.get("assets")) is not list or not 3<=len(data["assets"])<=128):
         raise SourceError("Exact published approved-bench release required.")
@@ -54,6 +58,10 @@ def release_index(raw):
             raise SourceError("Unexpected or duplicate GitHub release asset.")
         assets[name]=Asset(asset_id,size,digest);ids.add(asset_id)
     return assets
+
+def release_index(raw):
+    # Legacy Pi/approved source remains fixed and backwards compatible.
+    return _release_index(raw, TAG)
 
 def cdn_location(location):
     if type(location) is not str or not 1<=len(location)<=8192 or not location.isascii() or any(ord(c)<33 or ord(c)>126 for c in location):
