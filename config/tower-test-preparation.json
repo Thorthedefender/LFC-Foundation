@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "profile": "test",
+  "purpose": "tower-preparation-only",
+  "host_platform": "linux-x86_64-cpython312",
+  "storage_root": "/mnt/cache/lfc-test-r4",
+  "release_source": "tower-fixed-test",
+  "release_tag": "lfc-tower-test-approved",
+  "activation_authorized": false,
+  "ci_authorized": false,
+  "installation_authorized": false
+}
