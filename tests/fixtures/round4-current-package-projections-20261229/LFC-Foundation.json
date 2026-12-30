@@ -1,0 +1,16 @@
+{
+  "commit": "40b21249c181efd0361c0a488e4f727bec42e094",
+  "files": {
+    "tests/Round4CatalogProjectionProbe.java": "f61427994c8f82754c4800e9cba71b1f8353362d",
+    "tests/Round4ReceiptProjectionProbe.java": "a4581e1fea491062b3ddb188213239be3b983451",
+    "tests/Round4ScheduleProjectionProbe.java": "86401a78dba5803dfa19a144b415319c9586bbcb",
+    "tests/Round4WorkboardProjectionProbe.java": "a6e8ee91c7b8b90e10a140cd3eb37f0f597d0dcc",
+    "tests/round4_catalog_projection_integration.py": "761d56778fab023320abf50337b243986c88d2f5",
+    "tests/round4_packaged_projection_witness.py": "7243a02f1d33ce2053134fae3eb08f3ce7b121bd",
+    "tests/round4_receipt_projection_integration.py": "6b3ade2d8759adf37c33d8648b4bd425d0d23c43",
+    "tests/round4_schedule_projection_integration.py": "0e6330d25da46ce1f7d7962aba6867ac5f2f1640",
+    "tests/round4_workboard_projection_integration.py": "61dcee3b964869ff43618c1631c7306ecf82de40",
+    "tests/round4_workboard_projection_probe.cpp": "d0101a2103fee93559b41d7ec0c5272fabae57ed"
+  },
+  "repository": "LFC-Foundation"
+}
