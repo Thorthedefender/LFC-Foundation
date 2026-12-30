@@ -22,6 +22,7 @@ PINS = {
 COHORTS = {
     "20261229": HERE / "fixtures" / "round4-current-package-projections-20261229",
     "20261230": HERE / "fixtures" / "round4-current-package-projections-20261230",
+    "20261230-native": HERE / "fixtures" / "round4-current-package-projections-20261230-native",
 }
 ROOTS = {"fixture": "LFC-Foundation", "windows": "LFC-Windows", "android": "LFC-Android"}
 
