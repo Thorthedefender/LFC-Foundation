@@ -93,14 +93,47 @@ class ViewerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"snapshots.json"
             script = ROOT/"scripts/operator/bench_snapshot_view.py"
-            out = subprocess.check_output([sys.executable,str(script),str(path),"--once","Overview"],text=True)
-            self.assertIn("Snapshot unavailable",out)
+            missing = subprocess.run([sys.executable,str(script),str(path),"--once","Overview"],text=True,capture_output=True)
+            self.assertEqual(missing.returncode,2)
+            self.assertIn("Snapshot unavailable",missing.stdout)
             raw = json.dumps(fixture())
             path.write_text(raw)
             result = subprocess.run([sys.executable,str(script),str(path)],input="2\n4\nq\n",text=True,capture_output=True,check=True,timeout=4)
             self.assertIn("UPDATER",result.stdout)
             self.assertIn("DATABASE",result.stdout)
             self.assertEqual(path.read_text(),raw)
+
+    def test_once_exit_matches_snapshot_availability(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"snapshot.json"
+            script = ROOT/"scripts/operator/bench_snapshot_view.py"
+            for raw in ("{", json.dumps({"profile":"production"}), json.dumps([])):
+                with self.subTest(raw=raw):
+                    path.write_text(raw)
+                    result = subprocess.run([sys.executable,str(script),str(path),"--once","Overview"],text=True,capture_output=True)
+                    self.assertEqual(result.returncode,2)
+                    self.assertIn("Snapshot unavailable",result.stdout)
+                    self.assertEqual(path.read_text(),raw)
+            raw = json.dumps(fixture())
+            path.write_text(raw)
+            result = subprocess.run([sys.executable,str(script),str(path),"--once","Overview"],text=True,capture_output=True)
+            self.assertEqual(result.returncode,0)
+            self.assertIn("Software sequence: 8",result.stdout)
+            self.assertEqual(path.read_text(),raw)
+
+    def test_persistent_session_recovers_after_unavailable_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"snapshot.json"
+            choices = iter(("r","q"))
+            seen = []
+            def read(_prompt):
+                choice = next(choices)
+                if choice == "r":
+                    path.write_text(json.dumps(fixture()))
+                return choice
+            run(path,reader=read,output=seen.append,clock=lambda:NOW)
+            self.assertIn("Snapshot unavailable",seen[0])
+            self.assertIn("Software sequence: 8","\n".join(seen[1:]))
 
     def test_explicit_non_test_bundle_not_displayed(self):
         with tempfile.TemporaryDirectory() as tmp:

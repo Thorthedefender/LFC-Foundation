@@ -305,8 +305,10 @@ def load_bundle(path):
 def display(path, page, *, clock=time, output=print):
     try:
         output(presentation(load_bundle(path), clock())[page])
+        return True
     except (OSError, ValueError, UnicodeError, RecursionError):
         output("LFC TEST BENCH | Snapshot unavailable. No live status inferred. Refresh after selecting a valid export.")
+        return False
 
 
 def run(path, *, reader=input, output=print, clock=time):
@@ -369,7 +371,7 @@ def main():
             return 2
         print(report)
     elif args.once:
-        display(args.snapshot, args.once)
+        return 0 if display(args.snapshot, args.once) else 2
     else:
         run(args.snapshot)
 
