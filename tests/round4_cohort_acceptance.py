@@ -15,7 +15,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 COHORTS = {"original": "round4-cohort", "2026-12-29": "round4-cohort-20261229",
-           "2026-12-29-pm": "round4-cohort-20261229-pm"}
+           "2026-12-29-pm": "round4-cohort-20261229-pm",
+           "2026-12-29-evening": "round4-cohort-20261229-evening"}
 REPOS = {"foundation": "LFC-Foundation", "master": "LFC-Thor-Master-Control-Panel",
          "staff": "LFC-Staff-System", "reg": "LFC-Reg-System",
          "website": "LFC-Website", "windows": "LFC-Windows", "android": "LFC-Android"}
@@ -84,10 +85,17 @@ def check(roots, build, cohort="original"):
         run(d,*cpp,"-Isrc","tests/round4_"+name+".cpp",
             *["src/api/"+unit+".cpp" for unit in units],linker,"-o",exe)
         run(d,exe,"config/staff-console-v1.json")
+    if cohort == "2026-12-29-evening":
+        exe = build / "program_directory"
+        # This fixture uses the existing read-only ProgramWorkspace entry point.
+        units = sorted(p for p in (d / "src/api").glob("*.cpp")
+                       if p.name not in ("curl_transport.cpp", "session_controller.cpp"))
+        run(d,*cpp,"-Isrc","tests/round4_program_directory.cpp",*units,linker,"-o",exe)
+        run(d,exe,"config/staff-console-v1.json")
     mobile = build / "android"
     mobile.mkdir()
     names = ["Round4ShiftDirectoryTest","Round4TicketCatalogTest","Round4ScheduleContentTest","Round4WorkboardContentTest"]
-    if cohort == "2026-12-29-pm":
+    if cohort in ("2026-12-29-pm", "2026-12-29-evening"):
         names += ["Round4LaunchUpdateNoticeTest","Round4WalletHistoryTest"]
         run(a,py,"tests/round4_candidate_identity.py")
         run(m,py,"tests/round4_windows_candidate_identity.py")
