@@ -54,6 +54,22 @@ def age(sample, now):
     return f"{prefix}: {difference}s old"
 
 
+def sample_time_comparison(update, generation, now):
+    """Explain only the timing of two independent imported observations."""
+    first=uint(update.get("observed_at"))
+    second=uint(generation.get("observed_at"))
+    if first is None or second is None:
+        return ["Sample time comparison unavailable: observation time missing."]
+    if first>int(now) or second>int(now):
+        return ["Sample time comparison unavailable: an observation is ahead of this viewer clock."]
+    difference=abs(first-second)
+    lines=[f"Sample timestamps differ by {difference}s; not a simultaneous observation." if difference
+           else "Sample timestamps coincide; still separate imported observations."]
+    if int(now)-min(first,second)>DISPLAY_FRESHNESS_SECONDS:
+        lines.append("At least one sample is older; refresh both before comparison.")
+    return lines
+
+
 def lane(bundle, key, profile="test"):
     sample = as_map(bundle.get(key))
     return sample if sample.get("profile") == profile and type(sample.get("schema_version")) is int and sample["schema_version"] == 1 else {}
@@ -263,7 +279,8 @@ def presentation(bundle, now):
         "Overview": [f"Software sequence: {label(seq)}", f"Highwater: {label(high)}",
                      f"Selected generation software sequence: {label(selected)}", agreement,
                      f"Watcher process (reported): {process}",
-                     age(update, now), age(generation, now),
+                     "Updater sample: "+age(update, now), "Generation sample: "+age(generation, now),
+                     *sample_time_comparison(update,generation,now),
                       "Live health: not independently checked by this viewer.", *resource_view(bundle.get("resources"),now)],
         "Updater": [age(update, now), f"Current sequence: {label(seq)}", f"Highwater: {label(high)}",
                     f"Last reported result: {result}", f"Blocked (reported): {yesno(journal.get('blocked'))}",

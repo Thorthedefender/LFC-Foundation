@@ -41,6 +41,53 @@ class ViewerTests(unittest.TestCase):
         self.assertIn("Older imported observation: 300s old",result)
         self.assertIn("ahead of this viewer clock",result)
 
+    def test_overview_labels_each_independent_observation(self):
+        result = presentation(fixture(), NOW)["Overview"]
+        self.assertIn("Updater sample: Imported observation: 20s old", result)
+        self.assertIn("Generation sample: Imported observation: 25s old", result)
+        self.assertIn("Sample timestamps differ by 5s; not a simultaneous observation.", result)
+
+    def test_old_matching_values_do_not_imply_fresh_pair(self):
+        data = fixture()
+        data["update"]["observed_at"] = NOW - 300
+        result = presentation(data, NOW)["Overview"]
+        self.assertIn("Imported sequence observations agree", result)
+        self.assertIn("Updater sample: Older imported observation: 300s old", result)
+        self.assertIn("At least one sample is older; refresh both before comparison.", result)
+
+    def test_future_pair_reports_clock_uncertainty(self):
+        data = fixture()
+        data["generation"]["observed_at"] = NOW + 10
+        result = presentation(data, NOW)["Overview"]
+        self.assertIn("Generation sample: Observation timestamp is ahead", result)
+        self.assertIn("Sample time comparison unavailable: an observation is ahead of this viewer clock.", result)
+
+    def test_missing_pair_time_is_not_assumed_zero(self):
+        data = fixture()
+        del data["generation"]["observed_at"]
+        result = presentation(data, NOW)["Overview"]
+        self.assertIn("Generation sample: Observation time not provided", result)
+        self.assertIn("Sample time comparison unavailable: observation time missing.", result)
+
+    def test_matching_timestamps_are_separate_and_boundary_is_exact(self):
+        data=fixture()
+        data["update"]["observed_at"]=data["generation"]["observed_at"]=NOW-120
+        result=presentation(data,NOW)["Overview"]
+        self.assertIn("Sample timestamps coincide; still separate imported observations.",result)
+        self.assertNotIn("At least one sample is older",result)
+        data["generation"]["observed_at"]=NOW-121
+        result=presentation(data,NOW)["Overview"]
+        self.assertIn("Sample timestamps differ by 1s; not a simultaneous observation.",result)
+        self.assertIn("At least one sample is older",result)
+
+    def test_html_uses_same_source_labels_and_time_caveat(self):
+        from bench_snapshot_view import html_report
+        data = fixture()
+        data["update"]["observed_at"] = NOW - 300
+        result = html_report(data, NOW)
+        self.assertIn("Updater sample: Older imported observation: 300s old", result)
+        self.assertIn("At least one sample is older; refresh both before comparison.", result)
+
     def test_software_generation_difference(self):
         data = fixture()
         data["generation"]["current_sequence"] = 7
