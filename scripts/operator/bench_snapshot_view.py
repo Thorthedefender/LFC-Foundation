@@ -290,12 +290,21 @@ def presentation(bundle, now):
     return {page: "\n".join(header + ["", page.upper(), *lines]) for page, lines in views.items()}
 
 
+def unique_pairs(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON member")
+        result[key]=value
+    return result
+
+
 def load_bundle(path):
     with path.open("rb") as stream:
         raw = stream.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("Snapshot too large")
-    value = json.loads(raw)
+    value = json.loads(raw, object_pairs_hook=unique_pairs)
     required={"profile","update","generation","service"}
     if type(value) is not dict or not required<=set(value)<=required|{"stores","resources"} or value["profile"]!="test":
         raise ValueError("Select a TEST snapshot bundle")

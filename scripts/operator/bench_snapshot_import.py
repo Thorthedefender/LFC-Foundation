@@ -10,7 +10,7 @@ from pathlib import Path
 import json
 import sys
 
-from bench_snapshot_view import MAX_BYTES, HASH, RESULTS, SERVICE_STATES, uint, store_sample, component_versions, resource_sample
+from bench_snapshot_view import MAX_BYTES, HASH, RESULTS, SERVICE_STATES, uint, store_sample, component_versions, resource_sample, unique_pairs
 
 
 def mapping(value):
@@ -104,15 +104,6 @@ def import_bundle(update=None, generation_report=None, service_report=None, stor
     if store_report is not None:out["stores"]=store_sample(store_report)
     if resource_report is not None:out["resources"]=resource_sample(resource_report)
     return out
-
-
-def unique_pairs(pairs):
-    result={}
-    for key,value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON member")
-        result[key]=value
-    return result
 
 
 def read_report(path):

@@ -135,6 +135,40 @@ class ViewerTests(unittest.TestCase):
             self.assertIn("Snapshot unavailable",seen[0])
             self.assertIn("Software sequence: 8","\n".join(seen[1:]))
 
+    def test_duplicate_snapshot_members_rejected_by_both_output_modes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"snapshot.json"
+            script = ROOT/"scripts/operator/bench_snapshot_view.py"
+            original = json.dumps(fixture())
+            variants = [original.replace('"profile": "test"', '"profile": "test", "profile": "test"', 1),
+                        original.replace('"sequence": 8', '"sequence": 8, "sequence": 8', 1)]
+            for raw in variants:
+                self.assertNotEqual(raw, original)
+                path.write_text(raw)
+                for args in (("--once","Overview"), ("--report-html",)):
+                    with self.subTest(args=args, raw=raw):
+                        result = subprocess.run([sys.executable,str(script),str(path),*args],text=True,capture_output=True)
+                        self.assertEqual(result.returncode,2)
+                        self.assertNotIn("Software sequence: 8",result.stdout)
+                        self.assertEqual(path.read_text(),raw)
+
+    def test_interactive_duplicate_snapshot_can_refresh_to_valid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"snapshot.json"
+            original=json.dumps(fixture())
+            raw=original.replace('"profile": "test"', '"profile": "test", "profile": "test"', 1)
+            self.assertNotEqual(raw,original)
+            path.write_text(raw)
+            seen=[]
+            choices=iter(("r","q"))
+            def read(_prompt):
+                choice=next(choices)
+                if choice=="r": path.write_text(original)
+                return choice
+            run(path,reader=read,output=seen.append,clock=lambda:NOW)
+            self.assertIn("Snapshot unavailable",seen[0])
+            self.assertIn("Software sequence: 8","\n".join(seen[1:]))
+
     def test_explicit_non_test_bundle_not_displayed(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"snapshots.json"
