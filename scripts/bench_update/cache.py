@@ -16,6 +16,8 @@ RELEASE_DIR=re.compile(r"r-[0-9]{10}-[a-f0-9-]{36}")
 class GitHubBenchCache:
     def __init__(self,root,source,public_key,host,*,clock=time):
         if host not in HOSTS or type(public_key) is not bytes or len(public_key)!=32:raise ValueError("Exact host and independent trust required.")
+        from .tower_source import validate_cache_source
+        validate_cache_source(root,source,host)
         self.root=protected_dir(Path(root).absolute());self.releases=protected_dir(self.root/"releases")
         self.source,self.key,self.host,self.clock=source,public_key,host,clock
     def _verified(self,path,*,known_good=False):

@@ -25,7 +25,7 @@ from bench_update.ci_gate import ReadOnlyActions,_policy
 from bench_update.connected_runtime import ConnectedBenchRuntime,connected_arguments
 from bench_update.reviewed_adapter import child_trust_args
 from bench_update.reports import record_safely
-from bench_update.github_source import GitHubReleaseSource
+from bench_update.tower_source import LEGACY_SOURCE,TOWER_SOURCE,validate_source_binding,bound_release_source,SourceError
 from bench_update.local_bootstrap import initialize_local,require_no_local_bootstrap
 from bench_update.operator_status import read_status
 from bench_update.persistent_runtime import PersistentDiagnosticRuntime,private_read
@@ -205,6 +205,8 @@ def _recovery_watch_inputs(args):
 
 
 def execute(args):
+    source_id=getattr(args,"release_source",LEGACY_SOURCE)
+    validate_source_binding(source_id,args.host_platform,args.cache,args.host_root,getattr(args,"runtime",None),args.command)
     if probe(Path.cwd())["candidate_host_platform"]!=args.host_platform:
         raise ReleaseError("Actual benchmark architecture/ABI mismatch")
     key=exact_file(args.trusted_key,32,args.trusted_key_sha256)
@@ -269,7 +271,7 @@ def execute(args):
         p256=exact_file(args.trusted_native_p256_key,65,args.trusted_native_p256_key_sha256)
         policy=exact_file(args.ci_policy,MAX_MANIFEST,args.ci_policy_sha256)
         _policy(policy)
-        cache=GitHubBenchCache(cache_root,GitHubReleaseSource(),key,args.host_platform)
+        cache=GitHubBenchCache(cache_root,bound_release_source(source_id),key,args.host_platform)
         host_binding(cache,root)
         inputs=(root,cache,args.expected_current_manifest_sha256,args.credential_anchor_evidence_sha256,args.expected_candidate_manifest_sha256)
         trust=dict(p256=p256,p256_sha=args.trusted_native_p256_key_sha256,policy=policy,policy_sha=args.ci_policy_sha256,reader=ReadOnlyActions())
@@ -290,7 +292,7 @@ def execute(args):
                                      args.recovery_generation_evidence_sha256,args.expected_candidate_manifest_sha256,**trust)
         print(encode_canonical(result).decode(),flush=True)
         return 0
-    cache=GitHubBenchCache(args.cache,GitHubReleaseSource(),key,args.host_platform)
+    cache=GitHubBenchCache(args.cache,bound_release_source(source_id),key,args.host_platform)
     if args.command=="bootstrap-local":
         result,status=initialize_local(cache,args.baseline,args.expected_manifest_sha256,
             args.trusted_key_sha256,args.host_root,args.runtime,args.cert,args.key)
@@ -379,6 +381,7 @@ def main():
     parser.add_argument("--cache",required=True,type=Path);parser.add_argument("--host-root",required=True,type=Path)
     parser.add_argument("--trusted-key",required=True,type=Path);parser.add_argument("--trusted-key-sha256",required=True)
     parser.add_argument("--host-platform",required=True,choices=sorted(HOSTS))
+    parser.add_argument("--release-source",choices=(LEGACY_SOURCE,TOWER_SOURCE),default=LEGACY_SOURCE)
     modes=parser.add_subparsers(dest="command",required=True)
     watch=modes.add_parser("watch",help="Local automatic approved-CI activation monitor")
     for name in ("runtime","baseline","cert","key","ci-policy"):watch.add_argument("--"+name,required=True,type=Path)
@@ -454,7 +457,7 @@ def main():
         session.add_argument("--"+name,type=Path)
     try:return execute(parser.parse_args())
     except KeyboardInterrupt:return 0
-    except (ReleaseError,OSError,ValueError):
+    except (ReleaseError,SourceError,OSError,ValueError):
         print("Synthetic connected bench configuration or readiness denied.",file=sys.stderr)
         return 2
 

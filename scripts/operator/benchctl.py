@@ -14,15 +14,22 @@ from bench_preflight import probe
 from bench_profile import load_profile
 
 
-def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False,selected_tiles=False,recovery_delivery=None,recovery_evidence=None):
+def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False,selected_tiles=False,recovery_delivery=None,recovery_evidence=None,tower_route=False):
     """Construct only fixed typed existing supervisor commands, no shell."""
-    if getattr(profile,"release_source","legacy-fixed-test")!="legacy-fixed-test":
+    from bench_update.tower_source import LEGACY_SOURCE,TOWER_SOURCE,TOWER_ROOT,TOWER_HOST
+    source=getattr(profile,"release_source",LEGACY_SOURCE)
+    if tower_route:
+        if (source!=TOWER_SOURCE or profile.host_platform!=TOWER_HOST or str(profile.bench_root)!=TOWER_ROOT
+                or mode not in ("status","generation-status","generation-store-status","bootstrap","watch","session")):
+            raise ReleaseError("Exact dedicated Tower TEST profile/operation required")
+    elif source!=LEGACY_SOURCE:
         raise ReleaseError("Tower TEST profile is not integrated into legacy supervisor commands")
     recovery_sha=getattr(profile,"recovery_sha",None)
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),
           "--trusted-key",str(profile.trusted),"--trusted-key-sha256",profile.trusted_sha,
           "--host-platform",profile.host_platform]
+    if tower_route:base+=["--release-source",TOWER_SOURCE]
     if mode in ("status","generation-status","generation-store-status","wake-plan"):
         args=base+["generation-status" if mode=="generation-store-status" else mode]
         if mode=="generation-store-status":args+=["--include-store-inventory"]
