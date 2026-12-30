@@ -19,7 +19,10 @@ PINS = {
     "registration": ("reg_system", "db7d1a9f0000a0d2a0e8c037b07ec2dd55ac14f12858c62e107cf40d167be856", 340548),
     "website": ("website", "5bac2e08ac22b9532a03af8386cc3b5d545a7567763196635aa0b16b90edf383", 402958),
 }
-INVENTORIES = HERE / "fixtures" / "round4-current-package-projections-20261229"
+COHORTS = {
+    "20261229": HERE / "fixtures" / "round4-current-package-projections-20261229",
+    "20261230": HERE / "fixtures" / "round4-current-package-projections-20261230",
+}
 ROOTS = {"fixture": "LFC-Foundation", "windows": "LFC-Windows", "android": "LFC-Android"}
 
 
@@ -37,10 +40,12 @@ def prepare(args, root):
         target.write_bytes(data)
         packages[module] = str(target)
     staged = {}
+    inventory = COHORTS[args.cohort]
+    print("Reviewed source cohort:", args.cohort, flush=True)
     for name, repo in ROOTS.items():
         source = getattr(args, name).resolve(strict=True)
         dest = root / name
-        pin = json.loads((INVENTORIES / (repo + ".json")).read_text())
+        pin = json.loads((inventory / (repo + ".json")).read_text())
         if pin["repository"] != repo:
             raise ValueError("Fixture inventory identity mismatch")
         for rel, digest in pin["files"].items():
@@ -93,6 +98,8 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cohort", choices=tuple(COHORTS), default="20261229",
+                        help="Select an exact reviewed source cohort (historical by default).")
     for name in (*PINS, *ROOTS):
         parser.add_argument("--" + name, required=True, type=Path)
     run(parser.parse_args())
