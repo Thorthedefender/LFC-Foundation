@@ -16,6 +16,8 @@ from bench_profile import load_profile
 
 def command(profile,mode,*,once=False,tiles=False,master=False,confirm=False,output=None,reg_review=None,credential_stage=None,credential_verify=None,selected=False,prepare_selected=False,onsite_browser=False,private_browser=False,selected_tiles=False,recovery_delivery=None,recovery_evidence=None):
     """Construct only fixed typed existing supervisor commands, no shell."""
+    if getattr(profile,"release_source","legacy-fixed-test")!="legacy-fixed-test":
+        raise ReleaseError("Tower TEST profile is not integrated into legacy supervisor commands")
     recovery_sha=getattr(profile,"recovery_sha",None)
     base=[sys.executable,"-E",str(ROOT/"scripts/connected_bench_supervisor.py"),
           "--cache",str(profile.bench_root/"cache"),"--host-root",str(profile.bench_root/"host"),

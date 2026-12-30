@@ -77,6 +77,7 @@ class BenchProfile:
     owner_inventory:Path|None
     promotion:tuple|None
     recovery_sha:str|None=None
+    release_source:str="legacy-fixed-test"
 
 
 def _profile_bytes(path):
@@ -88,7 +89,22 @@ def profile_digest(path):
     return sha256(_profile_bytes(path)).hexdigest()
 
 
+def load_tower_profile(path,*,expected_sha,preparation_raw,expected_preparation_sha256):
+    """Verify a separately reviewed Tower profile without routing operations."""
+    from bench_update.tower_source import preparation,SourceError
+    _sha(expected_sha);_sha(expected_preparation_sha256)
+    _check(type(preparation_raw) is bytes and sha256(preparation_raw).hexdigest()==expected_preparation_sha256)
+    try:plan=preparation(preparation_raw)
+    except SourceError:raise ReleaseError("Invalid reviewed Tower preparation") from None
+    return _load_profile(path,expected_sha=expected_sha,tower_plan=plan,
+                         tower_preparation_sha=expected_preparation_sha256)
+
+
 def load_profile(path,*,expected_sha=None):
+    return _load_profile(path,expected_sha=expected_sha)
+
+
+def _load_profile(path,*,expected_sha=None,tower_plan=None,tower_preparation_sha=None):
     raw=_profile_bytes(path)
     if expected_sha is not None:
         _check(sha256(raw).hexdigest()==_sha(expected_sha))
@@ -96,10 +112,19 @@ def load_profile(path,*,expected_sha=None):
     fields={"schema_version","profile","host_platform","bench_root","baseline","baseline_manifest_sha256",
         "trusted_key","trusted_key_sha256","tls_cert","tls_key","ci_policy","ci_policy_sha256",
         "migration_evidence_sha256","session"}
-    _check(type(value) is dict and type(value.get("schema_version")) is int and value["schema_version"] in (1,2))
-    recovery_profile=value["schema_version"]==2
-    _check(set(value)==fields|({"recovery_generation_evidence_sha256"} if recovery_profile else set())
-        and value["profile"]=="test" and type(value["host_platform"]) is str and value["host_platform"] in HOSTS)
+    _check(type(value) is dict and type(value.get("schema_version")) is int)
+    if tower_plan is None:
+        _check(value["schema_version"] in (1,2))
+        recovery_profile=value["schema_version"]==2
+        _check(set(value)==fields|({"recovery_generation_evidence_sha256"} if recovery_profile else set()))
+        release_source="legacy-fixed-test"
+    else:
+        _check(value["schema_version"]==3 and set(value)==fields|{"release_source","preparation_sha256"})
+        _check(value["release_source"]=="tower-fixed-test" and value["preparation_sha256"]==tower_preparation_sha
+               and value["host_platform"]==tower_plan.host_platform and value["bench_root"]==tower_plan.storage_root)
+        recovery_profile=False
+        release_source="tower-fixed-test"
+    _check(value["profile"]=="test" and type(value["host_platform"]) is str and value["host_platform"] in HOSTS)
     root=_path(value["bench_root"],directory=True,private=True)
     baseline=_path(value["baseline"],directory=True)
     _check(all(baseline!=root/name and root/name not in baseline.parents and baseline not in (root/name).parents
@@ -152,4 +177,4 @@ def load_profile(path,*,expected_sha=None):
                    _path(promotion["candidate"],directory=True),_path(promotion["candidate_key"]),
                    _path(promotion["owner_candidate_inventory"],private=True))
     return BenchProfile(value["host_platform"],root,baseline,baseline_sha,trusted,trusted_sha,cert,key,
-                        ci,ci_sha,migration,bind,clients,lifetime,owner,inventory,promotion,recovery)
+                        ci,ci_sha,migration,bind,clients,lifetime,owner,inventory,promotion,recovery,release_source)
