@@ -67,6 +67,10 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,recovery_eviden
             fingerprint=proof["selected_continuity"]
             migration=True
         else:
+            # An original-runtime projection is not a reviewed migration.
+            # Never silently discard a supplied independent generation digest.
+            if evidence_sha256 is not None:
+                raise ReleaseError("Review evidence does not identify a selected TEST generation")
             original=_root(binding["runtime_root"])
             marker_raw=private_read(original,"runtime-marker.json",2048)
             marker=decode_canonical(marker_raw)
