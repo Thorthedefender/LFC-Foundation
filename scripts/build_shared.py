@@ -1,5 +1,7 @@
 """Create deterministic shared source bundle from exact tracked Git blobs."""
 from __future__ import annotations
+import ast
+import json
 import subprocess
 from pathlib import Path
 from zipfile import ZipFile
@@ -15,7 +17,24 @@ def git_bytes(root: Path, *args: str) -> bytes:
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True).stdout
 
 
+def validate_candidate_metadata(root: Path, revision: str, target: Path, *, shared: bool) -> str:
+    """Reject a mismatched committed version/matrix before writing either artifact."""
+    source = ast.parse(git_bytes(root, "show", revision + ":src/lfc_foundation/version.py"))
+    versions = [ast.literal_eval(node.value) for node in source.body
+                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "VERSION" for t in node.targets)]
+    matrix = json.loads(git_bytes(root, "show", revision + ":registry/consumer-compatibility.json"))
+    if (len(versions) != 1 or type(versions[0]) is not str or
+            matrix.get("provider") != "LFC-Foundation" or matrix.get("provider_version") != versions[0] or
+            matrix.get("release_status") != "development-candidate" or matrix.get("product_acceptance") != "pending-owner"):
+        raise ValueError("Candidate version and compatibility matrix do not agree.")
+    suffix = "-shared.zip" if shared else ".pyz"
+    if target.name != f"lfc-foundation-{versions[0]}{suffix}":
+        raise ValueError("Candidate output name differs from committed version.")
+    return versions[0]
+
+
 def build_shared(root: Path, revision: str, target: Path) -> None:
+    validate_candidate_metadata(root, revision, target, shared=True)
     entries = git_bytes(root, "ls-tree", "-r", "-z", revision).split(b"\0")
     chosen = []
     for entry in entries:
@@ -46,6 +65,7 @@ def build_shared(root: Path, revision: str, target: Path) -> None:
 
 def build_python(root: Path, revision: str, target: Path) -> Path:
     """Use committed bytes for the candidate Python artifact, not working files."""
+    validate_candidate_metadata(root, revision, target, shared=False)
     entries = git_bytes(root, "ls-tree", "-r", "-z", revision, "--", "src/lfc_foundation").split(b"\0")
     chosen = []
     for entry in entries:
