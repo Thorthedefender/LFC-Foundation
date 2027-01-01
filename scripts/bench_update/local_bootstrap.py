@@ -129,7 +129,14 @@ def initialize_local(cache, baseline, approved_manifest, trusted_key_sha256,
     if baseline.resolve(strict=True) != baseline:
         raise ReleaseError("Canonical local baseline required")
     _disjoint([host, runtime_path, cache.root.resolve(), baseline, marker])
-    with TemporaryDirectory(prefix=".local-bootstrap-", dir=host.parent) as temporary:
+    # The Tower persistent reservation permits only its fixed source/cache.
+    # A detached, no-source snapshot is a disposable local mirror, not that
+    # persistent cache. Keep it in private OS scratch (the isolated Tower
+    # container supplies /tmp), while leaving the legacy location unchanged.
+    # The existing cache guard still validates the detached path itself.
+    from .tower_source import TowerReleaseSource
+    scratch_parent = Path("/tmp") if type(cache.source) is TowerReleaseSource else host.parent
+    with TemporaryDirectory(prefix=".local-bootstrap-", dir=scratch_parent) as temporary:
         # Detached cache is purely local, used only by the fixed TLS mirror.
         detached = GitHubBenchCache(Path(temporary)/"mirror", None, cache.key, cache.host, clock=cache.clock)
         stage, data = _snapshot(cache, baseline, approved_manifest, detached.releases)
