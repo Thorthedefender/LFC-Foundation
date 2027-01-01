@@ -170,6 +170,32 @@ def verify_gateway(state,root,windows_probe=None,android_jar=None,android_probe=
         from .identity_hr_selftest import verify_identity_hr
         verify_identity_hr(console,call,route,scope,w,s,new_id,state["fixture_epoch_base"])
     assert reg("session-close")=={"state":"closed"}
+    if state.get("pairing_cohort"):
+        # Physical Windows logout closes the executable. On an isolated
+        # ordinary TEST fixture also prove the server-side session boundary
+        # and a fresh pairing's continuity, without changing authentication.
+        old_windows=w
+        other_profiles={client:ok("GET",client+"/profile",token=token)
+                        for client,token in (("android-staff",s),("android-attendee",a))}
+        assert ok("POST","windows-staff/logout",{},old_windows)=={"status":"logged-out"}
+        assert call("GET","windows-staff/profile",token=old_windows)[0]==403
+        assert call("POST",route("windows-staff","windows-staff","/staff"+scope+"/console/session-info"),
+                    {},old_windows)[0]==403
+        for client,token in (("android-staff",s),("android-attendee",a)):
+            observed=ok("GET",client+"/profile",token=token)
+            earlier=other_profiles[client]
+            # Compare the immediately preceding observation; earlier fixture
+            # steps intentionally advance state, independent of logout.
+            assert observed["fixture_epoch"]>=earlier["fixture_epoch"]
+            changed=sorted(k for k in set(observed)|set(earlier)
+                           if k!="fixture_epoch" and observed.get(k)!=earlier.get(k))
+            assert not changed,("Independent paired profile changed",client,changed)
+        w,repaired,repaired_actor=pair("windows-staff")
+        assert w!=old_windows and repaired_actor==staff_actor and repaired["device"]==wp["device"]
+        assert console("windows-staff",w,"session-info",{})["actor_id"]==staff_actor
+        assert desk("windows-staff",w,"lookup",profile,{})["attendee_id"]==profile
+        assert call("GET","windows-staff/profile",token=old_windows)[0]==403
+        print("Ordinary paired TEST Windows logout revocation, independently active Android sessions, fresh re-pair and same-event desk continuity passed.")
     for client,token in (("android-attendee",a),("windows-staff",w),("android-staff",s)):
         assert ok("POST",client+"/logout",{},token)=={"status":"logged-out"}
         assert call("GET",client+"/profile",token=token)[0]==403
