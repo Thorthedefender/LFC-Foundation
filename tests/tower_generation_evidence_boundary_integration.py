@@ -22,6 +22,7 @@ from bench_update.tower_source import (
 from bench_update.github_source import SourceError
 from bench_update.generation_status import generation_status
 from lfc_foundation.ecosystem.manifest import ReleaseError
+from lfc_foundation.values import decode_canonical,encode_canonical
 
 def run(baseline, public_path):
     public = public_path.read_bytes()
@@ -93,7 +94,38 @@ def run(baseline, public_path):
                 except ReleaseError:pass
                 else:raise AssertionError("Unrelated migration evidence silently ignored on original generation")
             assert snapshots()==before
+            # A verified manifest alone does not make the journal coherent.
+            state_path=host/"state.json"
+            raw_state=state_path.read_bytes()
+            good=decode_canonical(raw_state)
+            for changed in (
+                {**good,"highwater":0},
+                {**good,"highwater":2},
+                {**good,"last_result":"not-started"},
+                {**good,"last_result":"activating"},
+                {**good,"last_result":"unknown"},
+                {**good,"last_result":"manual-recovery-required"},
+                {**good,"highwater":2,"last_result":"activating",
+                 "pending":{"previous":good["current"],"candidate":good["current"],"continuity":"a"*64}},
+            ):
+                state_path.write_bytes(encode_canonical(changed))
+                corrupt=snapshots()
+                for inventory in (False,True):
+                    try:generation_status(*args,clock=clock,include_store_inventory=inventory)
+                    except ReleaseError:pass
+                    else:raise AssertionError("Inconsistent journal falsely verified: "+str(changed["last_result"]))
+                assert snapshots()==corrupt
+            # A coherent completed rollback retains an older selected release
+            # while preserving the higher attempted sequence.
+            state_path.write_bytes(encode_canonical({**good,"highwater":2,"last_result":"rollback-verified"}))
+            rollback=snapshots()
+            result=generation_status(*args,clock=clock,include_store_inventory=True)
+            assert result["current_sequence"]==1 and result["pending_recovery"] is False
+            assert snapshots()==rollback
+            state_path.write_bytes(raw_state)
+            assert snapshots()==before
+            assert generation_status(*args,clock=clock)["current_sequence"]==1
             assert not source.release.called and not source.read.called
-            print("Verified historical original Tower inventory and explicit rejection of unrelated generation evidence; no changes or remote source.")
+            print("Verified historical original Tower inventory, unrelated review evidence rejection, seven inconsistent journal cases denied in both projections, coherent rollback retained; no status writes or remote source.")
 if __name__ == "__main__":
     run(*(Path(value).resolve() for value in sys.argv[1:]))

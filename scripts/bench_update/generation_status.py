@@ -4,6 +4,7 @@ from time import time
 
 from lfc_foundation.ecosystem.bench import SERVICES
 from lfc_foundation.ecosystem.manifest import ReleaseError
+from lfc_foundation.ecosystem.status import snapshot
 from lfc_foundation.values import decode_canonical,encode_canonical
 from .connected_runtime import connected_arguments
 from .generation_validation import _retained_source,verify_committed_generation
@@ -26,6 +27,10 @@ def generation_status(root,cache,key,host,evidence_sha256=None,*,recovery_eviden
         _binding(root,cache,key,host)
         journal=_ExistingJournal(root,key,host,clock)
         state_raw=private_read(root,"state.json",8192);state=journal.state()
+        # Use the same signed journal consistency checks as operator status.
+        # A valid current manifest does not prove that its highwater, result,
+        # or pending successor agree with the owning journal.
+        snapshot(journal)
         if state["current"] is None or state["blocked"]:
             raise ReleaseError("No verified committed TEST generation")
         release,manifest=journal._existing(state["current"])
